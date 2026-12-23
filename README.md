@@ -56,9 +56,20 @@ exec/
 
 Launch `demo_app.exe` from the matching directory (MSYS2 runtime DLLs must be on `PATH`). The
 "variant" window shows the variant name, the ABI hash and whether the library was loaded at run
-time, so it is obvious which artefact is being exercised. `DISTIMGUI_DEMO_VIEWPORTS=0` disables
-multi-viewport and `DISTIMGUI_DEMO_MINIMAL=1` replaces the demo window with a minimal one, both for
-triage.
+time, so it is obvious which artefact is being exercised.
+
+Manual-testing switches (environment variables):
+
+| Variable | Effect |
+|---|---|
+| `DISTIMGUI_DEMO_VIEWPORTS=0` | disable multi-viewport |
+| `DISTIMGUI_DEMO_MINIMAL=1` | replace the ImGui demo window with a minimal one |
+| `DISTIMGUI_DEMO_SHOW_PLOTS=1` | open the ImPlot and ImPlot3D demo windows immediately |
+| `DISTIMGUI_DEMO_CAPTURE=<file.ppm>` | write a framebuffer screenshot at frame N and exit |
+| `DISTIMGUI_DEMO_CAPTURE_FRAME=N` | frame to capture (default 60) |
+
+The capture is a binary PPM (P6) written straight from the GL framebuffer, so it works even when the
+window is behind another application or the machine is accessed remotely.
 
 Presets are introduced at stage S2 together with the first buildable module.
 

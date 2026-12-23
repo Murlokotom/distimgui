@@ -22,6 +22,7 @@
 #include <GLFW/glfw3.h>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 #ifndef DISTIMGUI_DEMO_VARIANT
 #define DISTIMGUI_DEMO_VARIANT "unknown"
@@ -32,6 +33,28 @@ namespace
 void GlfwErrorCallback(int code, const char* description)
 {
     std::fprintf(stderr, "glfw error %d: %s\n", code, description);
+}
+
+// Writes the current framebuffer as a binary PPM (P6). Used by DISTIMGUI_DEMO_CAPTURE for
+// headless verification and for attaching a screenshot to a bug report.
+bool SaveFramebufferPpm(const char* path, int width, int height)
+{
+    std::vector<unsigned char> pixels(static_cast<size_t>(width) * static_cast<size_t>(height) * 3u);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+
+    std::FILE* file = std::fopen(path, "wb");
+    if (file == nullptr)
+    {
+        return false;
+    }
+    std::fprintf(file, "P6\n%d %d\n255\n", width, height);
+    for (int row = height - 1; row >= 0; row--)
+    {
+        std::fwrite(pixels.data() + static_cast<size_t>(row) * static_cast<size_t>(width) * 3u, 1, static_cast<size_t>(width) * 3u, file);
+    }
+    std::fclose(file);
+    return true;
 }
 }  // namespace
 
@@ -111,10 +134,23 @@ int main()
     const bool have_implot3d = distimgui_implot3d_init() == 0;
     bool show_implot = false;
     bool show_implot3d = false;
+    // For screenshots and quick inspection: open the plot windows immediately.
+    if (std::getenv("DISTIMGUI_DEMO_SHOW_PLOTS") != nullptr)
+    {
+        show_implot = true;
+        show_implot3d = true;
+    }
 
     bool show_variant_window = true;
     bool show_demo = true;
     int frame = 0;
+
+    const char* capture_path = std::getenv("DISTIMGUI_DEMO_CAPTURE");
+    int capture_frame = 60;
+    if (const char* capture_frame_env = std::getenv("DISTIMGUI_DEMO_CAPTURE_FRAME"))
+    {
+        capture_frame = std::atoi(capture_frame_env);
+    }
 
     while (glfwWindowShouldClose(window) == GLFW_FALSE)
     {
@@ -195,6 +231,19 @@ int main()
             glClearColor(0.08f, 0.08f, 0.10f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
             distimgui_renderer_render_draw_data(ImGui::GetDrawData());
+
+            if (capture_path != nullptr && frame == capture_frame)
+            {
+                if (SaveFramebufferPpm(capture_path, width, height))
+                {
+                    std::fprintf(stderr, "framebuffer captured: %s (%dx%d)\n", capture_path, width, height);
+                }
+                else
+                {
+                    std::fprintf(stderr, "framebuffer capture failed: %s\n", capture_path);
+                }
+                glfwSetWindowShouldClose(window, GLFW_TRUE);
+            }
         }
 
         distimgui_platform_update_windows();

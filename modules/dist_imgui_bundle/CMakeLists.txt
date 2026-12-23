@@ -17,6 +17,7 @@ set(_sources
     ${DISTIMGUI_VENDOR_DIR}/imgui_widgets.cpp
     ${DISTIMGUI_VENDOR_DIR}/imgui_demo.cpp
     ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_null.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_renderer_null/renderer_null.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_platform_glfw/platform_glfw.cpp
     ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_glfw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_renderer_gl3/renderer_gl3.cpp
@@ -33,12 +34,22 @@ else()
     list(APPEND _sources ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_fonts_stb/fonts_stb.cpp)
 endif()
 
+if(DISTIMGUI_V2)
+    set_source_files_properties("${DISTIMGUI_FACADE_DIR}/distimgui_api_table.cpp"
+        PROPERTIES GENERATED TRUE COMPILE_OPTIONS "-w")
+    list(APPEND _sources "${DISTIMGUI_FACADE_DIR}/distimgui_api_table.cpp")
+endif()
+
 distimgui_add_module(dist_imgui
     NAME dist_imgui
     TYPE SHARED
     SOURCES ${_sources}
     PRIVATE_LIBS ${_private_libs}
     DEFINES IMGUI_DEFINE_MATH_OPERATORS)
+
+if(DISTIMGUI_V2)
+    add_dependencies(dist_imgui distimgui_facade)
+endif()
 
 # The bundle packages several modules, so it publishes every info function a consumer may ask for.
 distimgui_add_module_info(dist_imgui imgui_runtime imgui_runtime)

@@ -22,12 +22,46 @@ option(DISTIMGUI_SHARED_RUNTIME
     "S3 spike: build imgui_core + imgui_widgets as one shared runtime library" OFF)
 option(DISTIMGUI_MONOLITHIC
     "V1: build one dist_imgui shared library containing every module" OFF)
+option(DISTIMGUI_V2
+    "V2: build the generated dynamic facade and load the DLL at runtime" OFF)
+set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "Directory containing libclang")
 set(DISTIMGUI_BUNDLE_FONT "stb" CACHE STRING "Font rasterizer inside the monolithic bundle (stb|freetype)")
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(DistImguiModule)
 
 distimgui_compute_abi_hash()
+
+# V2 facade: headers with forwarders + the typed API table, generated from the real headers.
+if(DISTIMGUI_V2)
+    if(NOT DISTIMGUI_MONOLITHIC)
+        message(FATAL_ERROR "distimgui: DISTIMGUI_V2 requires DISTIMGUI_MONOLITHIC (the bundle is what gets loaded)")
+    endif()
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    set(DISTIMGUI_FACADE_DIR "${CMAKE_BINARY_DIR}/facade")
+    file(GLOB DISTIMGUI_DIST_HEADERS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/dist/*.h")
+    set(_facade_outputs
+        "${DISTIMGUI_FACADE_DIR}/distimgui_api_table.h"
+        "${DISTIMGUI_FACADE_DIR}/distimgui_api_table.cpp"
+        "${DISTIMGUI_FACADE_DIR}/include/imgui.h")
+    foreach(_header IN LISTS DISTIMGUI_DIST_HEADERS)
+        get_filename_component(_name "${_header}" NAME)
+        list(APPEND _facade_outputs "${DISTIMGUI_FACADE_DIR}/include/dist/${_name}")
+    endforeach()
+
+    add_custom_command(
+        OUTPUT ${_facade_outputs}
+        COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/gen_facade.py"
+                --clang-lib "${DISTIMGUI_LIBCLANG}"
+                --out "${DISTIMGUI_FACADE_DIR}"
+                --vendor "${DISTIMGUI_VENDOR_DIR}"
+                --dist "${PROJECT_SOURCE_DIR}/include/dist"
+                --abi-hash "${DISTIMGUI_ABI_HASH}"
+        DEPENDS "${PROJECT_SOURCE_DIR}/tools/gen_facade.py" "${DISTIMGUI_VENDOR_DIR}/imgui.h" ${DISTIMGUI_DIST_HEADERS}
+        COMMENT "distimgui: generating the dynamic facade"
+        VERBATIM)
+    add_custom_target(distimgui_facade DEPENDS ${_facade_outputs})
+endif()
 
 # Dependencies are resolved once, at top level, so imported targets are visible everywhere
 # (imported targets are directory-scoped).
@@ -48,6 +82,9 @@ endif()
 
 if(DISTIMGUI_MONOLITHIC)
     add_subdirectory(modules/dist_imgui_bundle)
+    if(DISTIMGUI_V2)
+        add_subdirectory(src/dyn)
+    endif()
 elseif(DISTIMGUI_SHARED_RUNTIME)
     add_subdirectory(modules/imgui_runtime)
 else()

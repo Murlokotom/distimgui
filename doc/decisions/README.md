@@ -41,3 +41,4 @@ What else was considered and why it was rejected.
 | [0003](0003-font-modules-via-fontloader.md) | Two font modules selected through `ImFontLoader` | accepted |
 | [0004](0004-multiviewport-and-platform-split.md) | Multi-viewport from the start; platform and renderer split | accepted |
 | [0005](0005-core-widgets-dll-split.md) | core and widgets cannot be separate DLLs; packaged as `imgui_runtime` | accepted |
+| [0006](0006-dynamic-facade-design.md) | Dynamic facade generated from headers with an untyped slot table | accepted |

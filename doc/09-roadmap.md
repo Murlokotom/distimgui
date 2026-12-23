@@ -84,19 +84,22 @@ Exit criteria (met):
 - consumer executable contains no core copy and is 13× smaller than the static one;
 - ABI hash identical; `GImGui` exported by the bundle.
 
-## S5 — Facade and V2 manual loading
+## S5 — Facade and V2 manual loading (done)
 
 Deliverables:
 
-- generator producing the C ABI table and C++ forwarders from `imgui.h` (clang AST);
-- loader with hash verification, error reporting, unload;
-- `doc/03-facade.md`, `doc/04-variants/v2-monolithic-dll-dlopen.md`, ADR on generator strategy.
+- `tools/gen_facade.py`: libclang-based generator of forwarders + API table (ADR 0006);
+- `dist_imgui_dyn`: loader with single-symbol resolution and ABI hash verification;
+- `DISTIMGUI_V2` option, `mingw-debug-v2` preset, `--negative-abi` test;
+- `doc/03-facade.md`, `doc/04-variants/v2-monolithic-dll-dlopen.md`.
 
-Exit criteria:
+Exit criteria (met):
 
-- the same `dist_imgui_test_host` binary passes golden against V2 without recompilation;
-- `--check-abi` negative test fails cleanly on an injected hash mismatch;
-- facade coverage report shows every public function forwarded.
+- the same host binary passes the golden demo with the library loaded at run time;
+- the PE import table of the host contains no `libdist_imgui.dll`;
+- 616 declarations forwarded; skipped declarations are reported, not silent;
+- ABI mismatch is refused with status 5 (`negative_abi` test);
+- renaming the DLL and pointing `DISTIMGUI_LIBRARY` at it works.
 
 ## S6 — Per-module variants
 

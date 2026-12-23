@@ -17,6 +17,8 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [07-testing.md](07-testing.md) | Golden demo as the primary gate, matrix, acceptance criteria | draft (S2) |
 | [09-roadmap.md](09-roadmap.md) | Stages, deliverables, exit criteria | draft (S2) |
 | [04-variants/v1-monolithic-dll.md](04-variants/v1-monolithic-dll.md) | Monolithic DLL + import library (implemented) | draft (S4) |
+| [04-variants/v2-monolithic-dll-dlopen.md](04-variants/v2-monolithic-dll-dlopen.md) | Monolithic DLL loaded at run time via the generated facade (implemented) | draft (S5) |
+| [03-facade.md](03-facade.md) | Dynamic facade generator: forwarders, table, coverage, limits | draft (S5) |
 | [04-variants/v3-monolithic-static.md](04-variants/v3-monolithic-static.md) | Monolithic static archives (implemented) | draft (S2) |
 | [06-modules/](06-modules/) | One file per functional module | draft (S2) |
 | [decisions/README.md](decisions/README.md) | Architecture Decision Records: rules and template | accepted |
@@ -26,9 +28,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 
 | File | Topic | Stage |
 |---|---|---|
-| `08-risks.md` | Risk register | S5 |
-| `03-facade.md` | C-ABI facade generator (V2 only) | S5 |
-| `04-variants/v2-monolithic-dll-dlopen.md` | Monolithic DLL, manual load | S5 |
+| `08-risks.md` | Risk register | S6 |
 | `04-variants/v4-modules-dynamic-core.md` | Per-module DLLs, dynamic core | S6 |
 | `04-variants/v5-modules-static-core.md` | Per-module DLLs, static core | S6 |
 | `04-variants/v6-hybrid-renderer-plugins.md` | Static runtime, renderer plugins | S6 |
@@ -49,6 +49,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 - **S3** — done: shared `imgui_runtime.dll`; auto-import mechanism validated; core↔widgets DLL split
   refused (ADR 0005), golden parity byte-identical.
 - **S4** — done: V1 monolithic `libdist_imgui.dll` + import library, both font flavours.
-- **S5** — facade generator + V2 manual load.
+- **S5** — done: generated facade (616 forwarders) and V2 run-time loading with ABI refusal.
+- **S6** — per-module variants (V4, V5, V6, V7) and external libraries as modules.
 - **S6** — V4, V5, V6, V7 and per-module external libraries.
 - **S7** — packaging, full test matrix, documentation finalization.

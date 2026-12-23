@@ -43,6 +43,7 @@ What is verified for this module specifically.
 | `imgui_widgets` | Built-in widgets (`imgui_widgets.cpp`) | `imgui_core` (internal API) | planned (S2) |
 | `imgui_runtime` | Packaging of core + widgets for shared variants (ADR 0005) | — | implemented (S3) |
 | `dist_imgui_bundle` | Packaging of all modules into one DLL for V1 | all modules | implemented (S4) |
+| `dist_imgui_dyn` | V2 loader + generated facade entry points | `dist_imgui` (at run time) | implemented (S5) |
 | `imgui_fonts_stb` | Font facade using `ImFontAtlasGetFontLoaderForStbTruetype()` | `imgui_core` | planned (S2) |
 | `imgui_fonts_freetype` | Font facade using `ImGuiFreeType::GetFontLoader()` + vendored `misc/freetype` | `imgui_core`, FreeType 2.15 | planned (S2) |
 | `imgui_renderer_gl3` | OpenGL3 draw-data backend, per-viewport rendering | `imgui_core`, GL | planned (S2) |

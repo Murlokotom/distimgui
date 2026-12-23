@@ -52,6 +52,16 @@
       "cacheVariables": {
         "DISTIMGUI_MONOLITHIC": "ON"
       }
+    },
+    {
+      "name": "mingw-debug-v2",
+      "displayName": "MinGW-w64 GCC Debug, V2 dynamic facade",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-v2",
+      "cacheVariables": {
+        "DISTIMGUI_MONOLITHIC": "ON",
+        "DISTIMGUI_V2": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -59,7 +69,8 @@
     { "name": "mingw-release", "configurePreset": "mingw-release" },
     { "name": "clang-debug", "configurePreset": "clang-debug" },
     { "name": "mingw-debug-shared", "configurePreset": "mingw-debug-shared" },
-    { "name": "mingw-debug-v1", "configurePreset": "mingw-debug-v1" }
+    { "name": "mingw-debug-v1", "configurePreset": "mingw-debug-v1" },
+    { "name": "mingw-debug-v2", "configurePreset": "mingw-debug-v2" }
   ],
   "testPresets": [
     {

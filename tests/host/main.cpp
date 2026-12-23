@@ -5,10 +5,15 @@
 
 #include "imgui.h"
 
-#include "backends/imgui_impl_null.h"
 #include "dist/distimgui_fonts.h"
 #include "dist/distimgui_module.h"
+#include "dist/distimgui_renderer_null.h"
+#include "dyn/distimgui_dyn.h"
 #include "sha256.h"
+
+#if defined(DISTIMGUI_HOST_DYNAMIC)
+#include "distimgui_api_table.h"
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -55,6 +60,7 @@ struct Options
     bool update_golden = false;
     bool check_abi = false;
     bool verbose = false;
+    bool negative_abi = false;
 };
 
 void PrintUsage()
@@ -88,6 +94,10 @@ bool ParseOptions(int argc, char** argv, Options& options)
         {
             options.verbose = true;
             g_verbose = true;
+        }
+        else if (std::strcmp(arg, "--negative-abi") == 0)
+        {
+            options.negative_abi = true;
         }
         else if (std::strcmp(arg, "--help") == 0 || std::strcmp(arg, "-h") == 0)
         {
@@ -263,6 +273,15 @@ void ScriptInput(int frame)
 
 int CheckAbi()
 {
+#if defined(DISTIMGUI_HOST_NO_MODULE_INFO)
+    std::printf("abi_version: %u\n", distimgui_abi_version());
+    std::printf("profile    : %s\n", distimgui_build_profile());
+    std::printf("hash       : %s\n", distimgui_abi_hash());
+#if defined(DISTIMGUI_HOST_DYNAMIC)
+    std::printf("facade     : %u entries (expected abi %s)\n", distimgui_api_count(), DISTIMGUI_FACADE_ABI_HASH);
+#endif
+    return 0;
+#else
     const distimgui_module_info* modules[] = {
         DISTIMGUI_HOST_CORE_INFO(),
         DISTIMGUI_HOST_WIDGETS_INFO(),
@@ -286,6 +305,7 @@ int CheckAbi()
         }
     }
     return status;
+#endif
 }
 
 std::vector<std::string> RunFrames(int frames)
@@ -330,7 +350,11 @@ std::vector<std::string> RunFrames(int frames)
     }
     io.FontDefault = scalable_font;
 
-    ImGui_ImplNull_Init();
+    if (distimgui_null_init() != 0)
+    {
+        std::fprintf(stderr, "null backend init failed\n");
+        std::exit(8);
+    }
 
     distimgui::Sha256 aggregate;
 
@@ -338,7 +362,7 @@ std::vector<std::string> RunFrames(int frames)
     {
         ScriptInput(frame);
 
-        ImGui_ImplNull_NewFrame();
+        distimgui_null_new_frame();
         io.DisplaySize = ImVec2(kDisplayWidth, kDisplayHeight);
 
         ImGui::NewFrame();
@@ -367,7 +391,7 @@ std::vector<std::string> RunFrames(int frames)
 
         // Exercise the renderer path (texture status handling) exactly as a real backend would,
         // after the frame has been hashed.
-        ImGui_ImplNullRender_RenderDrawData(draw_data);
+        distimgui_null_render_draw_data(draw_data);
 
         if (g_verbose && frame == 0)
         {
@@ -381,7 +405,7 @@ std::vector<std::string> RunFrames(int frames)
     const std::string aggregate_hex = distimgui::Sha256::Hex(aggregate.Final());
     frame_hashes.push_back("aggregate " + aggregate_hex);
 
-    ImGui_ImplNull_Shutdown();
+    distimgui_null_shutdown();
     ImGui::DestroyContext();
     return frame_hashes;
 }
@@ -497,6 +521,29 @@ int main(int argc, char** argv)
     {
         return 2;
     }
+
+#if defined(DISTIMGUI_HOST_DYNAMIC)
+    if (options.negative_abi)
+    {
+        // Proves that a mismatched library is refused, not silently used.
+        const char* bogus = "0000000000000000000000000000000000000000000000000000000000000000";
+        const int status = distimgui_dynamic_load_expected(nullptr, bogus);
+        if (status == 5)
+        {
+            std::printf("negative abi ok: mismatch refused (status %d)\n", status);
+            return 0;
+        }
+        std::fprintf(stderr, "negative abi FAILED: expected refusal (5), got %d\n", status);
+        return 1;
+    }
+
+    // Nothing else may touch Dear ImGui before the library is loaded and the ABI is verified.
+    if (distimgui_dynamic_load(nullptr) != 0)
+    {
+        std::fprintf(stderr, "distimgui: dynamic load failed\n");
+        return 9;
+    }
+#endif
 
     if (options.check_abi)
     {

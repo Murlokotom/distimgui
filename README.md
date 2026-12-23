@@ -3,9 +3,9 @@
 Dear ImGui as a set of independently buildable functional modules, with several packaging
 variants (monolithic DLL, static library, per-module DLLs with dynamic or static core).
 
-Status: **stage S4 complete** — V1 monolithic `libdist_imgui.dll` + import library ships both font
-flavours and reproduces the static golden baselines byte for byte; the consumer executable drops
-from 6.1 MB to 478 KB.
+Status: **stage S5 complete** — a dynamic facade is generated from the headers (616 forwarders)
+and V2 loads the same library at run time without any import library, refusing an ABI mismatch and
+reproducing the static golden baselines byte for byte.
 
 ## What this is
 

@@ -1,8 +1,8 @@
 # Build trees
-build/
-install/
-dist/
-out/
+/build/
+/install/
+/dist/
+/out/
 cmake-build-*/
 CMakeFiles/
 CMakeCache.txt
@@ -59,4 +59,4 @@ __pycache__/
 *.pyc
 
 # Installed demo variants (manual testing layout)
-exec/
+/exec/

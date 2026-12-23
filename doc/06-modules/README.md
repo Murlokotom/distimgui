@@ -49,7 +49,7 @@ What is verified for this module specifically.
 | `imgui_platform_glfw` | GLFW window/input backend | `imgui_core` | TBD |
 | `imgui_ext_implot` | ImPlot 1.1 as a module | `imgui_core` (internal API) | planned (S6) |
 | `imgui_ext_implot3d` | ImPlot3D 0.5 as a module | `imgui_core` (internal API) | planned (S6) |
-| `imgui_demo` | Demo windows, optional and separable | `imgui_core`, `imgui_widgets` | TBD |
+| `imgui_demo` | **Primary conformance test**; demo windows (`imgui_demo.cpp`) | `imgui_core` (public API only) | planned (S2) |
 | `dist_imgui_abi` | Generated C-ABI table, facade headers, module loader | all modules | planned (S5) |
 
 `TBD` means the decision is still open and must be settled by an ADR before implementation.

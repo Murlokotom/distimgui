@@ -37,3 +37,4 @@ What else was considered and why it was rejected.
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-reference-source-docking-branch.md) | Primary reference source is the docking branch tag | accepted |
+| [0002](0002-demo-as-conformance-test.md) | `imgui_demo` is the primary conformance test | accepted |

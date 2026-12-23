@@ -137,6 +137,7 @@ if(DISTIMGUI_PROFILE STREQUAL "minimal")
     add_subdirectory(modules/imgui_renderer_null)
     enable_testing()
     add_subdirectory(tests/profile_smoke)
+    distimgui_add_shared_crt_test(shared_crt dist_imgui_profile_smoke)
     return()
 endif()
 
@@ -163,6 +164,8 @@ if(DISTIMGUI_V6)
     if(DISTIMGUI_V6_PLUGINS)
         add_subdirectory(modules/v6_plugins)
     endif()
+    distimgui_add_shared_crt_test(shared_crt
+        dist_imgui_switch_demo imgui_renderer_gl3 imgui_renderer_dx11 imgui_ext_implot imgui_ext_implot3d)
     return()
 endif()
 
@@ -191,6 +194,12 @@ if(DISTIMGUI_V5)
     if(DISTIMGUI_V5_PLUGINS)
         add_subdirectory(modules/v5_plugins)
     endif()
+
+    distimgui_add_shared_crt_test(shared_crt
+        dist_imgui_test_host_stb
+        imgui_demo imgui_fonts_stb imgui_fonts_freetype imgui_renderer_null
+        imgui_platform_glfw imgui_renderer_gl3 imgui_platform_win32 imgui_renderer_dx11
+        imgui_ext_implot imgui_ext_implot3d)
 
     return()
 endif()
@@ -316,4 +325,11 @@ enable_testing()
 
 if(DISTIMGUI_BUILD_TESTS)
     add_subdirectory(tests/host)
+
+    # Every binary of this composition must use the shared C runtime (doc/02-abi-contract.md 5).
+    distimgui_add_shared_crt_test(shared_crt
+        dist_imgui_test_host_stb dist_imgui_test_host_freetype
+        dist_imgui imgui_runtime imgui_demo imgui_fonts_stb imgui_fonts_freetype
+        imgui_renderer_null imgui_platform_glfw imgui_renderer_gl3
+        imgui_platform_win32 imgui_renderer_dx11 imgui_ext_implot imgui_ext_implot3d)
 endif()

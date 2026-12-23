@@ -163,3 +163,19 @@ function(distimgui_copy_runtime_dlls target)
         endif()
     endforeach()
 endfunction()
+# Registers a CTest that verifies the shared-CRT rule for the binaries produced by this
+# configuration. The script walks the build tree instead of receiving generator expressions, which
+# CTest does not expand reliably inside -D arguments.
+function(distimgui_add_shared_crt_test name)
+    if(CMAKE_OBJDUMP)
+        set(_objdump "${CMAKE_OBJDUMP}")
+    else()
+        set(_objdump objdump)
+    endif()
+
+    add_test(NAME ${name}
+        COMMAND ${CMAKE_COMMAND}
+            "-DOBJDUMP=${_objdump}"
+            "-DBINARY_DIR=${CMAKE_BINARY_DIR}"
+            -P "${PROJECT_SOURCE_DIR}/cmake/check_shared_crt.cmake")
+endfunction()

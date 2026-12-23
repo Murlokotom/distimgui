@@ -31,7 +31,8 @@ else()
 endif()
 
 foreach(candidate IN LISTS candidates)
-    if(candidate MATCHES "/CMakeFiles/" OR candidate MATCHES "/ci-" OR candidate MATCHES "/_deps/")
+    # CMake's own compiler-id test binaries live under CMakeFiles/ and are not ours.
+    if(candidate MATCHES "/CMakeFiles/")
         continue()
     endif()
     list(APPEND binaries "${candidate}")

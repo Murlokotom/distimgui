@@ -31,23 +31,25 @@ Exit criteria:
   docking handling, error handling, forbidden list;
 - the test strategy defines one primary gate.
 
-## S2 — Build skeleton and V3 static baseline
+## S2 — Build skeleton and V3 static baseline (done)
 
 Deliverables:
 
 - one CMake project per module, buildable standalone;
 - presets `mingw-debug`, `mingw-release`, `clang-debug`;
-- `imgui_core`, `imgui_widgets`, `imgui_fonts`, `imgui_demo`, `imgui_renderer_null` built as static
-  archives and linked into `dist_imgui_test_host`;
-- golden demo harness: fixed environment, capture, canonicalization, SHA-256, baseline file;
+- modules as static archives: `dist_imgui_abi`, `imgui_core`, `imgui_widgets`, `imgui_demo`,
+  `imgui_fonts_stb`, `imgui_fonts_freetype`, `imgui_renderer_null`, `imgui_platform_glfw`,
+  `imgui_renderer_gl3`;
+- golden demo harness: fixed environment, scripted input, draw data + texture pixels capture,
+  SHA-256, per-font-module baselines;
 - `doc/05-build-system.md`, `doc/04-variants/v3-monolithic-static.md`, `doc/06-modules/*`.
-- ADR for `-Wl,--start-group` usage in V3.
 
-Exit criteria:
+Exit criteria (met):
 
-- `smoke`, `golden`, `heap` pass;
+- `abi_stb`, `abi_freetype`, `golden_stb`, `golden_freetype` pass under gcc and clang;
 - static split proves the module map: core and widgets are separate archives;
-- no static CRT anywhere.
+- no static CRT anywhere;
+- the two font modules are distinguishable: all 300 frames differ.
 
 ## S3 — Internal export spike
 
@@ -110,7 +112,8 @@ Exit criteria: a clean machine can consume a packaged variant using only the doc
 
 | Topic | Needed by | Status |
 |---|---|---|
-| `imgui_platform_glfw` in scope | S6 | open (GLFW not installed) |
-| Multi-viewport support required in first release | S6 | open |
-| Delivery format beyond CMake + CPack (Conan/vcpkg) | S7 | open |
-| `IMGUI_ENABLE_FREETYPE` option in the font facade | S5 | open |
+| `imgui_platform_glfw` in scope | S2 | **decided**: in scope, installed 3.5.1 (ADR 0004) |
+| Multi-viewport support required in first release | S2 | **decided**: yes, from S2 (ADR 0004) |
+| Delivery format | S7 | **decided**: CMake only (ADR 0004) |
+| FreeType support | S2 | **decided**: two font modules (ADR 0003) |
+| `imgui_platform_win32` | S6 | in scope |

@@ -13,8 +13,11 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [00-overview.md](00-overview.md) | Goals, terminology, scope, constraints, deliverables | draft (S1) |
 | [01-source-map.md](01-source-map.md) | Source file → module map, measured coupling, separability verdicts | draft (S1) |
 | [02-abi-contract.md](02-abi-contract.md) | **Normative** module boundary contract | draft (S1) |
-| [07-testing.md](07-testing.md) | Golden demo as the primary gate, matrix, acceptance criteria | draft (S1) |
-| [09-roadmap.md](09-roadmap.md) | Stages, deliverables, exit criteria | draft (S1) |
+| [05-build-system.md](05-build-system.md) | Build system, presets, module registration, ABI hash | draft (S2) |
+| [07-testing.md](07-testing.md) | Golden demo as the primary gate, matrix, acceptance criteria | draft (S2) |
+| [09-roadmap.md](09-roadmap.md) | Stages, deliverables, exit criteria | draft (S2) |
+| [04-variants/v3-monolithic-static.md](04-variants/v3-monolithic-static.md) | Monolithic static archives (implemented) | draft (S2) |
+| [06-modules/](06-modules/) | One file per functional module | draft (S2) |
 | [decisions/README.md](decisions/README.md) | Architecture Decision Records: rules and template | accepted |
 | [06-modules/README.md](06-modules/README.md) | Functional modules list and per-module doc rules | accepted |
 
@@ -22,12 +25,10 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 
 | File | Topic | Stage |
 |---|---|---|
-| `05-build-system.md` | CMake layout, presets, install/export | S2 |
-| `08-risks.md` | Risk register | S2 |
+| `08-risks.md` | Risk register | S3 |
 | `03-facade.md` | C-ABI facade generator (V2 only) | S5 |
 | `04-variants/v1-monolithic-dll.md` | Monolithic DLL, static linkage | S4 |
 | `04-variants/v2-monolithic-dll-dlopen.md` | Monolithic DLL, manual load | S5 |
-| `04-variants/v3-monolithic-static.md` | Monolithic static library | S2 |
 | `04-variants/v4-modules-dynamic-core.md` | Per-module DLLs, dynamic core | S6 |
 | `04-variants/v5-modules-static-core.md` | Per-module DLLs, static core | S6 |
 | `04-variants/v6-hybrid-renderer-plugins.md` | Static runtime, renderer plugins | S6 |
@@ -44,7 +45,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 
 - **S0** — done: reference sources pinned to `v1.93.1-docking`, master kept as reference.
 - **S1** — done: overview, source map, ABI contract, testing strategy, roadmap.
-- **S2** — CMake skeleton + V3 static baseline + golden demo harness.
+- **S2** — done: CMake skeleton, V3 static baseline, golden demo harness (both font modules).
 - **S3** — spike: internal symbol export across a real DLL boundary.
 - **S4** — V1 monolithic DLL.
 - **S5** — facade generator + V2 manual load.

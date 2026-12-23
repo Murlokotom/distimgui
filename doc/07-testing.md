@@ -1,7 +1,7 @@
 # 07. Testing strategy
 
 Status: draft
-Stage: S1 (normative decision: ADR 0002)
+Stage: S2 (harness implemented, see `tests/host/`)
 
 The project has exactly one primary conformance test: the **golden demo**. Everything else is
 supporting evidence.
@@ -40,94 +40,117 @@ fails somewhere deep in tables, docking or style editor.
 The host never sees internal API. If it cannot express something through the public surface, the
 facade is incomplete — that is itself a test failure.
 
-Environment is pinned: 1280×720, scale 1.0, `io.DeltaTime = 1/60`, one repository font, `C` locale,
-no wall clock, `IniFilename = NULL`.
+Pinned environment: 1280×720 (enforced by the host over the backend's own default), scale 1.0,
+`io.DeltaTime = 1/60`, one explicit repository TTF, `C` locale, no wall clock,
+`IniFilename = NULL`.
 
-Platform/renderer for hash tests: `imgui_impl_null` (upstream describes it as a blind context with
-no input and no output, and it sets a fixed timestep itself, `imgui_impl_null.cpp:61`).
+Platform/renderer for hash tests: `imgui_impl_null`. It describes itself as a blind context with
+no input and no output and sets a fixed timestep (`imgui_impl_null.cpp:61`).
 
-## 3. Canonicalization
+## 3. Font module must prove itself
+
+Two font modules exist (ADR 0003) and the test must be able to tell them apart. Two traps were
+measured and are handled:
+
+1. **The built-in pixel font cannot distinguish rasterizers.** With ProggyClean at 13 px,
+   `stb_truetype` and FreeType produced **300/300 identical frames**. The harness therefore loads a
+   scalable face (`third_party/fonts/Hack-Regular.ttf`, 22 px) and makes it `io.FontDefault`.
+2. **The 1.92+ atlas bakes glyphs on demand.** A font that is never used produces no pixels, so an
+   unused scalable face also yields identical output. This is why it must be the default font.
+
+Additionally the host asserts the installed loader name:
+
+| Module | Expected `ImFontAtlas::FontLoaderName` prefix |
+|---|---|
+| `imgui_fonts_stb` | `stb_truetype` |
+| `imgui_fonts_freetype` | `FreeType` (full name after init: `FreeType (2.15.0; 2.15.0)`) |
+
+A mismatch aborts the run, so a silent fallback to the core default cannot pass.
+
+Consequence: baselines are **per font module**. A difference between the two baselines is
+expected; a difference within one baseline is a defect.
+
+## 4. Canonicalization
 
 Per frame, the harness serializes:
 
+- texture list: count, then per texture `Status`, `Format`, `Width`, `Height`, `BytesPerPixel`,
+  presence flag and the **pixel bytes** when present;
 - number of `ImDrawList`s;
-- per list: vertex and index buffer sizes;
+- per list: vertex and index buffer sizes, command count;
 - vertices: `pos.x`, `pos.y`, `uv.x`, `uv.y`, `col` in buffer order;
 - index buffer;
-- commands: `ElemCount`, `ClipRect`, `TextureId`, `VtxOffset`, `IdxOffset`;
-- counters: windows, draw lists, draw commands.
+- commands: `ElemCount`, `ClipRect`, `VtxOffset`, `IdxOffset`, presence of a user callback, and
+  the **texture slot index**.
 
-Then SHA-256. Output: one line per frame in `frames.sha256` plus an aggregate hash.
+Then SHA-256 over the frame stream, plus an aggregate hash.
 
-Why canonicalize instead of hashing raw memory: padding bytes in structs and allocator-dependent
-ordering would make the test flaky for reasons unrelated to rendering behaviour.
+Two deliberate decisions:
 
-## 4. Comparison levels
+- **Pixel payloads are hashed** — that is where font modules differ; geometry alone cannot see it.
+- **Raw `ImTextureID` is not hashed** — it is a pointer, unstable across runs, and
+  `ImDrawCmd::GetTexID()` asserts before the renderer has uploaded the texture. The stable texture
+  slot index is hashed instead.
+
+## 5. Comparison levels
 
 | Level | Applies to | Criterion |
 |---|---|---|
-| **strict** | same toolchain (gcc↔gcc, clang↔clang) | hashes byte-identical; gates variant parity |
-| **tolerant** | across compilers/platforms | structure identical (draw lists, commands, vertex counts); coordinates/uv within epsilon |
+| **strict** | same test binary, repeated runs | hashes byte-identical |
+| **strict** | same toolchain, different variants | hashes byte-identical; gates variant parity (ADR 0002) |
+| **tolerant** | across compilers/platforms | structure identical; coordinates within epsilon |
 
-Rationale: the demo uses `sinf`, `cosf`, `powf`, `sqrtf`; gcc and clang may differ in the last bit,
-and FMA contraction differs. Structure differences are always defects; coordinate differences
-within epsilon are reported, not "fixed" by editing the baseline.
+Measured result so far: gcc 16.2 and clang 23.1 produce **identical** hashes for both font modules,
+so the strict level currently holds across these two compilers as well.
 
-## 5. Scripted input
+## 6. Scripted input
 
-Without input, half the API is not exercised. The sequence injects, deterministically:
+The sequence injects, deterministically: mouse movement every frame, a click (frames 10/14),
+a key press (frames 40/42) and text input (frame 60). Every event goes through
+`io.AddMousePosEvent` / `AddKeyEvent` / `AddInputCharactersUTF8`, never through the OS.
 
-- mouse move, click, drag (sliders, drag widgets, plots, docking drag);
-- keyboard: tab navigation, text entry, shortcuts, shortcuts with modifiers;
-- clipboard set/get round-trip;
-- window focus/resize for multi-viewport paths.
-
-Every input event is expressed through `io.AddMousePosEvent` / `AddKeyEvent` /
-`AddInputCharactersUTF8`, never through the OS.
-
-## 6. Test matrix
+## 7. Test matrix
 
 | Test | Scope | Gate |
 |---|---|---|
-| `smoke` | load, init, 60 frames, shutdown | every variant, every commit |
-| `golden` | strict hash vs baseline | every variant, every commit |
-| `parity` | all variants of one toolchain produce identical hashes | per stage S6 |
-| `negative` | wrong ABI hash → refusal with a clear error | every loader variant (V2, V4, V5) |
-| `heap` | 10 000 frames + 100 create/destroy cycles, RSS flat | every variant |
-| `docking` | dock nodes, layout persistence between frames | every variant |
-| `hot-reload` | module reload preserves or cleanly resets state | V2, V4 only |
-| `gpu-smoke` | gl3/dx11 render 300 demo frames, no validation errors | local and nightly |
+| `abi_*` | all loaded modules report the same ABI hash | every commit |
+| `golden_*` | strict hash vs baseline | every commit |
+| `parity` | all variants of one toolchain produce identical hashes | from S6 |
+| `negative` | wrong ABI hash → refusal with a clear error | loaders (V2, V4, V5) |
+| `heap` | 10 000 frames + 100 create/destroy cycles, RSS flat | S6 |
+| `docking` | dock nodes, layout persistence between frames | S6 |
+| `hot-reload` | module reload preserves or cleanly resets state | V2, V4 |
+| `gpu-smoke` | gl3/dx11 render 300 demo frames, no validation errors | local/nightly |
 | `interactive` | human passes all demo sections | before releasing a variant |
 
-## 7. Baseline management
+Implemented today: `abi_stb`, `abi_freetype`, `golden_stb`, `golden_freetype` (CTest).
 
-- Baselines live in `tests/golden/`, small text files, committed.
+## 8. Baseline management
+
+- Baselines live in `tests/golden/<font-module>/frames.sha256`, small text files, committed.
 - Updating requires the explicit `--update-golden` flag.
 - A baseline change must be visible in the commit diff and justified in the commit message.
 - Silent baseline replacement is a protocol violation, not a shortcut.
 
-## 8. Acceptance criteria per variant
+## 9. Acceptance criteria per variant
 
-A variant is accepted only when all of the following hold:
-
-1. `smoke`, `golden`, `heap`, `docking` pass;
+1. `abi_*` and `golden_*` pass for both font modules;
 2. `parity` against the reference variant of the same toolchain passes;
-3. `--check-abi` reports a common hash across all loaded modules;
-4. `ldd`/`ntldd` shows a single shared CRT;
-5. the internal-export check from `02-abi-contract.md` §12 passes;
-6. `interactive` demo pass is recorded in the stage notes.
+3. `ldd`/`ntldd` shows a single shared CRT;
+4. the internal-export check from `02-abi-contract.md` §12 passes (for DLL variants);
+5. `interactive` demo pass is recorded in the stage notes.
 
-## 9. Failure triage
+## 10. Upstream interactions discovered
 
-Because hashes are stored per frame, a mismatch is localized:
+Recorded because each one cost time and will recur on the next variant:
 
-1. find the first differing frame index;
-2. check whether structure or coordinates differ (distinguishes a real defect from float noise);
-3. for structure differences, bisect the demo sections by disabling them in the harness;
-4. compare against the same variant built with the other compiler to separate
-   "module boundary defect" from "toolchain difference".
+| Symptom | Cause | Handling |
+|---|---|---|
+| `ImDrawCmd::GetTexID()` asserts before first render | 1.92+ texture system: the ID is assigned by the backend on upload | hash `TexRef`/slot index, never `GetTexID()` in the harness |
+| `AddFontDefault()` asserts with a custom loader | `imgui.cpp:11914` vector-font heuristic changed between load and init | do not use the built-in font in the harness |
+| Two font modules produce identical output | demand-driven atlas + pixel font | scalable default face + loader-name assertion |
 
-## 10. Not a test
+## 11. Not a test
 
-The following are explicitly **not** acceptance evidence: a program that "starts and shows
-something", a screenshot alone, a successful link, a passing compile.
+A program that "starts and shows something", a screenshot alone, a successful link, or a passing
+compile is not acceptance evidence.

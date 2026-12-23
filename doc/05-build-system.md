@@ -1,0 +1,142 @@
+# 05. Build system
+
+Status: draft
+Stage: S2 (implemented)
+
+## 1. Requirements
+
+| Tool | Minimum | Present here |
+|---|---|---|
+| CMake | 3.20 | 4.5.1 |
+| Ninja | 1.10 | 1.13.2 |
+| MinGW-w64 GCC | 13 | 16.2.0 (UCRT64) |
+| MinGW-w64 Clang | 18 | 23.1.5 |
+| GLFW | 3.4 | 3.5.1 (`mingw-w64-ucrt-x86_64-glfw`) |
+| FreeType | 2.12 | 2.15.0 (`mingw-w64-ucrt-x86_64-freetype`) |
+
+MSVC is not supported (ADR 0004 context). Dependencies come from MSYS2; see `../agents/dependencies.md`.
+
+## 2. Tree
+
+```
+distributed_imgui/
+├── CMakeLists.txt              top level: options, dependencies, subdirectories
+├── CMakePresets.json           mingw-debug, mingw-release, clang-debug
+├── cmake/DistImguiModule.cmake ABI hash generation + module registration
+├── include/dist/               the module contract headers (ABI, fonts, platform, renderer)
+├── modules/<module>/           one standalone CMake project per functional module
+├── third_party/imgui/          vendored Dear ImGui subset (VENDOR.md)
+├── third_party/fonts/          vendored test font (VENDOR.md)
+├── tests/host/                 variant-agnostic golden demo host
+├── tests/golden/<module>/      committed baselines
+└── examples/glfw_gl3_multiview/ interactive multi-viewport example
+```
+
+## 3. Presets
+
+```bash
+cmake --preset mingw-debug
+cmake --build --preset mingw-debug
+ctest --preset mingw-debug
+```
+
+`clang-debug` builds the same tree with clang; `mingw-release` is the optimized configuration.
+Each preset sets its own `binaryDir` (`build/<preset>`) and prepends `C:/msys64/ucrt64/bin` to
+`PATH` so the intended toolchain wins over whatever the shell has.
+
+## 4. Module registration
+
+Every module is a static library created through one helper:
+
+```cmake
+distimgui_add_module(imgui_widgets
+    NAME imgui_widgets
+    SOURCES ${DISTIMGUI_VENDOR_DIR}/imgui_widgets.cpp
+    PUBLIC_LIBS imgui_core)
+```
+
+The helper applies the contract:
+
+| Effect | Reason |
+|---|---|
+| `cxx_std_20`, `PUBLIC` include of `include/` | one language level for all modules |
+| `SYSTEM PUBLIC` include of the vendored tree | upstream headers do not pollute our warning output |
+| `-Wall -Wextra -Wpedantic` on our code only | vendored sources get `-w` via `set_source_files_properties` |
+| generates `distimgui_info_<target>()` | every module exposes name, version and ABI hash |
+| links `dist_imgui_abi` | a single implementation of `distimgui_abi_hash()` |
+
+There is deliberately **no** global `include_directories`, `add_definitions` or `CMAKE_CXX_FLAGS`
+mutation: modules must stay independently configurable.
+
+## 5. ABI hash generation
+
+`distimgui_compute_abi_hash()` runs at configure time and:
+
+1. concatenates `imgui.h`, `imconfig.h`, `imgui_internal.h` verbatim;
+2. appends the build profile (`DISTIMGUI_ABI_VERSION`, branch, version, pointer size, C++ ABI);
+3. hashes the blob with SHA-256;
+4. writes `generated/distimgui_abi_hash.cpp` implementing `distimgui_abi_hash()`,
+   `distimgui_abi_version()` and `distimgui_build_profile()`.
+
+The inputs are fixed by `02-abi-contract.md` §7. Changing them changes every module's identity,
+which is the point.
+
+## 6. Dependencies
+
+Resolved once at top level:
+
+```cmake
+find_package(Freetype REQUIRED)
+find_package(glfw3 REQUIRED)      # option-gated
+find_package(OpenGL REQUIRED)     # option-gated
+```
+
+**Imported targets are directory-scoped.** Resolving them inside a module subdirectory makes them
+invisible to sibling directories, and CMake then silently degrades `glfw` into `-lglfw`, which
+fails to link on MinGW (the import library is `libglfw3.dll.a`). This exact failure happened and is
+why resolution lives at top level.
+
+## 7. Options
+
+| Option | Default | Effect |
+|---|---|---|
+| `DISTIMGUI_BUILD_TESTS` | ON | builds `tests/host` and registers CTest tests |
+| `DISTIMGUI_BUILD_EXAMPLES` | ON | builds the GLFW example |
+| `DISTIMGUI_BUILD_PLATFORM_GLFW` | ON | builds `imgui_platform_glfw` |
+| `DISTIMGUI_BUILD_RENDERER_GL3` | ON | builds `imgui_renderer_gl3` |
+
+Disabling a module must never silently change behavior elsewhere; a missing dependency is a
+configure-time failure, not a warning.
+
+## 8. Vendoring
+
+- Everything under `third_party/` is copied verbatim, with a `VENDOR.md` recording origin, tag,
+  commit and the reason each file is present.
+- Nothing is downloaded at build time; `FetchContent` is forbidden (`../agents/dependencies.md` §6).
+- `third_party/` is excluded from `clang-format` via `.clang-format-ignore`.
+
+## 9. Testing
+
+CTest registers four tests per configuration: `abi_stb`, `abi_freetype`, `golden_stb`,
+`golden_freetype` (see `07-testing.md`). Baselines are per font module.
+
+## 10. Artifacts
+
+Per configuration:
+
+```
+build/<preset>/modules/<module>/lib<module>.a
+build/<preset>/tests/host/dist_imgui_test_host_stb.exe
+build/<preset>/tests/host/dist_imgui_test_host_freetype.exe
+build/<preset>/examples/glfw_gl3_multiview/example_glfw_gl3_multiview.exe
+```
+
+Install/export sets and CPack archives are stage S7; the current tree is consumed either through
+`add_subdirectory()` or by linking the archives manually.
+
+## 11. Conventions enforced by the build
+
+- Sources and CMake files are **ASCII-only**; non-ASCII text corrupted by an editor round-trip
+  once already, and there is no upside to allowing it in code.
+- LF line endings, UTF-8 without BOM (`.gitattributes`, `.editorconfig`).
+- Vendored code is never reformatted.

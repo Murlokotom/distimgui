@@ -38,3 +38,5 @@ What else was considered and why it was rejected.
 |---|---|---|
 | [0001](0001-reference-source-docking-branch.md) | Primary reference source is the docking branch tag | accepted |
 | [0002](0002-demo-as-conformance-test.md) | `imgui_demo` is the primary conformance test | accepted |
+| [0003](0003-font-modules-via-fontloader.md) | Two font modules selected through `ImFontLoader` | accepted |
+| [0004](0004-multiviewport-and-platform-split.md) | Multi-viewport from the start; platform and renderer split | accepted |

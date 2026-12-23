@@ -32,3 +32,13 @@ add_test(NAME golden_stb
     COMMAND dist_imgui_test_host_stb --golden "${DISTIMGUI_GOLDEN_DIR}/stb/frames.sha256")
 add_test(NAME golden_freetype
     COMMAND dist_imgui_test_host_freetype --golden "${DISTIMGUI_GOLDEN_DIR}/freetype/frames.sha256")
+
+# S3 spike: the shared runtime boundary needs its DLL next to the executables at run time.
+if(DISTIMGUI_SHARED_RUNTIME)
+    foreach(_host dist_imgui_test_host_stb dist_imgui_test_host_freetype)
+        target_compile_definitions(${_host} PRIVATE DISTIMGUI_HOST_SINGLE_RUNTIME)
+        add_custom_command(TARGET ${_host} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:imgui_runtime> $<TARGET_FILE_DIR:${_host}>
+            VERBATIM)
+    endforeach()
+endif()

@@ -1,5 +1,6 @@
 # imgui_widgets: built-in widgets. Bidirectional coupling with core is documented in
-# doc/01-source-map.md section 3; in this static variant the linker resolves it.
+# doc/01-source-map.md section 3: it is resolvable in a static archive, and it is why a hard
+# DLL split is rejected (doc/decisions/0005-core-widgets-dll-split.md).
 distimgui_add_module(imgui_widgets
     NAME imgui_widgets
     SOURCES

@@ -61,14 +61,30 @@ endfunction()
 #   - vendored imgui headers included as SYSTEM
 #   - links dist_imgui_abi and generates distimgui_info_<target>()
 function(distimgui_add_module target)
-    cmake_parse_arguments(M "" "NAME" "SOURCES;PUBLIC_LIBS;PRIVATE_LIBS;DEFINES"
+    cmake_parse_arguments(M "" "NAME;TYPE" "SOURCES;PUBLIC_LIBS;PRIVATE_LIBS;DEFINES"
         ${ARGN})
 
     if(NOT M_NAME)
         set(M_NAME "${target}")
     endif()
 
-    add_library(${target} STATIC ${M_SOURCES})
+    if(NOT M_TYPE)
+        set(M_TYPE STATIC)
+    endif()
+
+    add_library(${target} ${M_TYPE} ${M_SOURCES})
+
+    if(M_TYPE STREQUAL "SHARED")
+        # S3 spike: export everything, import through auto-import (doc/02-abi-contract.md §4).
+        if(WIN32)
+            target_link_options(${target} PRIVATE
+                -Wl,--export-all-symbols
+                -Wl,--enable-runtime-pseudo-reloc)
+        endif()
+        set_target_properties(${target} PROPERTIES
+            CXX_VISIBILITY_PRESET default
+            VISIBILITY_INLINES_HIDDEN OFF)
+    endif()
 
     target_include_directories(${target} PUBLIC "${PROJECT_SOURCE_DIR}/include")
     target_include_directories(${target} SYSTEM PUBLIC "${DISTIMGUI_VENDOR_DIR}")

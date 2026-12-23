@@ -46,7 +46,8 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 - **S0** — done: reference sources pinned to `v1.93.1-docking`, master kept as reference.
 - **S1** — done: overview, source map, ABI contract, testing strategy, roadmap.
 - **S2** — done: CMake skeleton, V3 static baseline, golden demo harness (both font modules).
-- **S3** — spike: internal symbol export across a real DLL boundary.
+- **S3** — done: shared `imgui_runtime.dll`; auto-import mechanism validated; core↔widgets DLL split
+  refused (ADR 0005), golden parity byte-identical.
 - **S4** — V1 monolithic DLL.
 - **S5** — facade generator + V2 manual load.
 - **S6** — V4, V5, V6, V7 and per-module external libraries.

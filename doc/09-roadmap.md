@@ -51,18 +51,23 @@ Exit criteria (met):
 - no static CRT anywhere;
 - the two font modules are distinguishable: all 300 frames differ.
 
-## S3 — Internal export spike
+## S3 — Internal export spike (done, negative on the original premise)
 
 Deliverables:
 
-- two real DLLs: `imgui_core.dll` + `imgui_widgets.dll`;
-- `GImGui` imported across the boundary (auto-import) — or the documented glue fallback;
-- measurement report: which of the 563 internal symbols are actually needed by widgets and
-  external libraries.
+- real DLL boundary: `imgui_runtime.dll` (core + widgets), `DISTIMGUI_SHARED_RUNTIME` option and
+  `mingw-debug-shared` preset;
+- measured internal export surface and the reason a per-module DLL split is impossible;
+- isolated two-DLL data-import experiment;
+- ADR 0005.
 
-Exit criteria: golden demo passes identically to the V3 baseline (strict hash), with widgets in a
-separate DLL. This stage decides the ABI mechanism for V4/V5; `doc/04-variants/v4.md` is written
-only after it.
+Exit criteria (met):
+
+- mechanism validated: `-Wl,--export-all-symbols` + auto-import, including data import;
+- no duplicated core in the consumer (auto-import thunks only, verified by disassembly);
+- golden demo passes **the same** baselines as V3, byte for byte, in the shared build;
+- ABI hash identical across all modules;
+- result recorded: `imgui_widgets` cannot be a separate DLL; it ships inside `imgui_runtime`.
 
 ## S4 — V1 monolithic DLL
 

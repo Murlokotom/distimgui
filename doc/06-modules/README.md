@@ -41,6 +41,7 @@ What is verified for this module specifically.
 |---|---|---|---|
 | `imgui_core` | Context, IO, style, draw lists, tables, font atlas build | — | planned (S2) |
 | `imgui_widgets` | Built-in widgets (`imgui_widgets.cpp`) | `imgui_core` (internal API) | planned (S2) |
+| `imgui_runtime` | Packaging of core + widgets for shared variants (ADR 0005) | — | implemented (S3) |
 | `imgui_fonts_stb` | Font facade using `ImFontAtlasGetFontLoaderForStbTruetype()` | `imgui_core` | planned (S2) |
 | `imgui_fonts_freetype` | Font facade using `ImGuiFreeType::GetFontLoader()` + vendored `misc/freetype` | `imgui_core`, FreeType 2.15 | planned (S2) |
 | `imgui_renderer_gl3` | OpenGL3 draw-data backend, per-viewport rendering | `imgui_core`, GL | planned (S2) |

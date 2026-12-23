@@ -18,6 +18,8 @@ option(DISTIMGUI_BUILD_TESTS "Build the golden demo test host" ON)
 option(DISTIMGUI_BUILD_EXAMPLES "Build interactive examples" ON)
 option(DISTIMGUI_BUILD_PLATFORM_GLFW "Build the GLFW platform module" ON)
 option(DISTIMGUI_BUILD_RENDERER_GL3 "Build the OpenGL3 renderer module" ON)
+option(DISTIMGUI_SHARED_RUNTIME
+    "S3 spike: build imgui_core + imgui_widgets as one shared runtime library" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(DistImguiModule)
@@ -35,8 +37,14 @@ if(DISTIMGUI_BUILD_RENDERER_GL3)
 endif()
 
 add_subdirectory(modules/dist_imgui_abi)
-add_subdirectory(modules/imgui_core)
-add_subdirectory(modules/imgui_widgets)
+
+if(DISTIMGUI_SHARED_RUNTIME)
+    add_subdirectory(modules/imgui_runtime)
+else()
+    add_subdirectory(modules/imgui_core)
+    add_subdirectory(modules/imgui_widgets)
+endif()
+
 add_subdirectory(modules/imgui_demo)
 add_subdirectory(modules/imgui_fonts_stb)
 add_subdirectory(modules/imgui_fonts_freetype)

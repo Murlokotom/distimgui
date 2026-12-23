@@ -67,3 +67,38 @@ extern "C" void distimgui_platform_shutdown(void)
 {
     ImGui_ImplWin32_Shutdown();
 }
+// The Win32 module consumes an existing HWND; window creation is implemented by backends that own
+// a windowing library (GLFW). Declared in the contract so every platform module links the same
+// surface (ADR 0008).
+extern "C" int distimgui_platform_window_create(const distimgui_window_desc* description)
+{
+    (void)description;
+    return 1;
+}
+
+extern "C" void* distimgui_platform_native_handle(void)
+{
+    return nullptr;
+}
+
+extern "C" void distimgui_platform_window_destroy(void) {}
+extern "C" int distimgui_platform_poll_events(void)
+{
+    return 0;  // the host owns its message loop
+}
+
+extern "C" void distimgui_platform_make_context_current(void) {}
+
+extern "C" void distimgui_platform_get_framebuffer_size(int* width, int* height)
+{
+    if (width != nullptr)
+    {
+        *width = 0;
+    }
+    if (height != nullptr)
+    {
+        *height = 0;
+    }
+}
+
+extern "C" void distimgui_platform_swap_buffers(void) {}

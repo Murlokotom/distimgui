@@ -35,7 +35,7 @@ library; pass 2 links the renderer plugins against it.
 
 `examples/backend_switch_demo` is the executable of this composition and the "ultimate" test:
 
-- one GLFW window, one Dear ImGui context, both backends created on the same native window
+- one window created by the platform module itself (ADR 0008), one Dear ImGui context, both backends attached to it
   (an OpenGL 3.2 core context and a Direct3D 11 swap chain);
 - a **driver combobox** plus a **Reload** button: shutting down the old renderer plugin, unloading
   it, loading the other one and reinitialising in place;

@@ -19,10 +19,9 @@
 #include "dist/distimgui_renderer_dx11.h"
 
 #include <d3d11.h>
+#include <windows.h>
 
-#include <GLFW/glfw3.h>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
+#include <GL/gl.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -138,7 +137,6 @@ bool LoadPlot(const char* path, PlotApi& api, Library& library)
 }
 
 // ---------------------------------------------------------------- two renderers, one window
-GLFWwindow* g_window = nullptr;
 HWND g_native_window = nullptr;
 
 ID3D11Device* g_device = nullptr;
@@ -262,7 +260,7 @@ bool StartRenderer(Driver driver)
     // The GL3 backend resolves its entry points during init; keep the context current.
     if (driver == Driver::OpenGl)
     {
-        glfwMakeContextCurrent(g_window);
+        distimgui_platform_make_context_current();
     }
 
     // Renderer backends participate in the platform viewport data, so the platform backend is
@@ -272,7 +270,7 @@ bool StartRenderer(Driver driver)
         distimgui_platform_shutdown();
         g_platform_ready = false;
     }
-    if (distimgui_platform_init(g_window, 1) == 0)
+    if (distimgui_platform_init(nullptr, 1) == 0)
     {
         g_platform_ready = true;
     }
@@ -455,34 +453,19 @@ int main()
     std::printf("switch demo: %s\n", g_smoke ? "smoke mode" : "interactive");
     std::fflush(stdout);
 
-    glfwSetErrorCallback(
-        [](int code, const char* description)
-        {
-            std::fprintf(stderr, "glfw error %d: %s\n", code, description);
-        });
-
-    if (glfwInit() == GLFW_FALSE)
+    // The window belongs to the platform module (ADR 0008): the application only asks for it.
+    distimgui_window_desc window_description = {};
+    window_description.width = 1400;
+    window_description.height = 900;
+    window_description.title = "distributed_imgui hot swap";
+    window_description.create_gl_context = 1;
+    window_description.visible = g_smoke ? 0 : 1;
+    if (distimgui_platform_window_create(&window_description) != 0)
     {
-        std::fprintf(stderr, "glfwInit failed\n");
+        std::fprintf(stderr, "platform module could not create a window\n");
         return 1;
     }
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    if (g_smoke)
-    {
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-    }
-
-    g_window = glfwCreateWindow(1400, 900, "distributed_imgui hot swap", nullptr, nullptr);
-    if (g_window == nullptr)
-    {
-        std::fprintf(stderr, "glfwCreateWindow failed\n");
-        return 2;
-    }
-    glfwMakeContextCurrent(g_window);
-    glfwSwapInterval(1);
-    g_native_window = glfwGetWin32Window(g_window);
+    g_native_window = static_cast<HWND>(distimgui_platform_native_handle());
 
     if (!CreateDirect3D(g_native_window))
     {
@@ -502,7 +485,7 @@ int main()
     }
     io.Fonts->AddFontDefault();
 
-    if (distimgui_platform_init(g_window, 1) != 0)
+    if (distimgui_platform_init(nullptr, 1) != 0)
     {
         std::fprintf(stderr, "glfw platform module failed\n");
         return 5;
@@ -516,8 +499,7 @@ int main()
 
     while (g_running)
     {
-        glfwPollEvents();
-        if (glfwWindowShouldClose(g_window) == GLFW_TRUE)
+        if (distimgui_platform_poll_events() != 0)
         {
             break;
         }
@@ -530,7 +512,7 @@ int main()
 
         if (g_driver == Driver::OpenGl)
         {
-            glfwMakeContextCurrent(g_window);
+            distimgui_platform_make_context_current();
         }
 
         distimgui_platform_new_frame();
@@ -546,7 +528,7 @@ int main()
         {
             int width = 0;
             int height = 0;
-            glfwGetFramebufferSize(g_window, &width, &height);
+            distimgui_platform_get_framebuffer_size(&width, &height);
             if (width > 0 && height > 0)
             {
                 if (g_driver == Driver::OpenGl)
@@ -566,7 +548,7 @@ int main()
 
             if (g_driver == Driver::OpenGl)
             {
-                glfwSwapBuffers(g_window);
+                distimgui_platform_swap_buffers();
             }
             else if (g_swap_chain != nullptr)
             {
@@ -581,7 +563,6 @@ int main()
     distimgui_platform_shutdown();
     ImGui::DestroyContext();
     DestroyDirect3D();
-    glfwDestroyWindow(g_window);
-    glfwTerminate();
+    distimgui_platform_window_destroy();
     return 0;
 }

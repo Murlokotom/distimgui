@@ -127,6 +127,8 @@ Exit criteria met for V4:
 
 - **V7** - done: compile-time minimal profile (no obsolete API, no demo module), validated by a\n  geometry smoke test; V7 is also the closing item of S6.
 
+- **Window ownership** - done: the platform module creates the window (ADR 0008), the hot-swap demo\n  no longer includes GLFW, and every composition still passes.
+
 Remaining after S6 (S7):
 - **V6** — hybrid, only renderers as plugins;
 - **V7** — compile-time profiles;

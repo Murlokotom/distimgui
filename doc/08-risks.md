@@ -29,7 +29,7 @@ and the mitigation that is already in place (or the acceptance decision).
 |---|---|---|---|---|---|
 | P1 | Golden baselines updated to make a test pass | high | medium | a baseline change without a rendering reason | rule in `agents/testing.md` §7; baseline diffs are visible in commits |
 | P2 | Variant sprawl: seven compositions, none of them "the product" | medium | high | nobody knows which shape to ship | README and `09-roadmap.md` state the intended default: V3 for simplicity, V4 when a DLL is required, V6 when only the renderer must be swappable |
-| P3 | Documentation drifts from the implementation | medium | medium | code changes without doc changes | same-commit rule (`AGENTS.md` invariant 6); ADRs for irreversible choices |
+| P4 | An ignore pattern silently hides source files | high | medium | a fresh clone cannot build | happened: `dist/` in `.gitignore` ignored `include/dist/`, so the public contract headers were never committed; patterns are now anchored to the repository root and a clone-build check is part of the release routine |`n| P3 | Documentation drifts from the implementation | medium | medium | code changes without doc changes | same-commit rule (`AGENTS.md` invariant 6); ADRs for irreversible choices |
 
 ## Accepted limitations (not risks to fix)
 

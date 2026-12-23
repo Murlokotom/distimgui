@@ -38,8 +38,12 @@ and the mitigation that is already in place (or the acceptance decision).
 - Multi-viewport is not covered by the automated gate; it is manual (`interactive`).
 - V5/V6 have no interactive demo; they are validated by tests.
 
-## Open items that should become tests
+## Open items
 
 1. A CTest that verifies the shared-CRT rule (`ldd`/`ntldd` inspection) instead of a manual check.
-2. An explicit cross-variant `parity` test (today parity is implied by the shared golden baselines).
-3. A CI matrix entry for each variant, including the two-pass V5/V6 scripts.
+2. CI on a hosted runner: `tools/run_ci.cmake` is the entry point, wiring it to a service is a
+   deployment task.
+
+Cross-variant parity and the per-variant matrix are no longer open: `tools/run_ci.cmake` builds all
+seven compositions, compares the frame hashes of V1..V5 against V3, exercises the installed package
+and verifies that a fresh clone builds.

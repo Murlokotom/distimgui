@@ -5,7 +5,7 @@ variants (monolithic DLL, static library, per-module DLLs with dynamic or static
 
 Status: **stage S6 in progress** — V4 ships ImGui as eight module DLLs, V5 keeps the runtime in the
 executable and loads nine plugins; both reproduce the static golden baselines byte for byte.
-V6 (renderer plugins) is done too; V7 remains.
+V6 (renderer plugins) and V7 (compile-time profiles) are done too; the composition matrix is complete.
 
 ## What this is
 

@@ -92,6 +92,11 @@ function(distimgui_add_module target)
     target_compile_features(${target} PUBLIC cxx_std_20)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_definitions(${target} PRIVATE ${M_DEFINES})
+    if(DISTIMGUI_PROFILE STREQUAL "minimal")
+        # A compile-time profile: the switch affects the header surface, so it must be PUBLIC and
+        # is part of the ABI hash inputs.
+        target_compile_definitions(${target} PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
+    endif()
     target_link_libraries(${target}
         PUBLIC ${M_PUBLIC_LIBS}
         PRIVATE ${M_PRIVATE_LIBS} dist_imgui_abi)

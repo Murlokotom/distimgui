@@ -89,6 +89,15 @@
       "cacheVariables": {
         "DISTIMGUI_V6": "ON"
       }
+    },
+    {
+      "name": "mingw-debug-v7",
+      "displayName": "MinGW-w64 GCC Debug, V7 minimal profile",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-v7",
+      "cacheVariables": {
+        "DISTIMGUI_PROFILE": "minimal"
+      }
     }
   ],
   "buildPresets": [
@@ -100,7 +109,8 @@
     { "name": "mingw-debug-v2", "configurePreset": "mingw-debug-v2" },
     { "name": "mingw-debug-v4", "configurePreset": "mingw-debug-v4" },
     { "name": "mingw-debug-v5", "configurePreset": "mingw-debug-v5" },
-    { "name": "mingw-debug-v6", "configurePreset": "mingw-debug-v6" }
+    { "name": "mingw-debug-v6", "configurePreset": "mingw-debug-v6" },
+    { "name": "mingw-debug-v7", "configurePreset": "mingw-debug-v7" }
   ],
   "testPresets": [
     {

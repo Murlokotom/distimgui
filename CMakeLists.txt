@@ -44,6 +44,7 @@ option(DISTIMGUI_MONOLITHIC
 option(DISTIMGUI_V2
     "V2: build the generated dynamic facade and load the DLL at runtime" OFF)
 set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "Directory containing libclang")
+set(DISTIMGUI_PROFILE "full" CACHE STRING "Compile-time profile: full | minimal (no demo, no obsolete API)")
 
 # V4 needs the runtime as a DLL, so the two options go together.
 if(DISTIMGUI_SHARED_MODULES)
@@ -65,6 +66,8 @@ elseif(DISTIMGUI_V5)
     set(DISTIMGUI_VARIANT_NAME "v5-static-runtime-plugins")
 elseif(DISTIMGUI_V6)
     set(DISTIMGUI_VARIANT_NAME "v6-hybrid-renderer-plugins")
+elseif(DISTIMGUI_PROFILE STREQUAL "minimal")
+    set(DISTIMGUI_VARIANT_NAME "v7-profile-minimal")
 elseif(DISTIMGUI_MONOLITHIC)
     set(DISTIMGUI_VARIANT_NAME "v1-monolithic-dll")
 elseif(DISTIMGUI_SHARED_MODULES)
@@ -124,6 +127,17 @@ if(DISTIMGUI_BUILD_RENDERER_GL3)
 endif()
 
 add_subdirectory(modules/dist_imgui_abi)
+
+# --- V7: compile-time profile ----------------------------------------------------------------
+if(DISTIMGUI_PROFILE STREQUAL "minimal")
+    add_subdirectory(modules/imgui_core)
+    add_subdirectory(modules/imgui_widgets)
+    add_subdirectory(modules/imgui_fonts_stb)
+    add_subdirectory(modules/imgui_renderer_null)
+    enable_testing()
+    add_subdirectory(tests/profile_smoke)
+    return()
+endif()
 
 # --- V6: static runtime and periphery, renderers as plugins ------------------------------------
 if(DISTIMGUI_V6)

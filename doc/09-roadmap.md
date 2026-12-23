@@ -101,7 +101,7 @@ Exit criteria (met):
 - ABI mismatch is refused with status 5 (`negative_abi` test);
 - renaming the DLL and pointing `DISTIMGUI_LIBRARY` at it works.
 
-## S6 — Per-module variants (V4, V5, V6 done, V7 pending)
+## S6 — Per-module variants (complete: V4, V5, V6, V7)
 
 Deliverables so far:
 
@@ -125,7 +125,9 @@ Exit criteria met for V4:
 
 - **V6** - done: static runtime and periphery, renderers as plugins; validated by a headless smoke\n  test that renders through the plugin.
 
-Remaining for S6:
+- **V7** - done: compile-time minimal profile (no obsolete API, no demo module), validated by a\n  geometry smoke test; V7 is also the closing item of S6.
+
+Remaining after S6 (S7):
 - **V6** — hybrid, only renderers as plugins;
 - **V7** — compile-time profiles;
 - an explicit cross-variant `parity` CTest target (today parity is implied by the shared baselines).

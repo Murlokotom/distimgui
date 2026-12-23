@@ -120,6 +120,7 @@ why resolution lives at top level.
 | `DISTIMGUI_V2` | OFF | V2: generate the facade and load the DLL at run time |
 | `DISTIMGUI_BUNDLE_FONT` | `stb` | rasterizer inside the monolithic bundle (`stb` or `freetype`) |
 | `DISTIMGUI_LIBCLANG` | `C:/msys64/ucrt64/bin` | libclang directory used by the facade generator |
+| `DISTIMGUI_PROFILE` | `full` | `minimal` drops the obsolete API and the demo module (V7) |
 
 Disabling a module must never silently change behavior elsewhere; a missing dependency is a
 configure-time failure, not a warning.

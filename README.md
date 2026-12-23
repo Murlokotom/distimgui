@@ -38,6 +38,15 @@ cmake --build --preset mingw-debug
 ctest --preset mingw-debug
 ```
 
+## Verification
+
+```bash
+cmake -DSOURCE_DIR=. -P tools/run_ci.cmake
+```
+
+Builds all seven compositions, checks that they render identically, installs the package, builds a
+consumer against it and verifies that a fresh clone builds.
+
 ## Manual testing of the variants
 
 Every composition variant produces its own demo executable, installed into `exec/<variant>/`:

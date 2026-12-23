@@ -1,0 +1,168 @@
+# Local CI for distributed_imgui.
+#
+# Runs every composition, compares the variants against each other, checks the installed package and
+# verifies that a fresh clone builds. Nothing external is required: no CI service, no network.
+#
+# Usage:
+#   cmake -DSOURCE_DIR=<repo> [-DSKIP_CLONE=ON] [-DSKIP_PACKAGE=ON] -P tools/run_ci.cmake
+#
+# Exit code: 0 only when every step passed.
+
+if(NOT SOURCE_DIR)
+    message(FATAL_ERROR "SOURCE_DIR is required")
+endif()
+
+set(FAILURES "")
+set(STEP_COUNT 0)
+set(PARITY_REFERENCE "")
+set(PARITY_REFERENCE_NAME "")
+
+# Runs a command and records the step. Extra arguments after `command` are passed through.
+function(run_step name)
+    set(command ${ARGN})
+    string(REPLACE ";" " " printable "${command}")
+    message(STATUS "==> ${name}")
+    execute_process(
+        COMMAND ${command}
+        WORKING_DIRECTORY "${SOURCE_DIR}"
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE output
+        ERROR_VARIABLE error_output)
+    if(NOT result EQUAL 0)
+        message(STATUS "    FAILED (${result})")
+        if(error_output)
+            string(SUBSTRING "${error_output}" 0 600 snippet)
+            message(STATUS "    ${snippet}")
+        endif()
+        set(FAILURES "${FAILURES}${name}\n" PARENT_SCOPE)
+    else()
+        message(STATUS "    ok")
+    endif()
+endfunction()
+
+# Standard one-pass composition: configure, build, test.
+function(run_preset name preset)
+    run_step("${name}: configure" "${CMAKE_COMMAND}" --preset "${preset}")
+    run_step("${name}: build" "${CMAKE_COMMAND}" --build "${SOURCE_DIR}/build/${preset}")
+    run_step("${name}: test" "${CMAKE_CTEST_COMMAND}" --test-dir "${SOURCE_DIR}/build/${preset}" --output-on-failure)
+endfunction()
+
+# Two-pass composition (the plugins need the executable's import library first).
+function(run_two_pass name preset exe_target plugins_option)
+    run_step("${name}: build" "${CMAKE_COMMAND}"
+        "-DSOURCE_DIR=${SOURCE_DIR}"
+        "-DPRESET=${preset}"
+        "-DEXE_TARGET=${exe_target}"
+        "-DPLUGINS_OPTION=${plugins_option}"
+        -P "${SOURCE_DIR}/tools/build_v5.cmake")
+endfunction()
+
+# ---------------------------------------------------------------------------------------------
+message(STATUS "distributed_imgui CI: ${SOURCE_DIR}")
+
+run_preset("V3 static" mingw-debug)
+run_preset("V1 monolithic DLL" mingw-debug-v1)
+run_preset("V2 dynamic facade" mingw-debug-v2)
+run_preset("V4 module DLLs" mingw-debug-v4)
+run_preset("V7 minimal profile" mingw-debug-v7)
+
+run_two_pass("V5 static runtime + plugins" mingw-debug-v5
+    dist_imgui_test_host_stb DISTIMGUI_V5_PLUGINS)
+run_two_pass("V6 hot swap" mingw-debug-v6
+    dist_imgui_switch_demo DISTIMGUI_V6_PLUGINS)
+
+# ---------------------------------------------------------------------------------------------
+# Cross-variant parity: every composition must produce the same frame hashes as V3.
+# V6 and V7 have no golden host by construction (renderer-only plugins and no demo module).
+foreach(entry IN ITEMS
+        "v3:build/mingw-debug/tests/host/dist_imgui_test_host_stb.exe"
+        "v1:build/mingw-debug-v1/tests/host/dist_imgui_test_host_stb.exe"
+        "v2:build/mingw-debug-v2/tests/host/dist_imgui_test_host_stb.exe"
+        "v4:build/mingw-debug-v4/tests/host/dist_imgui_test_host_stb.exe"
+        "v5:build/mingw-debug-v5/v5/bin/dist_imgui_test_host_stb.exe")
+    string(REPLACE ":" ";" parts "${entry}")
+    list(GET parts 0 variant)
+    list(GET parts 1 relative)
+    set(host "${SOURCE_DIR}/${relative}")
+    if(NOT EXISTS "${host}")
+        set(FAILURES "${FAILURES}parity ${variant}: host missing\n")
+        continue()
+    endif()
+
+    execute_process(
+        COMMAND "${host}" --frames 60
+        WORKING_DIRECTORY "${SOURCE_DIR}"
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE frames
+        ERROR_VARIABLE error_output)
+    if(NOT result EQUAL 0)
+        set(FAILURES "${FAILURES}parity ${variant}: host failed (${result})\n")
+        continue()
+    endif()
+
+    string(REGEX REPLACE "#[^\n]*\n" "" frames "${frames}")
+    if(PARITY_REFERENCE_NAME STREQUAL "")
+        set(PARITY_REFERENCE "${frames}")
+        set(PARITY_REFERENCE_NAME "${variant}")
+        message(STATUS "==> parity reference: ${variant}")
+    else()
+        if(frames STREQUAL PARITY_REFERENCE)
+            message(STATUS "==> parity ${variant} == ${PARITY_REFERENCE_NAME}: ok")
+        else()
+            message(STATUS "==> parity ${variant} != ${PARITY_REFERENCE_NAME}: MISMATCH")
+            set(FAILURES "${FAILURES}parity ${variant} differs from ${PARITY_REFERENCE_NAME}\n")
+        endif()
+    endif()
+endforeach()
+
+# ---------------------------------------------------------------------------------------------
+if(NOT SKIP_PACKAGE)
+    set(prefix "${SOURCE_DIR}/build/ci-install")
+    file(REMOVE_RECURSE "${prefix}")
+    run_step("package: install" "${CMAKE_COMMAND}" --install "${SOURCE_DIR}/build/mingw-debug" --prefix "${prefix}")
+    run_step("package: configure consumer" "${CMAKE_COMMAND}"
+        -S "${SOURCE_DIR}/tests/package_consumer"
+        -B "${SOURCE_DIR}/build/ci-consumer"
+        -G Ninja
+        -DCMAKE_BUILD_TYPE=Debug
+        "-DCMAKE_PREFIX_PATH=${prefix}"
+        -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe)
+    run_step("package: build consumer" "${CMAKE_COMMAND}" --build "${SOURCE_DIR}/build/ci-consumer")
+    run_step("package: run consumer" "${SOURCE_DIR}/build/ci-consumer/consumer.exe")
+endif()
+
+# ---------------------------------------------------------------------------------------------
+if(NOT SKIP_CLONE)
+    set(clone "${SOURCE_DIR}/build/ci-clone")
+    file(REMOVE_RECURSE "${clone}")
+    run_step("clone: clone" "${CMAKE_COMMAND}" -E env "GIT_TERMINAL_PROMPT=0"
+        git clone --quiet "${SOURCE_DIR}" "${clone}")
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" --preset mingw-debug
+        WORKING_DIRECTORY "${clone}" RESULT_VARIABLE result)
+    if(result EQUAL 0)
+        execute_process(COMMAND "${CMAKE_COMMAND}" --build "${clone}/build/mingw-debug"
+            WORKING_DIRECTORY "${clone}" RESULT_VARIABLE result)
+    endif()
+    if(result EQUAL 0)
+        execute_process(COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${clone}/build/mingw-debug"
+            WORKING_DIRECTORY "${clone}" RESULT_VARIABLE result)
+    endif()
+    if(result EQUAL 0)
+        message(STATUS "==> clone: build + test ok")
+    else()
+        message(STATUS "==> clone: FAILED (${result})")
+        set(FAILURES "${FAILURES}clone: build or test failed (${result})\n")
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------------------------
+if(FAILURES STREQUAL "")
+    message(STATUS "")
+    message(STATUS "CI PASSED")
+else()
+    message(STATUS "")
+    message(STATUS "CI FAILED:")
+    message(STATUS "${FAILURES}")
+    message(FATAL_ERROR "CI failed")
+endif()

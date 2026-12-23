@@ -137,6 +137,20 @@ configure-time failure, not a warning.
 CTest registers four tests per configuration: `abi_stb`, `abi_freetype`, `golden_stb`,
 `golden_freetype` (see `07-testing.md`). Baselines are per font module.
 
+## 9. Local CI
+
+```bash
+cmake -DSOURCE_DIR=<repo> -P tools/run_ci.cmake
+```
+
+Runs every composition, compares the variants frame by frame, installs the package and builds the
+consumer against it, then clones the repository and builds that clone. No CI service and no network
+are required. `-DSKIP_CLONE=ON` / `-DSKIP_PACKAGE=ON` shorten the run.
+
+Parity is checked directly: each golden host is executed with `--frames 60` and the frame hashes are
+compared against V3. V6 and V7 have no golden host by construction (renderer-only plugins, no demo
+module).
+
 ## 9a. Packaging
 
 Static and module-DLL compositions (V1, V3, V4) install a CMake package:

@@ -142,7 +142,7 @@ Deliverables:
 - **CPack ZIP** per variant (distimgui-<variant>-<version>-win64.zip);
 - doc/08-risks.md;
 - CPack archives per variant;
-- full test matrix in CI (MinGW gcc, MinGW clang, Linux gcc, Linux clang);
+- local CI (	ools/run_ci.cmake): all seven compositions, cross-variant parity, package consumer, clone build;
 - `doc/08-risks.md` finalized; all `planned` docs moved to `draft`/`review`/`accepted`.
 
 Exit criteria: a clean machine can consume a packaged variant using only the documented steps.

@@ -31,11 +31,36 @@ cmake -DSOURCE_DIR=<repo> -DPRESET=mingw-debug-v6 \
 Pass 1 links the executable and generates `runtime_exports.def` (2446 symbols) plus the import
 library; pass 2 links the renderer plugins against it.
 
+## 2a. The hot-swap demo
+
+`examples/backend_switch_demo` is the executable of this composition and the "ultimate" test:
+
+- one GLFW window, one Dear ImGui context, both backends created on the same native window
+  (an OpenGL 3.2 core context and a Direct3D 11 swap chain);
+- a **driver combobox** plus a **Reload** button: shutting down the old renderer plugin, unloading
+  it, loading the other one and reinitialising in place;
+- checkboxes that **load and unload** the ImPlot 1.1 and ImPlot3D 0.5 plugins, showing their demo
+  windows while loaded.
+
+`DISTIMGUI_SWITCH_SMOKE=1` runs a scripted pass (GL frames → DX11 → GL → load both plot modules →
+unload) and is registered as the `switch_smoke` test.
+
+Two implementation notes that cost time:
+
+1. The platform backend is re-initialised together with the renderer. Renderer backends take part in
+   the platform viewport data; without re-init the main viewport keeps a stale handle and
+   `ImGui_ImplGlfw_UpdateMouseData` crashes inside `glfwGetWindowAttrib`.
+2. The OpenGL context must be current when the GL3 plugin initialises, otherwise its loader cannot
+   resolve the entry points (`Failed to initialize OpenGL loader!`).
+
+A Win32-native variant was attempted first and abandoned: the Win32 backend asserts
+"Platform init didn't setup main viewport" for this pattern, while the GLFW backend works.
+
 ## 3. Verification (measured)
 
 | Check | Result |
 |---|---|
-| `v6_smoke` | passes: hidden GLFW window, GL 3.2 core context, plugin resolved, 8 frames rendered, clean shutdown |
+| `switch_smoke` | passes: renders with OpenGL, switches to Direct3D 11, switches back, loads/implements ImPlot and ImPlot3D demos, unloads everything, exit 0 |
 | plugin ABI | the plugin reports the hash it was built against and the executable compares it |
 | artifacts | `dist_imgui_v6_smoke.exe` 6 004 KB, `libimgui_renderer_gl3.dll` 272 KB, `libimgui_renderer_dx11.dll` 298 KB |
 

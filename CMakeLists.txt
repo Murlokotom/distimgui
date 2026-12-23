@@ -31,6 +31,10 @@ option(DISTIMGUI_SHARED_RUNTIME
     "S3 spike: build imgui_core + imgui_widgets as one shared runtime library" OFF)
 option(DISTIMGUI_SHARED_MODULES
     "V4: build the peripheral modules as shared libraries too" OFF)
+option(DISTIMGUI_V5
+    "V5: runtime static in the executable, peripheral modules loaded as plugins" OFF)
+option(DISTIMGUI_V5_PLUGINS
+    "V5: build the plugin DLLs (needs the executable's import library; use tools/build_v5.cmake)" ON)
 option(DISTIMGUI_MONOLITHIC
     "V1: build one dist_imgui shared library containing every module" OFF)
 option(DISTIMGUI_V2
@@ -42,8 +46,9 @@ if(DISTIMGUI_SHARED_MODULES)
     set(DISTIMGUI_SHARED_RUNTIME ON)
 endif()
 
-# Peripheral modules are shared only in V4; every other variant links them as static archives.
-if(DISTIMGUI_SHARED_MODULES)
+# Peripheral modules are shared in V4 (module DLLs) and V5 (runtime in the executable);
+# every other variant links them as static archives.
+if(DISTIMGUI_SHARED_MODULES OR DISTIMGUI_V5)
     set(DISTIMGUI_PERIPHERAL_TYPE SHARED)
 else()
     set(DISTIMGUI_PERIPHERAL_TYPE STATIC)
@@ -52,6 +57,8 @@ endif()
 # Human-readable variant name, used for the demo layout exec/<variant>/.
 if(DISTIMGUI_V2)
     set(DISTIMGUI_VARIANT_NAME "v2-dynamic-facade")
+elseif(DISTIMGUI_V5)
+    set(DISTIMGUI_VARIANT_NAME "v5-static-runtime-plugins")
 elseif(DISTIMGUI_MONOLITHIC)
     set(DISTIMGUI_VARIANT_NAME "v1-monolithic-dll")
 elseif(DISTIMGUI_SHARED_MODULES)
@@ -68,9 +75,9 @@ include(DistImguiModule)
 
 distimgui_compute_abi_hash()
 
-# V2 facade: headers with forwarders + the typed API table, generated from the real headers.
-if(DISTIMGUI_V2)
-    if(NOT DISTIMGUI_MONOLITHIC)
+# V2/V5 facade: headers with forwarders + the typed API table, generated from the real headers.
+if(DISTIMGUI_V2 OR DISTIMGUI_V5)
+    if(DISTIMGUI_V2 AND NOT DISTIMGUI_MONOLITHIC)
         message(FATAL_ERROR "distimgui: DISTIMGUI_V2 requires DISTIMGUI_MONOLITHIC (the bundle is what gets loaded)")
     endif()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
@@ -79,6 +86,7 @@ if(DISTIMGUI_V2)
     set(_facade_outputs
         "${DISTIMGUI_FACADE_DIR}/distimgui_api_table.h"
         "${DISTIMGUI_FACADE_DIR}/distimgui_api_table.cpp"
+        "${DISTIMGUI_FACADE_DIR}/distimgui_api_bindings.cpp"
         "${DISTIMGUI_FACADE_DIR}/include/imgui.h")
     foreach(_header IN LISTS DISTIMGUI_DIST_HEADERS)
         get_filename_component(_name "${_header}" NAME)
@@ -110,6 +118,35 @@ if(DISTIMGUI_BUILD_RENDERER_GL3)
 endif()
 
 add_subdirectory(modules/dist_imgui_abi)
+
+# --- V5: runtime static in the executable, peripheral modules as plugins ------------------------
+if(DISTIMGUI_V5)
+    # Everything (executable and plugins) lands in one directory, so LoadLibrary finds the modules
+    # and CTest can run from the build tree.
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/v5/bin")
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/v5/bin")
+
+    set(DISTIMGUI_V5_IMPORT_DIR "${CMAKE_BINARY_DIR}/v5")
+    set(DISTIMGUI_V5_IMPORT_LIB "${CMAKE_BINARY_DIR}/tests/host/libdist_imgui_test_host_stb.dll.a")
+    add_library(distimgui_runtime_imports UNKNOWN IMPORTED GLOBAL)
+    set_target_properties(distimgui_runtime_imports PROPERTIES IMPORTED_LOCATION "${DISTIMGUI_V5_IMPORT_LIB}")
+
+    add_subdirectory(modules/imgui_runtime_static)
+
+    set(DISTIMGUI_V5_MODULES "libimgui_fonts_stb.dll,libimgui_demo.dll,libimgui_renderer_null.dll,libimgui_ext_implot.dll,libimgui_ext_implot3d.dll,libimgui_platform_glfw.dll,libimgui_renderer_gl3.dll,libimgui_platform_win32.dll,libimgui_renderer_dx11.dll")
+    add_subdirectory(src/v5)
+
+    enable_testing()
+    if(DISTIMGUI_BUILD_TESTS)
+        add_subdirectory(tests/host)
+    endif()
+
+    if(DISTIMGUI_V5_PLUGINS)
+        add_subdirectory(modules/v5_plugins)
+    endif()
+
+    return()
+endif()
 
 if(DISTIMGUI_MONOLITHIC AND (NOT DISTIMGUI_BUILD_PLATFORM_GLFW OR NOT DISTIMGUI_BUILD_RENDERER_GL3))
     message(FATAL_ERROR "distimgui: DISTIMGUI_MONOLITHIC bundles the GLFW platform and GL3 renderer; "

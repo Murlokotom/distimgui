@@ -71,6 +71,15 @@
       "cacheVariables": {
         "DISTIMGUI_SHARED_MODULES": "ON"
       }
+    },
+    {
+      "name": "mingw-debug-v5",
+      "displayName": "MinGW-w64 GCC Debug, V5 static runtime + plugins",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-v5",
+      "cacheVariables": {
+        "DISTIMGUI_V5": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -80,7 +89,8 @@
     { "name": "mingw-debug-shared", "configurePreset": "mingw-debug-shared" },
     { "name": "mingw-debug-v1", "configurePreset": "mingw-debug-v1" },
     { "name": "mingw-debug-v2", "configurePreset": "mingw-debug-v2" },
-    { "name": "mingw-debug-v4", "configurePreset": "mingw-debug-v4" }
+    { "name": "mingw-debug-v4", "configurePreset": "mingw-debug-v4" },
+    { "name": "mingw-debug-v5", "configurePreset": "mingw-debug-v5" }
   ],
   "testPresets": [
     {

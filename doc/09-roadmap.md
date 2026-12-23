@@ -101,7 +101,7 @@ Exit criteria (met):
 - ABI mismatch is refused with status 5 (`negative_abi` test);
 - renaming the DLL and pointing `DISTIMGUI_LIBRARY` at it works.
 
-## S6 — Per-module variants (V4 done, V5/V6/V7 pending)
+## S6 — Per-module variants (V4 and V5 done, V6/V7 pending)
 
 Deliverables so far:
 
@@ -120,9 +120,10 @@ Exit criteria met for V4:
 - ABI hash identical across every loaded DLL;
 - the interactive demo opens, shows ImPlot and ImPlot3D windows and exits with code 0.
 
-Remaining for S6:
+- **V5** - done: runtime static in the executable, peripherals as plugins; explicit .def export
+  (2446 symbols) and the two-pass bootstrap from ADR 0007.
 
-- **V5** — runtime static in the executable, peripherals as DLLs;
+Remaining for S6:
 - **V6** — hybrid, only renderers as plugins;
 - **V7** — compile-time profiles;
 - an explicit cross-variant `parity` CTest target (today parity is implied by the shared baselines).

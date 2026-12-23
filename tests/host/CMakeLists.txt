@@ -3,6 +3,49 @@
 
 set(DISTIMGUI_GOLDEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../golden")
 
+# V5: the runtime is linked into this executable, which therefore exports it; the peripheral
+# modules are plugins loaded by dist_imgui_v5. One flavour (stb) is enough to validate the variant.
+if(DISTIMGUI_V5)
+    add_executable(dist_imgui_test_host_stb main.cpp sha256.cpp)
+    target_include_directories(dist_imgui_test_host_stb PRIVATE
+        "${DISTIMGUI_VENDOR_DIR}"
+        "${DISTIMGUI_FACADE_DIR}/include_dist"
+        "${DISTIMGUI_FACADE_DIR}"
+        "${PROJECT_SOURCE_DIR}/include")
+    target_compile_definitions(dist_imgui_test_host_stb PRIVATE
+        DISTIMGUI_HOST_V5
+        DISTIMGUI_HOST_NO_MODULE_INFO
+        DISTIMGUI_HOST_FONT_STB
+        DISTIMGUI_HOST_EXPECT_LOADER="stb_truetype"
+        DISTIMGUI_TEST_FONT_PATH="${PROJECT_SOURCE_DIR}/third_party/fonts/Hack-Regular.ttf")
+    target_compile_options(dist_imgui_test_host_stb PRIVATE -Wall -Wextra -Wpedantic)
+    target_link_libraries(dist_imgui_test_host_stb PRIVATE
+        imgui_runtime_static dist_imgui_v5 dist_imgui_abi)
+
+    # Export the runtime to the plugins. --export-all-symbols on an executable only exports the
+    # symbols it itself references, so an explicit .def is generated from the static library.
+    set(DISTIMGUI_V5_DEF "${CMAKE_CURRENT_BINARY_DIR}/runtime_exports.def")
+    add_custom_command(OUTPUT "${DISTIMGUI_V5_DEF}"
+        COMMAND ${CMAKE_COMMAND}
+                -DNM=${CMAKE_NM}
+                -DINPUT=$<TARGET_FILE:imgui_runtime_static>
+                -DOUTPUT=${DISTIMGUI_V5_DEF}
+                -P "${PROJECT_SOURCE_DIR}/tools/gen_def.cmake"
+        DEPENDS imgui_runtime_static
+        COMMENT "distimgui: exporting the runtime symbols for V5 plugins"
+        VERBATIM)
+    set_source_files_properties("${DISTIMGUI_V5_DEF}" PROPERTIES GENERATED TRUE)
+    target_sources(dist_imgui_test_host_stb PRIVATE "${DISTIMGUI_V5_DEF}")
+    target_link_options(dist_imgui_test_host_stb PRIVATE
+        "-Wl,${DISTIMGUI_V5_DEF}"
+        -Wl,--export-all-symbols)
+
+    add_test(NAME abi_v5 COMMAND dist_imgui_test_host_stb --check-abi)
+    add_test(NAME golden_v5
+        COMMAND dist_imgui_test_host_stb --golden "${DISTIMGUI_GOLDEN_DIR}/stb/frames.sha256")
+    return()
+endif()
+
 function(distimgui_configure_host host_name font_module expected_loader)
     target_compile_options(${host_name} PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_definitions(${host_name}

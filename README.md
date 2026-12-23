@@ -3,9 +3,9 @@
 Dear ImGui as a set of independently buildable functional modules, with several packaging
 variants (monolithic DLL, static library, per-module DLLs with dynamic or static core).
 
-Status: **stage S6 in progress** — V4 ships ImGui as eight module DLLs (runtime, demo, fonts,
-renderers, platform, ImPlot, ImPlot3D) and still reproduces the static golden baselines byte for
-byte; V5, V6 and V7 remain.
+Status: **stage S6 in progress** — V4 ships ImGui as eight module DLLs, V5 keeps the runtime in the
+executable and loads nine plugins; both reproduce the static golden baselines byte for byte.
+V6 and V7 remain.
 
 ## What this is
 

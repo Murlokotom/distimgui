@@ -5,11 +5,16 @@
 
 #include "imgui.h"
 
+#include "dist/distimgui_demo.h"
 #include "dist/distimgui_fonts.h"
 #include "dist/distimgui_module.h"
 #include "dist/distimgui_renderer_null.h"
 #include "dyn/distimgui_dyn.h"
 #include "sha256.h"
+
+#if defined(DISTIMGUI_HOST_V5)
+#include "v5/distimgui_v5.h"
+#endif
 
 #if defined(DISTIMGUI_HOST_DYNAMIC)
 #include "distimgui_api_table.h"
@@ -366,11 +371,7 @@ std::vector<std::string> RunFrames(int frames)
         io.DisplaySize = ImVec2(kDisplayWidth, kDisplayHeight);
 
         ImGui::NewFrame();
-        ImGui::ShowDemoWindow(nullptr);
-        if (frame == 0)
-        {
-            ImGui::ShowAboutWindow(nullptr);
-        }
+        distimgui_demo_show_window();
         ImGui::Render();
 
         ImDrawData* draw_data = ImGui::GetDrawData();
@@ -542,6 +543,15 @@ int main(int argc, char** argv)
     {
         std::fprintf(stderr, "distimgui: dynamic load failed\n");
         return 9;
+    }
+#endif
+
+#if defined(DISTIMGUI_HOST_V5)
+    // The runtime is linked into this executable; the plugins are resolved here.
+    if (distimgui_v5_load(nullptr) != 0)
+    {
+        std::fprintf(stderr, "distimgui: V5 plugin load failed\n");
+        return 10;
     }
 #endif
 

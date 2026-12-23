@@ -1,0 +1,28 @@
+@PACKAGE_INIT@
+
+# distributed_imgui package configuration.
+#
+# Provides the module targets under the DistImgui:: namespace, for the composition that was built:
+#
+#   find_package(DistImgui CONFIG REQUIRED)
+#   target_link_libraries(app PRIVATE DistImgui::imgui_core DistImgui::imgui_widgets ...)
+#
+# The single-owner rule still applies: link the runtime (or imgui_core + imgui_widgets) exactly once
+# per process. See doc/02-abi-contract.md.
+
+include(CMakeFindDependencyMacro)
+
+if(DISTIMGUI_PACKAGE_NEEDS_GLFW)
+    find_dependency(glfw3)
+endif()
+if(DISTIMGUI_PACKAGE_NEEDS_OPENGL)
+    find_dependency(OpenGL)
+endif()
+if(DISTIMGUI_PACKAGE_NEEDS_FREETYPE)
+    find_dependency(Freetype)
+endif()
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/DistImguiTargets.cmake")
+
+check_required_components(DistImgui)

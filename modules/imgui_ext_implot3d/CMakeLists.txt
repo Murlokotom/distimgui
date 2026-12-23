@@ -14,4 +14,6 @@ distimgui_add_module(imgui_ext_implot3d
     DEFINES
         IMGUI_DEFINE_MATH_OPERATORS)
 
-target_include_directories(imgui_ext_implot3d SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/implot3d")
+target_include_directories(imgui_ext_implot3d SYSTEM PUBLIC
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/implot3d>
+    $<INSTALL_INTERFACE:include/third_party/implot3d>)

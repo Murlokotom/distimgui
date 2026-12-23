@@ -26,3 +26,6 @@ target_link_libraries(imgui_core INTERFACE imgui_runtime)
 
 add_library(imgui_widgets INTERFACE)
 target_link_libraries(imgui_widgets INTERFACE imgui_runtime)
+if(DISTIMGUI_ENABLE_INSTALL)
+    set_property(GLOBAL APPEND PROPERTY DISTIMGUI_INSTALL_TARGETS imgui_core imgui_widgets)
+endif()

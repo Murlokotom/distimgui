@@ -45,6 +45,7 @@ option(DISTIMGUI_V2
     "V2: build the generated dynamic facade and load the DLL at runtime" OFF)
 set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "Directory containing libclang")
 set(DISTIMGUI_PROFILE "full" CACHE STRING "Compile-time profile: full | minimal (no demo, no obsolete API)")
+option(DISTIMGUI_ENABLE_INSTALL "Install a CMake package (targets, headers) and enable CPack" ON)
 
 # V4 needs the runtime as a DLL, so the two options go together.
 if(DISTIMGUI_SHARED_MODULES)
@@ -244,6 +245,61 @@ endif()
 if(WIN32 AND DISTIMGUI_BUILD_EXAMPLES AND DISTIMGUI_BUILD_DEMO_DX11
    AND DISTIMGUI_BUILD_PLATFORM_WIN32 AND DISTIMGUI_BUILD_RENDERER_DX11 AND NOT DISTIMGUI_MONOLITHIC)
     add_subdirectory(examples/demo_app_dx11)
+endif()
+
+# --- packaging: CMake package + CPack ---------------------------------------------------------
+# V5/V6 link against imported plugin import libraries and the minimal profile drops a module, so
+# those compositions are not packaged yet; see doc/04-variants and doc/08-risks.md.
+set(DISTIMGUI_INSTALLABLE ON)
+if(DISTIMGUI_V5 OR DISTIMGUI_V6 OR DISTIMGUI_PROFILE STREQUAL "minimal")
+    set(DISTIMGUI_INSTALLABLE OFF)
+endif()
+
+if(DISTIMGUI_ENABLE_INSTALL AND DISTIMGUI_INSTALLABLE)
+    get_property(DISTIMGUI_INSTALL_TARGETS GLOBAL PROPERTY DISTIMGUI_INSTALL_TARGETS)
+    if(DISTIMGUI_INSTALL_TARGETS)
+        install(TARGETS ${DISTIMGUI_INSTALL_TARGETS}
+            EXPORT DistImguiTargets
+            ARCHIVE DESTINATION lib
+            RUNTIME DESTINATION bin
+            LIBRARY DESTINATION lib)
+        install(EXPORT DistImguiTargets
+            NAMESPACE DistImgui::
+            DESTINATION lib/cmake/DistImgui)
+
+        include(CMakePackageConfigHelpers)
+        set(DISTIMGUI_PACKAGE_NEEDS_GLFW ${DISTIMGUI_BUILD_PLATFORM_GLFW})
+        set(DISTIMGUI_PACKAGE_NEEDS_OPENGL ${DISTIMGUI_BUILD_RENDERER_GL3})
+        set(DISTIMGUI_PACKAGE_NEEDS_FREETYPE ON)
+        configure_package_config_file(
+            "${PROJECT_SOURCE_DIR}/cmake/DistImguiConfig.cmake.in"
+            "${CMAKE_BINARY_DIR}/DistImguiConfig.cmake"
+            INSTALL_DESTINATION lib/cmake/DistImgui)
+        write_basic_package_version_file(
+            "${CMAKE_BINARY_DIR}/DistImguiConfigVersion.cmake"
+            VERSION ${PROJECT_VERSION}
+            COMPATIBILITY SameMajorVersion
+            ARCH_INDEPENDENT)
+        install(FILES
+            "${CMAKE_BINARY_DIR}/DistImguiConfig.cmake"
+            "${CMAKE_BINARY_DIR}/DistImguiConfigVersion.cmake"
+            DESTINATION lib/cmake/DistImgui)
+
+        install(DIRECTORY include/ DESTINATION include)
+        install(DIRECTORY third_party/imgui/ DESTINATION include/third_party/imgui
+            FILES_MATCHING PATTERN "*.h")
+        install(DIRECTORY third_party/implot/ DESTINATION include/third_party/implot
+            FILES_MATCHING PATTERN "*.h")
+        install(DIRECTORY third_party/implot3d/ DESTINATION include/third_party/implot3d
+            FILES_MATCHING PATTERN "*.h")
+
+        set(CPACK_PACKAGE_NAME "distimgui-${DISTIMGUI_VARIANT_NAME}")
+        set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+        set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Dear ImGui as independent functional modules")
+        set(CPACK_GENERATOR "ZIP")
+        set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
+        include(CPack)
+    endif()
 endif()
 
 # Convenience target: build and install the demo for every variant into exec/<variant>/.

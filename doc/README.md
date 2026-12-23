@@ -15,7 +15,8 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [02-abi-contract.md](02-abi-contract.md) | **Normative** module boundary contract | draft (S1) |
 | [05-build-system.md](05-build-system.md) | Build system, presets, module registration, ABI hash | draft (S2) |
 | [07-testing.md](07-testing.md) | Golden demo as the primary gate, matrix, acceptance criteria | draft (S2) |
-| [09-roadmap.md](09-roadmap.md) | Stages, deliverables, exit criteria | draft (S2) |
+| [09-roadmap.md](09-roadmap.md) | Stages, deliverables, exit criteria | draft (S7) |
+| [08-risks.md](08-risks.md) | Risk register | draft (S7) |
 | [04-variants/v1-monolithic-dll.md](04-variants/v1-monolithic-dll.md) | Monolithic DLL + import library (implemented) | draft (S4) |
 | [04-variants/v2-monolithic-dll-dlopen.md](04-variants/v2-monolithic-dll-dlopen.md) | Monolithic DLL loaded at run time via the generated facade (implemented) | draft (S5) |
 | [04-variants/v4-modules-dll.md](04-variants/v4-modules-dll.md) | Per-module DLLs with a dynamic runtime (implemented) | draft (S6) |
@@ -32,7 +33,6 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 
 | File | Topic | Stage |
 |---|---|---|
-| `08-risks.md` | Risk register | S6 |
 | `04-variants/v4-modules-dynamic-core.md` | Per-module DLLs, dynamic core | S6 |
 
 ## Decisions
@@ -53,4 +53,4 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 - **S5** — done: generated facade (616 forwarders) and V2 run-time loading with ABI refusal.
 - **S6** — in progress: V4 (module DLLs) and V5 (static runtime + plugins) done; V6, V7 remain.
 - **S6** — V4, V5, V6, V7 and per-module external libraries.
-- **S7** — packaging, full test matrix, documentation finalization.
+- **S7** — packaging: CMake package + CPack done, package consumer verified; CI matrix remains.

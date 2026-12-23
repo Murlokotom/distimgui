@@ -132,11 +132,13 @@ Remaining after S6 (S7):
 - **V7** — compile-time profiles;
 - an explicit cross-variant `parity` CTest target (today parity is implied by the shared baselines).
 
-## S7 — Packaging and final documentation
+## S7 — Packaging and final documentation (partially done)
 
 Deliverables:
 
-- CMake config packages and install/export sets per module;
+- **CMake package**: ind_package(DistImgui CONFIG) with DistImgui:: targets, installed headers and a version file; verified by 	ests/package_consumer;
+- **CPack ZIP** per variant (distimgui-<variant>-<version>-win64.zip);
+- doc/08-risks.md;
 - CPack archives per variant;
 - full test matrix in CI (MinGW gcc, MinGW clang, Linux gcc, Linux clang);
 - `doc/08-risks.md` finalized; all `planned` docs moved to `draft`/`review`/`accepted`.

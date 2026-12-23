@@ -86,8 +86,12 @@ function(distimgui_add_module target)
             VISIBILITY_INLINES_HIDDEN OFF)
     endif()
 
-    target_include_directories(${target} PUBLIC "${PROJECT_SOURCE_DIR}/include")
-    target_include_directories(${target} SYSTEM PUBLIC "${DISTIMGUI_VENDOR_DIR}")
+    target_include_directories(${target} PUBLIC
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>)
+    target_include_directories(${target} SYSTEM PUBLIC
+        $<BUILD_INTERFACE:${DISTIMGUI_VENDOR_DIR}>
+        $<INSTALL_INTERFACE:include/third_party/imgui>)
 
     target_compile_features(${target} PUBLIC cxx_std_20)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
@@ -119,6 +123,10 @@ function(distimgui_add_module target)
         "    return &info;\n"
         "}\n")
     target_sources(${target} PRIVATE ${_info})
+
+    if(DISTIMGUI_ENABLE_INSTALL)
+        set_property(GLOBAL APPEND PROPERTY DISTIMGUI_INSTALL_TARGETS ${target})
+    endif()
 endfunction()
 
 # Adds an extra module info function to a target that packages several modules

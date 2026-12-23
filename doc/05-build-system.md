@@ -137,6 +137,38 @@ configure-time failure, not a warning.
 CTest registers four tests per configuration: `abi_stb`, `abi_freetype`, `golden_stb`,
 `golden_freetype` (see `07-testing.md`). Baselines are per font module.
 
+## 9a. Packaging
+
+Static and module-DLL compositions (V1, V3, V4) install a CMake package:
+
+```bash
+cmake --install build/mingw-debug --prefix <prefix>
+cpack --config build/mingw-debug/CPackConfig.cmake      # ZIP named by variant
+```
+
+```
+<prefix>/
+├── include/            dist/, third_party/imgui, third_party/implot{,3d}
+├── lib/                module archives (or DLLs + import libraries)
+└── lib/cmake/DistImgui/
+    ├── DistImguiConfig.cmake
+    ├── DistImguiConfigVersion.cmake
+    └── DistImguiTargets.cmake
+```
+
+Consumer:
+
+```cmake
+find_package(DistImgui CONFIG REQUIRED)
+target_link_libraries(app PRIVATE
+    DistImgui::imgui_core DistImgui::imgui_widgets
+    DistImgui::imgui_fonts_stb DistImgui::imgui_renderer_null)
+```
+
+Verified by `tests/package_consumer`, which builds against an installed prefix only and renders a
+frame. V5, V6 and the minimal profile are not packaged: they depend on plugin import libraries or
+drop a module (see `08-risks.md` R8).
+
 ## 10. Artifacts
 
 Per configuration:

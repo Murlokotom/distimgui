@@ -1,0 +1,45 @@
+# 08. Risk register
+
+Status: draft
+Stage: S7
+
+Likelihood and impact are qualitative. Every risk names the trigger that tells us it materialised,
+and the mitigation that is already in place (or the acceptance decision).
+
+## Technical risks
+
+| # | Risk | Impact | Likelihood | Trigger | Mitigation |
+|---|---|---|---|---|---|
+| R1 | MinGW auto-import of **data** (`GImGui`) changes behaviour after a toolchain upgrade | high | low | plugins crash on first frame, or `GImGui` resolves to a separate copy | verified by golden parity across V4; V5/V6 already avoid it by exporting explicitly; spike notes in ADR 0005 |
+| R2 | `--export-all-symbols` exports an internal surface that upstream may rename | medium | medium | plugins fail to link or load after an upstream update | lockstep rebuild + ABI hash; the export set is regenerated from the same headers |
+| R3 | Facade generator skips declarations it cannot forward | medium | low | a consumer gets a link error for `Combo`/`ListBox`/`PlotLines`/`PlotHistogram` getter variants, or for a type with a non-trivial constructor | skipped list is emitted into `coverage.txt` and documented (`03-facade.md` §5-6); failure is a link error, never silent |
+| R4 | Facade generation depends on libclang/Python | medium | medium | configure fails or generated code is wrong after a libclang upgrade | generator is version-independent by design (AST only); the build fails loudly; the generated code is committed? no — regenerated, so CI must run it |
+| R5 | Golden baselines are sensitive to host changes | medium | medium | `golden_*` fails without a rendering change | happened once (demo moved behind a module interface, `distimgui_demo_show_window`) and was regenerated deliberately in one commit |
+| R6 | V5/V6 need a two-pass bootstrap | medium | high (by design) | `cmake --preset mingw-debug-v5` fails at link time | `tools/build_v5.cmake` is the supported entry point; documented in every V5/V6 doc |
+| R7 | Debug artefacts are very large because everything is exported | low | high | archive sizes (V4 ImPlot DLL 23 MB) | Release builds shrink them; exports are required for the plugin model |
+| R8 | Packaging excludes V5, V6 and the minimal profile | low | high (known) | `find_package(DistImgui)` misses plugin targets | documented in `doc/05-build-system.md`; those compositions are shipped as directories (`exec/`, `v5/bin`) |
+| R9 | `GImGui` is a plain global, not thread-local | high | low | multi-threaded UI access | single-threaded use is the documented assumption (`02-abi-contract.md` §3); rendering from one thread only |
+| R10 | Vendored trees drift from `analysis/` | medium | low | sources in `third_party/` differ from the recorded tag | `VENDOR.md` per tree with tag + commit; update procedure in `agents/sources.md` §4 |
+| R11 | An executable that exports 2446 symbols is unusual | medium | low | loader or anti-malware interference on a customer machine | V5 is opt-in; V4/V3 are the recommended shipping shapes |
+| R12 | Accidental static CRT linkage breaks heap sharing | high | low | crashes on cross-module free | rule in `agents/build.md` §2; `ldd`/`ntldd` check is manual today — should become a CTest |
+
+## Process risks
+
+| # | Risk | Impact | Likelihood | Trigger | Mitigation |
+|---|---|---|---|---|---|
+| P1 | Golden baselines updated to make a test pass | high | medium | a baseline change without a rendering reason | rule in `agents/testing.md` §7; baseline diffs are visible in commits |
+| P2 | Variant sprawl: seven compositions, none of them "the product" | medium | high | nobody knows which shape to ship | README and `09-roadmap.md` state the intended default: V3 for simplicity, V4 when a DLL is required, V6 when only the renderer must be swappable |
+| P3 | Documentation drifts from the implementation | medium | medium | code changes without doc changes | same-commit rule (`AGENTS.md` invariant 6); ADRs for irreversible choices |
+
+## Accepted limitations (not risks to fix)
+
+- `imgui_core` and `imgui_widgets` cannot be separate DLLs (ADR 0005).
+- No ABI compatibility across Dear ImGui versions; lockstep only.
+- Multi-viewport is not covered by the automated gate; it is manual (`interactive`).
+- V5/V6 have no interactive demo; they are validated by tests.
+
+## Open items that should become tests
+
+1. A CTest that verifies the shared-CRT rule (`ldd`/`ntldd` inspection) instead of a manual check.
+2. An explicit cross-variant `parity` test (today parity is implied by the shared golden baselines).
+3. A CI matrix entry for each variant, including the two-pass V5/V6 scripts.

@@ -47,10 +47,10 @@ What is verified for this module specifically.
 | `imgui_fonts_stb` | Font facade using `ImFontAtlasGetFontLoaderForStbTruetype()` | `imgui_core` | planned (S2) |
 | `imgui_fonts_freetype` | Font facade using `ImGuiFreeType::GetFontLoader()` + vendored `misc/freetype` | `imgui_core`, FreeType 2.15 | planned (S2) |
 | `imgui_renderer_gl3` | OpenGL3 draw-data backend, per-viewport rendering | `imgui_core`, GL | planned (S2) |
-| `imgui_renderer_dx11` | Direct3D 11 draw-data backend | `imgui_core`, D3D11 | planned (S6) |
+| `imgui_renderer_dx11` | Direct3D 11 draw-data backend | `imgui_core`, d3d11/dxgi/d3dcompiler | implemented (S6) |
 | `imgui_renderer_null` | No-op renderer for tests and CI without a GPU | `imgui_core` | planned (S2) |
-| `imgui_platform_win32` | Win32 window/input backend, multi-viewport lifecycle | `imgui_core`, Win32 | planned (S6) |
-| `imgui_platform_glfw` | GLFW window/input backend, **owns multi-viewport lifecycle** | `imgui_core`, GLFW 3.5.1 | planned (S2) |
+| `imgui_platform_win32` | Win32 window/input backend, multi-viewport lifecycle | `imgui_core`, dwmapi | implemented (S6) |
+| `imgui_platform_glfw` | GLFW window/input backend, **owns multi-viewport lifecycle** | `imgui_core`, GLFW 3.5.1 | implemented (S2) |
 | `imgui_ext_implot` | ImPlot 1.1 as a module | `imgui_core`, `imgui_demo` (internal API) | implemented (S6) |
 | `imgui_ext_implot3d` | ImPlot3D 0.5 as a module | `imgui_core`, `imgui_demo` (internal API) | implemented (S6) |
 | `imgui_demo` | **Primary conformance test**; demo windows (`imgui_demo.cpp`) | `imgui_core` (public API only) | planned (S2) |

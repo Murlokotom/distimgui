@@ -109,7 +109,9 @@ Deliverables so far:
   DLLs for demo, fonts, null renderer, GLFW platform, GL3 renderer and the external libraries;
 - ImPlot 1.1 and ImPlot3D 0.5 vendored and packaged as real modules (`imgui_ext_implot`,
   `imgui_ext_implot3d`), one-way internal dependencies only;
-- demo and install layout extended to `exec/v4-modules-dll/`;
+- **`imgui_platform_win32` and `imgui_renderer_dx11`** as modules, with a Win32 + Direct3D 11 demo
+  (`examples/demo_app_dx11`) that renders and is verified by framebuffer capture;
+- demo and install layout extended to `exec/v4-modules-dll/` and `exec/*-dx11/`;
 - `doc/04-variants/v4-modules-dll.md`, module pages.
 
 Exit criteria met for V4:

@@ -111,6 +111,9 @@ why resolution lives at top level.
 | `DISTIMGUI_BUILD_EXAMPLES` | ON | builds the GLFW example |
 | `DISTIMGUI_BUILD_PLATFORM_GLFW` | ON | builds `imgui_platform_glfw` |
 | `DISTIMGUI_BUILD_RENDERER_GL3` | ON | builds `imgui_renderer_gl3` |
+| `DISTIMGUI_BUILD_PLATFORM_WIN32` | ON | builds `imgui_platform_win32` (Windows) |
+| `DISTIMGUI_BUILD_RENDERER_DX11` | ON | builds `imgui_renderer_dx11` (Windows) |
+| `DISTIMGUI_BUILD_DEMO_DX11` | ON | builds the Win32 + DX11 demo (Windows, non-monolithic) |
 | `DISTIMGUI_SHARED_RUNTIME` | OFF | packages core + widgets into `imgui_runtime.dll` (ADR 0005) |
 | `DISTIMGUI_SHARED_MODULES` | OFF | V4: peripheral modules become DLLs too (implies the above) |
 | `DISTIMGUI_MONOLITHIC` | OFF | V1: one `dist_imgui.dll` with every module |
@@ -151,11 +154,16 @@ into `exec/<variant>/` inside the repository**, so it can be launched by hand:
 
 ```
 exec/
-├── v3-static/            demo_app.exe                     (no DLL)
+├── v3-static/            demo_app.exe                     (GLFW + OpenGL3, no DLL)
+├── v3-static-dx11/       demo_app_dx11.exe                (Win32 + Direct3D 11)
 ├── v1-monolithic-dll/    demo_app.exe + libdist_imgui.dll
 ├── v2-dynamic-facade/    demo_app.exe + libdist_imgui.dll (loaded at run time)
 └── v4-modules-dll/       demo_app.exe + 8 module DLLs
+    v4-modules-dll-dx11/  demo_app_dx11.exe + 7 module DLLs
 ```
+
+The DX11 demo is built for the modular variants only: the monolithic bundle ships the GLFW/GL3
+pair, because one binary cannot contain two implementations of the same renderer/platform contract.
 
 Build and install all of them with one target:
 

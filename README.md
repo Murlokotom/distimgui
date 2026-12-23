@@ -48,10 +48,12 @@ cmake --build build/mingw-debug --target variants
 
 ```
 exec/
-├── v3-static/            demo_app.exe
+├── v3-static/            demo_app.exe                       (GLFW + OpenGL3)
+├── v3-static-dx11/       demo_app_dx11.exe                  (Win32 + Direct3D 11)
 ├── v1-monolithic-dll/    demo_app.exe + libdist_imgui.dll
 ├── v2-dynamic-facade/    demo_app.exe + libdist_imgui.dll  (loaded at run time)
-└── v4-modules-dll/       demo_app.exe + 8 module DLLs
+├── v4-modules-dll/       demo_app.exe + 8 module DLLs
+└── v4-modules-dll-dx11/  demo_app_dx11.exe + 7 module DLLs
 ```
 
 Launch `demo_app.exe` from the matching directory (MSYS2 runtime DLLs must be on `PATH`). The

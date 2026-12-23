@@ -24,6 +24,9 @@ option(DISTIMGUI_BUILD_TESTS "Build the golden demo test host" ON)
 option(DISTIMGUI_BUILD_EXAMPLES "Build the interactive demo application" ON)
 option(DISTIMGUI_BUILD_PLATFORM_GLFW "Build the GLFW platform module" ON)
 option(DISTIMGUI_BUILD_RENDERER_GL3 "Build the OpenGL3 renderer module" ON)
+option(DISTIMGUI_BUILD_PLATFORM_WIN32 "Build the Win32 platform module (Windows only)" ON)
+option(DISTIMGUI_BUILD_RENDERER_DX11 "Build the Direct3D 11 renderer module (Windows only)" ON)
+option(DISTIMGUI_BUILD_DEMO_DX11 "Build the Win32 + Direct3D 11 demo application" ON)
 option(DISTIMGUI_SHARED_RUNTIME
     "S3 spike: build imgui_core + imgui_widgets as one shared runtime library" OFF)
 option(DISTIMGUI_SHARED_MODULES
@@ -142,8 +145,22 @@ if(DISTIMGUI_BUILD_RENDERER_GL3 AND NOT DISTIMGUI_MONOLITHIC)
     add_subdirectory(modules/imgui_renderer_gl3)
 endif()
 
+if(WIN32 AND NOT DISTIMGUI_MONOLITHIC)
+    if(DISTIMGUI_BUILD_PLATFORM_WIN32)
+        add_subdirectory(modules/imgui_platform_win32)
+    endif()
+    if(DISTIMGUI_BUILD_RENDERER_DX11)
+        add_subdirectory(modules/imgui_renderer_dx11)
+    endif()
+endif()
+
 if(DISTIMGUI_BUILD_EXAMPLES AND DISTIMGUI_BUILD_PLATFORM_GLFW AND DISTIMGUI_BUILD_RENDERER_GL3)
     add_subdirectory(examples/demo_app)
+endif()
+
+if(WIN32 AND DISTIMGUI_BUILD_EXAMPLES AND DISTIMGUI_BUILD_DEMO_DX11
+   AND DISTIMGUI_BUILD_PLATFORM_WIN32 AND DISTIMGUI_BUILD_RENDERER_DX11 AND NOT DISTIMGUI_MONOLITHIC)
+    add_subdirectory(examples/demo_app_dx11)
 endif()
 
 # Convenience target: build and install the demo for every variant into exec/<variant>/.

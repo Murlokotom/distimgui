@@ -40,6 +40,16 @@ extern "C" void distimgui_platform_new_frame(void)
     ImGui_ImplGlfw_NewFrame();
 }
 
+extern "C" int distimgui_platform_handle_message(void* native_window, unsigned int message, uintptr_t wparam, intptr_t lparam)
+{
+    // GLFW delivers input through callbacks, not through a window procedure.
+    (void)native_window;
+    (void)message;
+    (void)wparam;
+    (void)lparam;
+    return 0;
+}
+
 extern "C" void distimgui_platform_update_windows(void)
 {
     if ((ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) == 0)

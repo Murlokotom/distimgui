@@ -19,9 +19,14 @@ Measured in the `mingw-debug-v4` configuration (Debug build, everything exported
 | `libimgui_platform_glfw.dll` | 350 KB |
 | `libimgui_renderer_gl3.dll` | 277 KB |
 | `libimgui_renderer_null.dll` | 203 KB |
+| `libimgui_platform_win32.dll` | ~350 KB |
+| `libimgui_renderer_dx11.dll` | ~300 KB |
 | `demo_app.exe` | 186 KB |
 
-Debug sizes are dominated by symbols; a Release build shrinks them substantially.
+The Win32/DX11 pair is built for the modular variants as well; the monolithic bundle ships the
+GLFW/GL3 pair only, because one binary cannot hold two implementations of the same
+renderer/platform contract. Debug sizes are dominated by symbols; a Release build shrinks them
+substantially.
 
 ## 2. Dependency shape
 

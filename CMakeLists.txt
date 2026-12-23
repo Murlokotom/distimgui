@@ -20,6 +20,9 @@ option(DISTIMGUI_BUILD_PLATFORM_GLFW "Build the GLFW platform module" ON)
 option(DISTIMGUI_BUILD_RENDERER_GL3 "Build the OpenGL3 renderer module" ON)
 option(DISTIMGUI_SHARED_RUNTIME
     "S3 spike: build imgui_core + imgui_widgets as one shared runtime library" OFF)
+option(DISTIMGUI_MONOLITHIC
+    "V1: build one dist_imgui shared library containing every module" OFF)
+set(DISTIMGUI_BUNDLE_FONT "stb" CACHE STRING "Font rasterizer inside the monolithic bundle (stb|freetype)")
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(DistImguiModule)
@@ -38,23 +41,32 @@ endif()
 
 add_subdirectory(modules/dist_imgui_abi)
 
-if(DISTIMGUI_SHARED_RUNTIME)
+if(DISTIMGUI_MONOLITHIC AND (NOT DISTIMGUI_BUILD_PLATFORM_GLFW OR NOT DISTIMGUI_BUILD_RENDERER_GL3))
+    message(FATAL_ERROR "distimgui: DISTIMGUI_MONOLITHIC bundles the GLFW platform and GL3 renderer; "
+                        "DISTIMGUI_BUILD_PLATFORM_GLFW and DISTIMGUI_BUILD_RENDERER_GL3 must be ON")
+endif()
+
+if(DISTIMGUI_MONOLITHIC)
+    add_subdirectory(modules/dist_imgui_bundle)
+elseif(DISTIMGUI_SHARED_RUNTIME)
     add_subdirectory(modules/imgui_runtime)
 else()
     add_subdirectory(modules/imgui_core)
     add_subdirectory(modules/imgui_widgets)
 endif()
 
-add_subdirectory(modules/imgui_demo)
-add_subdirectory(modules/imgui_fonts_stb)
-add_subdirectory(modules/imgui_fonts_freetype)
-add_subdirectory(modules/imgui_renderer_null)
+if(NOT DISTIMGUI_MONOLITHIC)
+    add_subdirectory(modules/imgui_demo)
+    add_subdirectory(modules/imgui_fonts_stb)
+    add_subdirectory(modules/imgui_fonts_freetype)
+    add_subdirectory(modules/imgui_renderer_null)
+endif()
 
-if(DISTIMGUI_BUILD_PLATFORM_GLFW)
+if(DISTIMGUI_BUILD_PLATFORM_GLFW AND NOT DISTIMGUI_MONOLITHIC)
     add_subdirectory(modules/imgui_platform_glfw)
 endif()
 
-if(DISTIMGUI_BUILD_RENDERER_GL3)
+if(DISTIMGUI_BUILD_RENDERER_GL3 AND NOT DISTIMGUI_MONOLITHIC)
     add_subdirectory(modules/imgui_renderer_gl3)
 endif()
 

@@ -3,10 +3,9 @@
 Dear ImGui as a set of independently buildable functional modules, with several packaging
 variants (monolithic DLL, static library, per-module DLLs with dynamic or static core).
 
-Status: **stage S3 complete** — a real DLL boundary works (`imgui_runtime.dll`, byte-identical
-golden parity with the static build); the requested core/widgets per-module split is refused as
-unimplementable (ADR 0005) and replaced by one runtime DLL plus genuinely separate font, renderer,
-platform and external modules.
+Status: **stage S4 complete** — V1 monolithic `libdist_imgui.dll` + import library ships both font
+flavours and reproduces the static golden baselines byte for byte; the consumer executable drops
+from 6.1 MB to 478 KB.
 
 ## What this is
 

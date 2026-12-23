@@ -43,13 +43,23 @@
       "cacheVariables": {
         "DISTIMGUI_SHARED_RUNTIME": "ON"
       }
+    },
+    {
+      "name": "mingw-debug-v1",
+      "displayName": "MinGW-w64 GCC Debug, V1 monolithic DLL",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-v1",
+      "cacheVariables": {
+        "DISTIMGUI_MONOLITHIC": "ON"
+      }
     }
   ],
   "buildPresets": [
     { "name": "mingw-debug", "configurePreset": "mingw-debug" },
     { "name": "mingw-release", "configurePreset": "mingw-release" },
     { "name": "clang-debug", "configurePreset": "clang-debug" },
-    { "name": "mingw-debug-shared", "configurePreset": "mingw-debug-shared" }
+    { "name": "mingw-debug-shared", "configurePreset": "mingw-debug-shared" },
+    { "name": "mingw-debug-v1", "configurePreset": "mingw-debug-v1" }
   ],
   "testPresets": [
     {

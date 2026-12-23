@@ -1,44 +1,58 @@
-# Golden demo host: one binary per font module (ADR 0003), because both font modules cannot be
-# linked into the same static image.
-
-add_executable(dist_imgui_test_host_stb main.cpp sha256.cpp)
-target_link_libraries(dist_imgui_test_host_stb
-    PRIVATE imgui_core imgui_widgets imgui_demo imgui_fonts_stb imgui_renderer_null dist_imgui_abi)
-target_compile_definitions(dist_imgui_test_host_stb
-    PRIVATE
-        DISTIMGUI_HOST_FONT_STB
-        DISTIMGUI_HOST_EXPECT_LOADER="stb_truetype"
-        DISTIMGUI_TEST_FONT_PATH="${PROJECT_SOURCE_DIR}/third_party/fonts/Hack-Regular.ttf")
-target_compile_options(dist_imgui_test_host_stb PRIVATE -Wall -Wextra -Wpedantic)
-
-add_executable(dist_imgui_test_host_freetype main.cpp sha256.cpp)
-target_link_libraries(dist_imgui_test_host_freetype
-    PRIVATE imgui_core imgui_widgets imgui_demo imgui_fonts_freetype imgui_renderer_null dist_imgui_abi)
-target_compile_definitions(dist_imgui_test_host_freetype
-    PRIVATE
-        DISTIMGUI_HOST_FONT_FREETYPE
-        DISTIMGUI_HOST_EXPECT_LOADER="FreeType"
-        DISTIMGUI_TEST_FONT_PATH="${PROJECT_SOURCE_DIR}/third_party/fonts/Hack-Regular.ttf")
-target_compile_options(dist_imgui_test_host_freetype PRIVATE -Wall -Wextra -Wpedantic)
+# Golden demo host. One binary per font module in modular builds (both font modules cannot be
+# linked into the same static image); in the monolithic build, one binary per bundle flavor.
 
 set(DISTIMGUI_GOLDEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../golden")
 
-add_test(NAME abi_stb
-    COMMAND dist_imgui_test_host_stb --check-abi)
-add_test(NAME abi_freetype
-    COMMAND dist_imgui_test_host_freetype --check-abi)
+function(distimgui_configure_host host_name font_module expected_loader)
+    target_compile_options(${host_name} PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(${host_name}
+        PRIVATE
+            DISTIMGUI_TEST_FONT_PATH="${PROJECT_SOURCE_DIR}/third_party/fonts/Hack-Regular.ttf"
+            DISTIMGUI_HOST_EXPECT_LOADER="${expected_loader}")
 
-add_test(NAME golden_stb
-    COMMAND dist_imgui_test_host_stb --golden "${DISTIMGUI_GOLDEN_DIR}/stb/frames.sha256")
-add_test(NAME golden_freetype
-    COMMAND dist_imgui_test_host_freetype --golden "${DISTIMGUI_GOLDEN_DIR}/freetype/frames.sha256")
+    if(font_module STREQUAL "stb")
+        target_compile_definitions(${host_name} PRIVATE DISTIMGUI_HOST_FONT_STB)
+    else()
+        target_compile_definitions(${host_name} PRIVATE DISTIMGUI_HOST_FONT_FREETYPE)
+    endif()
 
-# S3 spike: the shared runtime boundary needs its DLL next to the executables at run time.
-if(DISTIMGUI_SHARED_RUNTIME)
-    foreach(_host dist_imgui_test_host_stb dist_imgui_test_host_freetype)
-        target_compile_definitions(${_host} PRIVATE DISTIMGUI_HOST_SINGLE_RUNTIME)
-        add_custom_command(TARGET ${_host} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:imgui_runtime> $<TARGET_FILE_DIR:${_host}>
+    if(DISTIMGUI_MONOLITHIC)
+        target_compile_definitions(${host_name} PRIVATE DISTIMGUI_HOST_SINGLE_RUNTIME)
+        target_link_libraries(${host_name} PRIVATE dist_imgui)
+        add_custom_command(TARGET ${host_name} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:dist_imgui> $<TARGET_FILE_DIR:${host_name}>
             VERBATIM)
-    endforeach()
+    elseif(DISTIMGUI_SHARED_RUNTIME)
+        target_compile_definitions(${host_name} PRIVATE DISTIMGUI_HOST_SINGLE_RUNTIME)
+        target_link_libraries(${host_name} PRIVATE imgui_core imgui_widgets imgui_demo imgui_fonts_${font_module}
+                                                    imgui_renderer_null dist_imgui_abi)
+        add_custom_command(TARGET ${host_name} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:imgui_runtime> $<TARGET_FILE_DIR:${host_name}>
+            VERBATIM)
+    else()
+        target_link_libraries(${host_name} PRIVATE imgui_core imgui_widgets imgui_demo imgui_fonts_${font_module}
+                                                    imgui_renderer_null dist_imgui_abi)
+    endif()
+endfunction()
+
+if(DISTIMGUI_MONOLITHIC)
+    set(_fonts ${DISTIMGUI_BUNDLE_FONT})
+else()
+    set(_fonts stb freetype)
 endif()
+
+foreach(_font IN LISTS _fonts)
+    if(_font STREQUAL "stb")
+        set(_expected "stb_truetype")
+    else()
+        set(_expected "FreeType")
+    endif()
+
+    set(_host "dist_imgui_test_host_${_font}")
+    add_executable(${_host} main.cpp sha256.cpp)
+    distimgui_configure_host(${_host} ${_font} ${_expected})
+
+    add_test(NAME abi_${_font} COMMAND ${_host} --check-abi)
+    add_test(NAME golden_${_font}
+        COMMAND ${_host} --golden "${DISTIMGUI_GOLDEN_DIR}/${_font}/frames.sha256")
+endforeach()

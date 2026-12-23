@@ -42,6 +42,7 @@ ctest --preset mingw-debug
 
 `clang-debug` builds the same tree with clang; `mingw-release` is the optimized configuration;
 `mingw-debug-shared` adds `DISTIMGUI_SHARED_RUNTIME=ON` and produces `imgui_runtime.dll`.
+`mingw-debug-v1` adds `DISTIMGUI_MONOLITHIC=ON` and produces `libdist_imgui.dll` + import library.
 Each preset sets its own `binaryDir` (`build/<preset>`) and prepends `C:/msys64/ucrt64/bin` to
 `PATH` so the intended toolchain wins over whatever the shell has.
 
@@ -106,6 +107,8 @@ why resolution lives at top level.
 | `DISTIMGUI_BUILD_PLATFORM_GLFW` | ON | builds `imgui_platform_glfw` |
 | `DISTIMGUI_BUILD_RENDERER_GL3` | ON | builds `imgui_renderer_gl3` |
 | `DISTIMGUI_SHARED_RUNTIME` | OFF | packages core + widgets into `imgui_runtime.dll` (ADR 0005) |
+| `DISTIMGUI_MONOLITHIC` | OFF | V1: one `dist_imgui.dll` with every module |
+| `DISTIMGUI_BUNDLE_FONT` | `stb` | rasterizer inside the monolithic bundle (`stb` or `freetype`) |
 
 Disabling a module must never silently change behavior elsewhere; a missing dependency is a
 configure-time failure, not a warning.

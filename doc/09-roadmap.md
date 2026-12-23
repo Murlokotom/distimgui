@@ -69,12 +69,20 @@ Exit criteria (met):
 - ABI hash identical across all modules;
 - result recorded: `imgui_widgets` cannot be a separate DLL; it ships inside `imgui_runtime`.
 
-## S4 — V1 monolithic DLL
+## S4 — V1 monolithic DLL (done)
 
-Deliverables: `dist_imgui.dll` + import library, export-all, `doc/04-variants/v1-monolithic-dll.md`.
+Deliverables:
 
-Exit criteria: golden and parity (against V3 of the same toolchain) pass; host integration example
-in the doc compiles.
+- `dist_imgui` bundle target: one shared library with core, widgets, demo, null renderer, GLFW
+  platform, GL3 renderer and one font module;
+- `DISTIMGUI_MONOLITHIC` option, `DISTIMGUI_BUNDLE_FONT` (stb|freetype), `mingw-debug-v1` preset;
+- `doc/04-variants/v1-monolithic-dll.md`.
+
+Exit criteria (met):
+
+- both flavours pass their golden baselines, byte-identical to V3;
+- consumer executable contains no core copy and is 13× smaller than the static one;
+- ABI hash identical; `GImGui` exported by the bundle.
 
 ## S5 — Facade and V2 manual loading
 

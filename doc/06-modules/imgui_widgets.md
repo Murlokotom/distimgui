@@ -25,7 +25,9 @@ Static archive `libimgui_widgets.a`. In V3 the cycle is resolved by the linker r
 export surface of core.
 
 ## Variant availability
-V1..V7. In V4/V5 it is a DLL that imports ~600 internal symbols.
+V1..V7. In static variants it is its own archive. In shared variants it must live inside
+`imgui_runtime` (ADR 0005): a hard DLL split is impossible because core calls 70 widget symbols,
+including constructors and destructors.
 
 ## Tests
 Covered by the golden demo: the demo exercises every widget through the public API.

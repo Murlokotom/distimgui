@@ -21,6 +21,15 @@ extern "C" const distimgui_module_info* distimgui_info_imgui_widgets(void);
 extern "C" const distimgui_module_info* distimgui_info_imgui_demo(void);
 extern "C" const distimgui_module_info* distimgui_info_imgui_renderer_null(void);
 
+#if defined(DISTIMGUI_HOST_SINGLE_RUNTIME)
+extern "C" const distimgui_module_info* distimgui_info_imgui_runtime(void);
+#define DISTIMGUI_HOST_CORE_INFO distimgui_info_imgui_runtime
+#define DISTIMGUI_HOST_WIDGETS_INFO distimgui_info_imgui_runtime
+#else
+#define DISTIMGUI_HOST_CORE_INFO distimgui_info_imgui_core
+#define DISTIMGUI_HOST_WIDGETS_INFO distimgui_info_imgui_widgets
+#endif
+
 #if defined(DISTIMGUI_HOST_FONT_FREETYPE)
 extern "C" const distimgui_module_info* distimgui_info_imgui_fonts_freetype(void);
 #define DISTIMGUI_HOST_FONT_INFO distimgui_info_imgui_fonts_freetype
@@ -255,8 +264,8 @@ void ScriptInput(int frame)
 int CheckAbi()
 {
     const distimgui_module_info* modules[] = {
-        distimgui_info_imgui_core(),
-        distimgui_info_imgui_widgets(),
+        DISTIMGUI_HOST_CORE_INFO(),
+        DISTIMGUI_HOST_WIDGETS_INFO(),
         distimgui_info_imgui_demo(),
         distimgui_info_imgui_renderer_null(),
         DISTIMGUI_HOST_FONT_INFO(),

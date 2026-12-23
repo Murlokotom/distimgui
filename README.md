@@ -3,9 +3,10 @@
 Dear ImGui as a set of independently buildable functional modules, with several packaging
 variants (monolithic DLL, static library, per-module DLLs with dynamic or static core).
 
-Status: **stage S2 complete** — V3 static baseline builds and passes the golden demo gate under
-both gcc and clang; two interchangeable font modules (stb / FreeType) are implemented and
-distinguishable by the test.
+Status: **stage S3 complete** — a real DLL boundary works (`imgui_runtime.dll`, byte-identical
+golden parity with the static build); the requested core/widgets per-module split is refused as
+unimplementable (ADR 0005) and replaced by one runtime DLL plus genuinely separate font, renderer,
+platform and external modules.
 
 ## What this is
 

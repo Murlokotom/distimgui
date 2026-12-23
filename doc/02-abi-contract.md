@@ -61,6 +61,20 @@ no header forking.
 | Windows / MinGW | export everything, import via auto-import | `-Wl,--export-all-symbols`, `-Wl,--enable-runtime-pseudo-reloc` |
 | Linux / ELF | default visibility | no `-fvisibility=hidden`; no `--exclude-libs` |
 
+Verified on MinGW (S3, ADR 0005):
+
+- `imgui_runtime.dll` exports `GImGui` and the whole public/internal surface;
+- consuming executables import `ImGui::CreateContext` and call it through an auto-import thunk
+  (`jmp *__imp__...`), and contain **no** copy of the core (`DockContextBuildNodesFromSettings`
+  is absent from the shared executable but present in the static one);
+- data import works across a DLL→DLL boundary: an isolated two-DLL experiment confirmed that a
+  consumer DLL writes a variable owned by another DLL (`result=2`);
+- a shared build passes the **same** golden baselines as the static build, byte for byte.
+
+Consequence for packaging: `imgui_core` and `imgui_widgets` cannot be separate DLLs (ADR 0005).
+In shared variants they form `imgui_runtime`; every other module keeps a one-way dependency on it
+and remains a separate binary.
+
 Rationale: MSVC is out of scope, so the dual-macro problem (`dllimport` on declarations that are
 also definitions in the same translation unit) does not have to be solved by patching upstream
 headers. Patching headers would turn every upstream update into a merge exercise.

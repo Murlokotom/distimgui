@@ -34,12 +34,22 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_CXX_COMPILER": "C:/msys64/ucrt64/bin/clang++.exe"
       }
+    },
+    {
+      "name": "mingw-debug-shared",
+      "displayName": "MinGW-w64 GCC Debug, shared runtime (S3 spike)",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-shared",
+      "cacheVariables": {
+        "DISTIMGUI_SHARED_RUNTIME": "ON"
+      }
     }
   ],
   "buildPresets": [
     { "name": "mingw-debug", "configurePreset": "mingw-debug" },
     { "name": "mingw-release", "configurePreset": "mingw-release" },
-    { "name": "clang-debug", "configurePreset": "clang-debug" }
+    { "name": "clang-debug", "configurePreset": "clang-debug" },
+    { "name": "mingw-debug-shared", "configurePreset": "mingw-debug-shared" }
   ],
   "testPresets": [
     {
@@ -50,6 +60,11 @@
     {
       "name": "clang-debug",
       "configurePreset": "clang-debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "mingw-debug-shared",
+      "configurePreset": "mingw-debug-shared",
       "output": { "outputOnFailure": true }
     }
   ]

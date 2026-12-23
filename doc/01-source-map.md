@@ -99,15 +99,16 @@ are therefore **internal consumers**, not clean public-API add-ons.
 
 | Split | Verdict | Reason |
 |---|---|---|
-| core / widgets | **yellow** | bidirectional coupling; possible, expensive (563 internal symbols) |
+| core / widgets | **red for DLLs, yellow for archives** | bidirectional coupling (core→widgets 70 symbols incl. ctors/dtors, widgets→core 237); ADR 0005 |
 | core / fonts | **red** | 60 `ImFontAtlas::` methods live inside `imgui_draw.cpp`; splitting means forking |
 | core / renderers | **green** | public API + `ImDrawData`; `imgui_internal.h` used only by `imgui_impl_wgpu.cpp` |
 | core / platform backends | **green** | public API only |
 | core / demo | **green** | `imgui.h` only, 4 330 public calls |
-| core / implot, implot3d | **yellow** | internal API required (see above) |
+| core / implot, implot3d | **yellow** | internal API required, but the dependency is one-way (never called back) |
 
 "Green" means the module can be a DLL with only the public surface exported. "Yellow" means a DLL
-is possible but the internal surface becomes part of the ABI. "Red" means do not split.
+is possible but the internal surface becomes part of the ABI, or the split only works as an archive.
+"Red" means do not split.
 
 ## 5. Backend inventory
 

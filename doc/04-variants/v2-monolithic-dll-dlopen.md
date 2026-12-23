@@ -2,6 +2,8 @@
 
 Status: implemented (stage S5)
 
+Practical instructions (flags, artifacts, consumer recipes): [../10-build-variants-guide.md](../10-build-variants-guide.md).
+
 The same `libdist_imgui.dll` as V1, but the host does **not** link an import library. The library is
 loaded explicitly, and every call goes through a generated facade. The host source stays ordinary
 Dear ImGui code.

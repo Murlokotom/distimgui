@@ -1,6 +1,8 @@
 # V4 — per-module DLLs with a dynamic runtime
 
-Status: implemented (stage S6, variant V4). V5/V6/V7 remain.
+Status: implemented (stage S6)
+
+Practical instructions (flags, artifacts, consumer recipes): [../10-build-variants-guide.md](../10-build-variants-guide.md).
 
 One shared library per functional module, all loaded at process start through normal imports.
 The core and widgets stay together (ADR 0005); everything else is a genuinely separate binary.
@@ -84,8 +86,10 @@ between compositions fails the build.
 - DLL count is high (8 in this composition); every one must ship with the application.
 - Debug builds are large because every symbol is exported (`--export-all-symbols`).
 
-## 7. What remains for S6
+## 7. Sibling compositions
 
-- **V5** — runtime linked statically into the executable, peripheral modules still DLLs.
-- **V6** — hybrid: static runtime, only renderers as plugins.
-- **V7** — compile-time profiles (one library, features switched by defines).
+- **V5** — the runtime inside the executable, every peripheral module a plugin.
+- **V6** — the runtime and periphery static, only renderers and plot libraries as plugins.
+- **V7** — one library, features switched at compile time.
+
+See `10-build-variants-guide.md` for the practical differences.

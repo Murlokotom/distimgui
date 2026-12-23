@@ -21,7 +21,7 @@ and the mitigation that is already in place (or the acceptance decision).
 | R9 | `GImGui` is a plain global, not thread-local | high | low | multi-threaded UI access | single-threaded use is the documented assumption (`02-abi-contract.md` §3); rendering from one thread only |
 | R10 | Vendored trees drift from `analysis/` | medium | low | sources in `third_party/` differ from the recorded tag | `VENDOR.md` per tree with tag + commit; update procedure in `agents/sources.md` §4 |
 | R11 | An executable that exports 2446 symbols is unusual | medium | low | loader or anti-malware interference on a customer machine | V5 is opt-in; V4/V3 are the recommended shipping shapes |
-| R12 | Accidental static CRT linkage breaks heap sharing | high | low | crashes on cross-module free | rule in `agents/build.md` §2; `ldd`/`ntldd` check is manual today — should become a CTest |
+| R12 | Accidental static CRT linkage breaks heap sharing | high | low | crashes on cross-module free | rule in `agents/build.md` section 2; enforced by the `shared_crt` CTest in every composition |
 
 ## Process risks
 
@@ -40,9 +40,10 @@ and the mitigation that is already in place (or the acceptance decision).
 
 ## Open items
 
-1. A CTest that verifies the shared-CRT rule (`ldd`/`ntldd` inspection) instead of a manual check.
-2. CI on a hosted runner: `tools/run_ci.cmake` is the entry point, wiring it to a service is a
+1. CI on a hosted runner: `tools/run_ci.cmake` is the entry point, wiring it to a service is a
    deployment task.
+2. A Linux composition (S8 in `09-roadmap.md`): the module map and the contract are portable, the
+   packaging and the plugin bootstrap are not.
 
 Cross-variant parity and the per-variant matrix are no longer open: `tools/run_ci.cmake` builds all
 seven compositions, compares the frame hashes of V1..V5 against V3, exercises the installed package

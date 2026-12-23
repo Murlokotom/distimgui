@@ -3,6 +3,8 @@
 Status: draft
 Stage: S2 (implemented)
 
+Practical recipes per composition: [10-build-variants-guide.md](10-build-variants-guide.md).
+
 ## 1. Requirements
 
 | Tool | Minimum | Present here |

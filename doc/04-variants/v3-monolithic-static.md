@@ -2,6 +2,8 @@
 
 Status: implemented (stage S2)
 
+Practical instructions (flags, artifacts, consumer recipes): [../10-build-variants-guide.md](../10-build-variants-guide.md).
+
 The reference composition: every functional module is a separate static archive, all of them are
 linked into one executable. No DLL boundaries, therefore no ABI machinery is exercised — but the
 module map, the contracts and the test gate are.

@@ -17,6 +17,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [07-testing.md](07-testing.md) | Golden demo as the primary gate, matrix, acceptance criteria | draft (S2) |
 | [09-roadmap.md](09-roadmap.md) | Stages, deliverables, exit criteria | draft (S7) |
 | [08-risks.md](08-risks.md) | Risk register | draft (S7) |
+| [10-build-variants-guide.md](10-build-variants-guide.md) | **Practical guide**: flags, presets, artifacts, consumer recipes, troubleshooting | draft (S7) |
 | [04-variants/v1-monolithic-dll.md](04-variants/v1-monolithic-dll.md) | Monolithic DLL + import library (implemented) | draft (S4) |
 | [04-variants/v2-monolithic-dll-dlopen.md](04-variants/v2-monolithic-dll-dlopen.md) | Monolithic DLL loaded at run time via the generated facade (implemented) | draft (S5) |
 | [04-variants/v4-modules-dll.md](04-variants/v4-modules-dll.md) | Per-module DLLs with a dynamic runtime (implemented) | draft (S6) |
@@ -33,7 +34,6 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 
 | File | Topic | Stage |
 |---|---|---|
-| `04-variants/v4-modules-dynamic-core.md` | Per-module DLLs, dynamic core | S6 |
 
 ## Decisions
 
@@ -51,6 +51,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
   refused (ADR 0005), golden parity byte-identical.
 - **S4** — done: V1 monolithic `libdist_imgui.dll` + import library, both font flavours.
 - **S5** — done: generated facade (616 forwarders) and V2 run-time loading with ABI refusal.
-- **S6** — in progress: V4 (module DLLs) and V5 (static runtime + plugins) done; V6, V7 remain.
-- **S6** — V4, V5, V6, V7 and per-module external libraries.
-- **S7** — packaging: CMake package + CPack done, package consumer verified; CI matrix remains.
+- **S6** — done: V4 module DLLs, V5 plugins, V6 hybrid, V7 compile-time profile; ImPlot and
+  ImPlot3D are modules.
+- **S7** — done: CMake package + CPack, local CI with cross-variant parity, shared-CRT test,
+  practical build guide.

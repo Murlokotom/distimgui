@@ -1,7 +1,7 @@
 # 09. Roadmap
 
-Status: draft
-Stage: S1
+Status: accepted
+Stage: S7 (complete)
 
 Stages are sequential. Each stage has explicit exit criteria; a stage is not "done" because code
 was written, but because its criteria pass.
@@ -16,10 +16,10 @@ Deliverables:
 - `analysis/VERSIONS.md` with both commits and the measured delta;
 - ADR 0001.
 
-Exit criteria: docking markers present in the primary tree, absent in the master tree; version
+Exit criteria: docking markers present in the primary tree, absent in the master tree; the version
 delta documented.
 
-## S1 — Documentation baseline (current)
+## S1 — Documentation baseline (done)
 
 Deliverables: `00-overview.md`, `01-source-map.md`, `02-abi-contract.md`, `07-testing.md`,
 `09-roadmap.md`, ADR 0002.
@@ -47,7 +47,7 @@ Deliverables:
 Exit criteria (met):
 
 - `abi_stb`, `abi_freetype`, `golden_stb`, `golden_freetype` pass under gcc and clang;
-- static split proves the module map: core and widgets are separate archives;
+- the static split proves the module map: core and widgets are separate archives;
 - no static CRT anywhere;
 - the two font modules are distinguishable: all 300 frames differ.
 
@@ -55,10 +55,10 @@ Exit criteria (met):
 
 Deliverables:
 
-- real DLL boundary: `imgui_runtime.dll` (core + widgets), `DISTIMGUI_SHARED_RUNTIME` option and
+- a real DLL boundary: `imgui_runtime.dll` (core + widgets), `DISTIMGUI_SHARED_RUNTIME` option and
   `mingw-debug-shared` preset;
-- measured internal export surface and the reason a per-module DLL split is impossible;
-- isolated two-DLL data-import experiment;
+- the measured internal export surface and the reason a per-module DLL split is impossible;
+- an isolated two-DLL data-import experiment;
 - ADR 0005.
 
 Exit criteria (met):
@@ -81,14 +81,14 @@ Deliverables:
 Exit criteria (met):
 
 - both flavours pass their golden baselines, byte-identical to V3;
-- consumer executable contains no core copy and is 13× smaller than the static one;
+- the consumer executable contains no core copy and is 13x smaller than the static one;
 - ABI hash identical; `GImGui` exported by the bundle.
 
 ## S5 — Facade and V2 manual loading (done)
 
 Deliverables:
 
-- `tools/gen_facade.py`: libclang-based generator of forwarders + API table (ADR 0006);
+- `tools/gen_facade.py`: libclang-based generator of forwarders and the API table (ADR 0006);
 - `dist_imgui_dyn`: loader with single-symbol resolution and ABI hash verification;
 - `DISTIMGUI_V2` option, `mingw-debug-v2` preset, `--negative-abi` test;
 - `doc/03-facade.md`, `doc/04-variants/v2-monolithic-dll-dlopen.md`.
@@ -98,61 +98,69 @@ Exit criteria (met):
 - the same host binary passes the golden demo with the library loaded at run time;
 - the PE import table of the host contains no `libdist_imgui.dll`;
 - 616 declarations forwarded; skipped declarations are reported, not silent;
-- ABI mismatch is refused with status 5 (`negative_abi` test);
+- an ABI mismatch is refused with status 5 (`negative_abi` test);
 - renaming the DLL and pointing `DISTIMGUI_LIBRARY` at it works.
 
-## S6 — Per-module variants (complete: V4, V5, V6, V7)
-
-Deliverables so far:
-
-- `DISTIMGUI_SHARED_MODULES` option and `mingw-debug-v4` preset: `imgui_runtime.dll` plus separate
-  DLLs for demo, fonts, null renderer, GLFW platform, GL3 renderer and the external libraries;
-- ImPlot 1.1 and ImPlot3D 0.5 vendored and packaged as real modules (`imgui_ext_implot`,
-  `imgui_ext_implot3d`), one-way internal dependencies only;
-- **`imgui_platform_win32` and `imgui_renderer_dx11`** as modules, with a Win32 + Direct3D 11 demo
-  (`examples/demo_app_dx11`) that renders and is verified by framebuffer capture;
-- demo and install layout extended to `exec/v4-modules-dll/` and `exec/*-dx11/`;
-- `doc/04-variants/v4-modules-dll.md`, module pages.
-
-Exit criteria met for V4:
-
-- 4/4 tests pass with the **same** baselines as V1/V2/V3 — that is the parity gate;
-- ABI hash identical across every loaded DLL;
-- the interactive demo opens, shows ImPlot and ImPlot3D windows and exits with code 0.
-
-- **V5** - done: runtime static in the executable, peripherals as plugins; explicit .def export
-  (2446 symbols) and the two-pass bootstrap from ADR 0007.
-
-- **V6** - done: static runtime and periphery, renderers as plugins; validated by a headless smoke\n  test that renders through the plugin.
-
-- **V7** - done: compile-time minimal profile (no obsolete API, no demo module), validated by a\n  geometry smoke test; V7 is also the closing item of S6.
-
-- **Window ownership** - done: the platform module creates the window (ADR 0008), the hot-swap demo\n  no longer includes GLFW, and every composition still passes.
-
-Remaining after S6 (S7):
-- **V6** — hybrid, only renderers as plugins;
-- **V7** — compile-time profiles;
-- an explicit cross-variant `parity` CTest target (today parity is implied by the shared baselines).
-
-## S7 — Packaging and final documentation (partially done)
+## S6 — Per-module variants (done: V4, V5, V6, V7)
 
 Deliverables:
 
-- **CMake package**: ind_package(DistImgui CONFIG) with DistImgui:: targets, installed headers and a version file; verified by 	ests/package_consumer;
-- **CPack ZIP** per variant (distimgui-<variant>-<version>-win64.zip);
-- doc/08-risks.md;
-- CPack archives per variant;
-- local CI (	ools/run_ci.cmake): all seven compositions, cross-variant parity, package consumer, clone build;
-- `doc/08-risks.md` finalized; all `planned` docs moved to `draft`/`review`/`accepted`.
+- **V4** — `DISTIMGUI_SHARED_MODULES` and the `mingw-debug-v4` preset: `imgui_runtime.dll` plus a
+  DLL per peripheral module;
+- **V5** — runtime static in the executable, peripherals as plugins; explicit `.def` export
+  (2446 symbols) and the two-pass bootstrap from ADR 0007;
+- **V6** — static runtime and periphery, renderers and plot libraries as plugins, validated by the
+  hot-swap demo (`switch_smoke`);
+- **V7** — compile-time `minimal` profile: no obsolete API, no demo module, validated by a geometry
+  smoke test;
+- ImPlot 1.1 and ImPlot3D 0.5 vendored and packaged as real modules (one-way internal dependency);
+- `imgui_platform_win32` and `imgui_renderer_dx11` as modules, with a Win32 + Direct3D 11 demo;
+- **window ownership**: the platform module creates the window (ADR 0008);
+- demo and install layout extended to `exec/<variant>/`.
 
-Exit criteria: a clean machine can consume a packaged variant using only the documented steps.
+Exit criteria (met):
+
+- every composition passes the **same** golden baselines (V1, V2, V3, V4, V5) or its own smoke test
+  (V6, V7);
+- ABI hash identical across every loaded module;
+- the interactive demos and the hot-swap demo exit with code 0.
+
+## S7 — Packaging and final documentation (done)
+
+Deliverables:
+
+- **CMake package**: `find_package(DistImgui CONFIG)` with `DistImgui::` targets, installed headers
+  and a version file; verified by `tests/package_consumer`;
+- **CPack ZIP** per variant (`distimgui-<variant>-<version>-win64.zip`);
+- **local CI** (`tools/run_ci.cmake`): all seven compositions, cross-variant parity, package
+  consumer, clone build;
+- **shared-CRT test** in every composition (`shared_crt`);
+- `doc/08-risks.md`, `doc/10-build-variants-guide.md`.
+
+Exit criteria (met): a clean clone builds and passes; an installed package is consumable with the
+documented steps only.
 
 ## Open decisions
 
 | Topic | Needed by | Status |
 |---|---|---|
-| `imgui_platform_glfw` in scope | S2 | **decided**: in scope, installed 3.5.1 (ADR 0004) |
-| Multi-viewport support required in first release | S2 | **decided**: yes, from S2 (ADR 0004) |
-| Delivery format | S7 | **decided**: CMake only (ADR 0004) |
-| FreeType support | S2 | **decided**: two font modules (ADR 0003) |
-| `imgui_platform_win32` | S6 | in scope |
+| `imgui_platform_glfw` in scope | S2 | decided: in scope (ADR 0004) |
+| Multi-viewport required in the first release | S2 | decided: yes, from S2 (ADR 0004) |
+| Delivery format | S7 | decided: CMake only (ADR 0004) |
+| FreeType support | S2 | decided: two font modules (ADR 0003) |
+| `imgui_platform_win32` | S6 | decided: in scope, consumes an existing HWND |
+| Linux build | S8 | proposed, not started |
+
+## Ideas beyond S7
+
+Collected, not designed, not promised:
+
+- **Linux composition**: GCC/Clang, `.so`, `-rdynamic` instead of the `.def` export, and the ELF
+  variant of the facade loader. The module map and the contract are portable; the packaging and the
+  plugin bootstrap are not.
+- **Hot reload of the runtime** in V2/V5: the loader already verifies hashes and resolves symbols;
+  whether the ImGui context survives a module reload is an open question.
+- **Renderer-owned window**: the remaining half of the hello_imgui model (ADR 0008 keeps the platform
+  as the owner).
+- **CI on a hosted runner**: `tools/run_ci.cmake` is the entry point.
+- **More external modules**: node editor, ImGuiColorTextEdit, docking layout serialisation.

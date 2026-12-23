@@ -2,6 +2,8 @@
 
 Status: implemented (stage S6)
 
+Practical instructions (flags, artifacts, consumer recipes): [../10-build-variants-guide.md](../10-build-variants-guide.md).
+
 The runtime (core + widgets) is linked **into the executable**. The peripheral modules are DLLs that
 import the Dear ImGui symbols **from the executable**, and the executable resolves their `dist/*`
 entry points at run time.

@@ -2,6 +2,8 @@
 
 Status: implemented (stage S6)
 
+Practical instructions (flags, artifacts, consumer recipes): [../10-build-variants-guide.md](../10-build-variants-guide.md).
+
 One library, features switched by compile-time defines. The cheapest form of modularity — no binary
 boundaries, no loaders, no ABI machinery — and often the right answer when the goal is "ship less
 code" rather than "replace pieces at run time".

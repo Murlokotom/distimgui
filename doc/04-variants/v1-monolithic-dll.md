@@ -2,6 +2,8 @@
 
 Status: implemented (stage S4)
 
+Practical instructions (flags, artifacts, consumer recipes): [../10-build-variants-guide.md](../10-build-variants-guide.md).
+
 One shared library containing every functional module; the consumer links an import library and
 keeps writing ordinary Dear ImGui code. This is the simplest distribution that still has a binary
 boundary.

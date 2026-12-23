@@ -2,6 +2,8 @@
 
 Status: implemented (stage S6)
 
+Practical instructions (flags, artifacts, consumer recipes): [../10-build-variants-guide.md](../10-build-variants-guide.md).
+
 Everything is linked statically except the renderers. This is the pragmatic hybrid: the graphics
 driver is the only thing that genuinely benefits from being swappable at deployment time, and it is
 also the module with the cleanest boundary (public API only, `01-source-map.md` section 4).

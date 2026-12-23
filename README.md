@@ -21,7 +21,8 @@ This project turns it into a **distributed build**:
 
 ## Documentation
 
-Start at [doc/README.md](doc/README.md). The normative document for module boundaries is
+Start at [doc/README.md](doc/README.md). For configuration, build, install and consumer recipes see
+[doc/10-build-variants-guide.md](doc/10-build-variants-guide.md). The normative document for module boundaries is
 [doc/02-abi-contract.md](doc/02-abi-contract.md) (stage S1).
 
 ## Requirements

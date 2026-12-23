@@ -36,4 +36,4 @@ What else was considered and why it was rejected.
 
 | ADR | Title | Status |
 |---|---|---|
-| — | none yet | — |
+| [0001](0001-reference-source-docking-branch.md) | Primary reference source is the docking branch tag | accepted |

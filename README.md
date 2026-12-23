@@ -3,7 +3,10 @@
 Dear ImGui as a set of independently buildable functional modules, with several packaging
 variants (monolithic DLL, static library, per-module DLLs with dynamic or static core).
 
-Status: **stage -1 (bootstrap)** — repository skeleton, formatting rules, documentation index.
+Status: **stage 0 complete** — repository skeleton, formatting rules, documentation index,
+reference sources pinned to Dear ImGui `v1.93.1-docking` (see ADR 0001).
+
+Next: stage S1 — overview, source map, ABI contract.
 
 ## What this is
 

@@ -35,7 +35,8 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 
 ## Roadmap summary
 
-- **S0** — switch reference sources to `v1.93.1-docking`, record versions.
+- **S0** — done: reference sources pinned to `v1.93.1-docking`, master kept as reference
+  ([ADR 0001](decisions/0001-reference-source-docking-branch.md)).
 - **S1** — overview, source map, ABI contract.
 - **S2** — CMake skeleton + V3 static baseline.
 - **S3** — spike: internal symbol export across a real DLL boundary.

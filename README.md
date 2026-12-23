@@ -3,10 +3,9 @@
 Dear ImGui as a set of independently buildable functional modules, with several packaging
 variants (monolithic DLL, static library, per-module DLLs with dynamic or static core).
 
-Status: **stage 0 complete** — repository skeleton, formatting rules, documentation index,
-reference sources pinned to Dear ImGui `v1.93.1-docking` (see ADR 0001).
-
-Next: stage S1 — overview, source map, ABI contract.
+Status: **stage S2 complete** — V3 static baseline builds and passes the golden demo gate under
+both gcc and clang; two interchangeable font modules (stb / FreeType) are implemented and
+distinguishable by the test.
 
 ## What this is
 

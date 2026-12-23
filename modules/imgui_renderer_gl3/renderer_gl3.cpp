@@ -4,7 +4,9 @@
 extern "C" int distimgui_renderer_init(void* native_device)
 {
     (void)native_device;
-    return ImGui_ImplOpenGL3_Init(nullptr) ? 0 : 1;
+    // The demo creates an OpenGL 3.2 *core* context; a core profile rejects "#version 130",
+    // which is what the backend picks when glsl_version is null. "#version 150" matches 3.2.
+    return ImGui_ImplOpenGL3_Init("#version 150") ? 0 : 1;
 }
 
 extern "C" void distimgui_renderer_new_frame(void)

@@ -36,6 +36,6 @@ Static archive `libimgui_platform_glfw.a`. Depends on `DISTIMGUI_BUILD_PLATFORM_
 V1..V7. Requires the renderer module to support per-viewport draw data (`imgui_renderer_gl3` does).
 
 ## Tests
-Compiled in every configuration, and used by `examples/glfw_gl3_multiview` (`interactive`, §10 of
+Compiled in every configuration, and used by `examples/demo_app` (`interactive`, §10 of
 `07-testing.md`). **Not exercised by the automated gate yet**: the golden demo must stay GPU-free,
 so multi-viewport is verified manually until a dedicated integration test exists (TODO(S6)).

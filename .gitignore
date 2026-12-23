@@ -57,3 +57,6 @@ desktop.ini
 # Python
 __pycache__/
 *.pyc
+
+# Installed demo variants (manual testing layout)
+exec/

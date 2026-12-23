@@ -38,6 +38,27 @@ cmake --build --preset mingw-debug
 ctest --preset mingw-debug
 ```
 
+## Manual testing of the variants
+
+Every composition variant produces its own demo executable, installed into `exec/<variant>/`:
+
+```bash
+cmake --build build/mingw-debug --target variants
+```
+
+```
+exec/
+├── v3-static/            demo_app.exe
+├── v1-monolithic-dll/    demo_app.exe + libdist_imgui.dll
+└── v2-dynamic-facade/    demo_app.exe + libdist_imgui.dll  (loaded at run time)
+```
+
+Launch `demo_app.exe` from the matching directory (MSYS2 runtime DLLs must be on `PATH`). The
+"variant" window shows the variant name, the ABI hash and whether the library was loaded at run
+time, so it is obvious which artefact is being exercised. `DISTIMGUI_DEMO_VIEWPORTS=0` disables
+multi-viewport and `DISTIMGUI_DEMO_MINIMAL=1` replaces the demo window with a minimal one, both for
+triage.
+
 Presets are introduced at stage S2 together with the first buildable module.
 
 ## Contributing rules

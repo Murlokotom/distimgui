@@ -93,7 +93,8 @@ distimgui_renderer_init(nullptr);
 distimgui_platform_enable_viewports(1);        // optional, multi-viewport
 ```
 
-Frame loop: `distimgui_platform_new_frame()` → `ImGui::NewFrame()` → UI → `ImGui::Render()` →
+Frame loop: `distimgui_platform_new_frame()` → `distimgui_renderer_new_frame()` → `ImGui::NewFrame()` →
+UI → `ImGui::Render()` →
 `distimgui_renderer_render_draw_data(ImGui::GetDrawData())` →
 `distimgui_platform_update_windows()` (no-op without viewports).
 
@@ -108,6 +109,15 @@ Frame loop: `distimgui_platform_new_frame()` → `ImGui::NewFrame()` → UI → 
 | `CreateContext` in the executable | imported from `libdist_imgui.dll` |
 | duplicate core in the executable | none (`DockContextBuildNodesFromSettings` absent) |
 | `GImGui` | exported by the bundle |
+| interactive demo (`exec/v1-monolithic-dll/demo_app.exe`) | opens the window, renders, exits with code 0 |
+
+Two integration traps were found by running the demo and are fixed:
+
+1. The GL3 backend must be initialised with a GLSL version matching the context:
+   a 3.2 core profile rejects the backend's default `#version 130`. The renderer module now
+   passes `#version 150`.
+2. The frame loop must call the **renderer** `new_frame()` as well as the platform one; skipping
+   it leaves the GL3 backend unprepared and crashes inside the driver on the first draw.
 
 ## 6. Limitations
 

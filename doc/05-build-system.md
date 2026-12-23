@@ -29,7 +29,8 @@ distributed_imgui/
 ├── third_party/fonts/          vendored test font (VENDOR.md)
 ├── tests/host/                 variant-agnostic golden demo host
 ├── tests/golden/<module>/      committed baselines
-└── examples/glfw_gl3_multiview/ interactive multi-viewport example
+├── examples/demo_app/          interactive demo, installed per variant into exec/<variant>/
+└── tools/                      facade generator, variant build script
 ```
 
 ## 3. Presets
@@ -137,8 +138,33 @@ Per configuration:
 build/<preset>/modules/<module>/lib<module>.a
 build/<preset>/tests/host/dist_imgui_test_host_stb.exe
 build/<preset>/tests/host/dist_imgui_test_host_freetype.exe
-build/<preset>/examples/glfw_gl3_multiview/example_glfw_gl3_multiview.exe
+build/<preset>/examples/demo_app/demo_app.exe
 ```
+
+## 11. Demo variants for manual testing
+
+The interactive demo (`examples/demo_app`) is built once per composition variant and **installed
+into `exec/<variant>/` inside the repository**, so it can be launched by hand:
+
+```
+exec/
+├── v3-static/            demo_app.exe                     (no DLL)
+├── v1-monolithic-dll/    demo_app.exe + libdist_imgui.dll
+└── v2-dynamic-facade/    demo_app.exe + libdist_imgui.dll (loaded at run time)
+```
+
+Build and install all of them with one target:
+
+```bash
+cmake --build build/mingw-debug --target variants
+```
+
+The target configures, builds and installs the other variant presets; the tree it was invoked from
+is only installed, because it has just been built. `exec/` is git-ignored.
+
+The demo window shows the variant name, the ABI hash and whether the library was loaded at run
+time, so a manual tester can see which artefact is running. `MSYS2` runtime DLLs
+(`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `glfw3.dll`) must be on `PATH`.
 
 Install/export sets and CPack archives are stage S7; the current tree is consumed either through
 `add_subdirectory()` or by linking the archives manually.

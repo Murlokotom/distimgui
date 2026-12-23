@@ -14,8 +14,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Installed artefacts land in <repo>/exec/<variant>/ by default, next to the sources, so a manual
+# tester does not have to hunt through build trees.
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    set(CMAKE_INSTALL_PREFIX "${PROJECT_SOURCE_DIR}" CACHE PATH "Install prefix" FORCE)
+endif()
+
 option(DISTIMGUI_BUILD_TESTS "Build the golden demo test host" ON)
-option(DISTIMGUI_BUILD_EXAMPLES "Build interactive examples" ON)
+option(DISTIMGUI_BUILD_EXAMPLES "Build the interactive demo application" ON)
 option(DISTIMGUI_BUILD_PLATFORM_GLFW "Build the GLFW platform module" ON)
 option(DISTIMGUI_BUILD_RENDERER_GL3 "Build the OpenGL3 renderer module" ON)
 option(DISTIMGUI_SHARED_RUNTIME
@@ -25,6 +31,17 @@ option(DISTIMGUI_MONOLITHIC
 option(DISTIMGUI_V2
     "V2: build the generated dynamic facade and load the DLL at runtime" OFF)
 set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "Directory containing libclang")
+
+# Human-readable variant name, used for the demo layout exec/<variant>/.
+if(DISTIMGUI_V2)
+    set(DISTIMGUI_VARIANT_NAME "v2-dynamic-facade")
+elseif(DISTIMGUI_MONOLITHIC)
+    set(DISTIMGUI_VARIANT_NAME "v1-monolithic-dll")
+elseif(DISTIMGUI_SHARED_RUNTIME)
+    set(DISTIMGUI_VARIANT_NAME "v4-shared-runtime")
+else()
+    set(DISTIMGUI_VARIANT_NAME "v3-static")
+endif()
 set(DISTIMGUI_BUNDLE_FONT "stb" CACHE STRING "Font rasterizer inside the monolithic bundle (stb|freetype)")
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
@@ -108,8 +125,18 @@ if(DISTIMGUI_BUILD_RENDERER_GL3 AND NOT DISTIMGUI_MONOLITHIC)
 endif()
 
 if(DISTIMGUI_BUILD_EXAMPLES AND DISTIMGUI_BUILD_PLATFORM_GLFW AND DISTIMGUI_BUILD_RENDERER_GL3)
-    add_subdirectory(examples/glfw_gl3_multiview)
+    add_subdirectory(examples/demo_app)
 endif()
+
+# Convenience target: build and install the demo for every variant into exec/<variant>/.
+add_custom_target(variants
+    COMMAND ${CMAKE_COMMAND}
+            -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+            -DCURRENT_BINARY_DIR=${CMAKE_BINARY_DIR}
+            -P ${PROJECT_SOURCE_DIR}/tools/build_variants.cmake
+    COMMENT "distimgui: building demo variants into exec/"
+    USES_TERMINAL
+    VERBATIM)
 
 enable_testing()
 

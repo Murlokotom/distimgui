@@ -101,7 +101,7 @@ Exit criteria (met):
 - ABI mismatch is refused with status 5 (`negative_abi` test);
 - renaming the DLL and pointing `DISTIMGUI_LIBRARY` at it works.
 
-## S6 — Per-module variants (V4 and V5 done, V6/V7 pending)
+## S6 — Per-module variants (V4, V5, V6 done, V7 pending)
 
 Deliverables so far:
 
@@ -122,6 +122,8 @@ Exit criteria met for V4:
 
 - **V5** - done: runtime static in the executable, peripherals as plugins; explicit .def export
   (2446 symbols) and the two-pass bootstrap from ADR 0007.
+
+- **V6** - done: static runtime and periphery, renderers as plugins; validated by a headless smoke\n  test that renders through the plugin.
 
 Remaining for S6:
 - **V6** — hybrid, only renderers as plugins;

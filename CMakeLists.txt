@@ -35,6 +35,10 @@ option(DISTIMGUI_V5
     "V5: runtime static in the executable, peripheral modules loaded as plugins" OFF)
 option(DISTIMGUI_V5_PLUGINS
     "V5: build the plugin DLLs (needs the executable's import library; use tools/build_v5.cmake)" ON)
+option(DISTIMGUI_V6
+    "V6: static runtime and periphery, renderers loaded as plugins" OFF)
+option(DISTIMGUI_V6_PLUGINS
+    "V6: build the renderer plugin DLLs (needs the executable's import library)" ON)
 option(DISTIMGUI_MONOLITHIC
     "V1: build one dist_imgui shared library containing every module" OFF)
 option(DISTIMGUI_V2
@@ -59,6 +63,8 @@ if(DISTIMGUI_V2)
     set(DISTIMGUI_VARIANT_NAME "v2-dynamic-facade")
 elseif(DISTIMGUI_V5)
     set(DISTIMGUI_VARIANT_NAME "v5-static-runtime-plugins")
+elseif(DISTIMGUI_V6)
+    set(DISTIMGUI_VARIANT_NAME "v6-hybrid-renderer-plugins")
 elseif(DISTIMGUI_MONOLITHIC)
     set(DISTIMGUI_VARIANT_NAME "v1-monolithic-dll")
 elseif(DISTIMGUI_SHARED_MODULES)
@@ -118,6 +124,32 @@ if(DISTIMGUI_BUILD_RENDERER_GL3)
 endif()
 
 add_subdirectory(modules/dist_imgui_abi)
+
+# --- V6: static runtime and periphery, renderers as plugins ------------------------------------
+if(DISTIMGUI_V6)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/v6/bin")
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/v6/bin")
+    set(DISTIMGUI_V6_IMPORT_LIB "${CMAKE_BINARY_DIR}/tests/renderer_plugin/libdist_imgui_v6_smoke.dll.a")
+    set(DISTIMGUI_V6_RENDERER_PLUGIN "libimgui_renderer_gl3.dll")
+
+    add_subdirectory(modules/imgui_runtime_static)
+    add_subdirectory(modules/imgui_demo)
+    add_subdirectory(modules/imgui_fonts_stb)
+    add_subdirectory(modules/imgui_fonts_freetype)
+    add_subdirectory(modules/imgui_renderer_null)
+    add_subdirectory(modules/imgui_ext_implot)
+    add_subdirectory(modules/imgui_ext_implot3d)
+    if(DISTIMGUI_BUILD_PLATFORM_GLFW)
+        add_subdirectory(modules/imgui_platform_glfw)
+    endif()
+
+    enable_testing()
+    add_subdirectory(tests/renderer_plugin)
+    if(DISTIMGUI_V6_PLUGINS)
+        add_subdirectory(modules/v6_plugins)
+    endif()
+    return()
+endif()
 
 # --- V5: runtime static in the executable, peripheral modules as plugins ------------------------
 if(DISTIMGUI_V5)

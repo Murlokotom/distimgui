@@ -14,12 +14,18 @@ distimgui_add_module(imgui_runtime_static
     DEFINES
         IMGUI_DEFINE_MATH_OPERATORS)
 
-# The peripheral modules keep linking `imgui_core` / `imgui_widgets`; in V5 those names resolve to
-# the executable's import library, never to a static copy (which would duplicate the runtime).
+# The peripheral modules keep linking `imgui_core` / `imgui_widgets`. In V5 those names resolve to
+# the executable's import library (never to a static copy, which would duplicate the runtime);
+# in V6 the runtime is static and the periphery links it normally.
 add_library(imgui_core INTERFACE)
-target_link_libraries(imgui_core INTERFACE distimgui_runtime_imports)
-target_include_directories(imgui_core INTERFACE "${DISTIMGUI_VENDOR_DIR}")
-
 add_library(imgui_widgets INTERFACE)
-target_link_libraries(imgui_widgets INTERFACE distimgui_runtime_imports)
+target_include_directories(imgui_core INTERFACE "${DISTIMGUI_VENDOR_DIR}")
 target_include_directories(imgui_widgets INTERFACE "${DISTIMGUI_VENDOR_DIR}")
+
+if(DISTIMGUI_V6)
+    target_link_libraries(imgui_core INTERFACE imgui_runtime_static)
+    target_link_libraries(imgui_widgets INTERFACE imgui_runtime_static)
+else()
+    target_link_libraries(imgui_core INTERFACE distimgui_runtime_imports)
+    target_link_libraries(imgui_widgets INTERFACE distimgui_runtime_imports)
+endif()

@@ -80,6 +80,15 @@
       "cacheVariables": {
         "DISTIMGUI_V5": "ON"
       }
+    },
+    {
+      "name": "mingw-debug-v6",
+      "displayName": "MinGW-w64 GCC Debug, V6 hybrid renderer plugins",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-v6",
+      "cacheVariables": {
+        "DISTIMGUI_V6": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -90,7 +99,8 @@
     { "name": "mingw-debug-v1", "configurePreset": "mingw-debug-v1" },
     { "name": "mingw-debug-v2", "configurePreset": "mingw-debug-v2" },
     { "name": "mingw-debug-v4", "configurePreset": "mingw-debug-v4" },
-    { "name": "mingw-debug-v5", "configurePreset": "mingw-debug-v5" }
+    { "name": "mingw-debug-v5", "configurePreset": "mingw-debug-v5" },
+    { "name": "mingw-debug-v6", "configurePreset": "mingw-debug-v6" }
   ],
   "testPresets": [
     {

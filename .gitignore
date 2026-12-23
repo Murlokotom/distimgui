@@ -1,0 +1,55 @@
+# Build trees
+build/
+install/
+dist/
+out/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+CMakeUserPresets.json
+.ninja_deps
+.ninja_log
+*.ninja
+build.ninja
+
+# Artifacts
+*.obj
+*.o
+*.lo
+*.a
+*.lib
+*.exp
+*.dll
+*.dylib
+*.so
+*.so.*
+*.exe
+*.pdb
+*.ilk
+*.idb
+*.map
+*.gcda
+*.gcno
+*.profraw
+
+# IDE / editors
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs / temp
+*.log
+*.tmp
+*.bak
+.cache/

@@ -1,0 +1,37 @@
+# EditorConfig — https://editorconfig.org
+# Machine-applied formatting lives in .clang-format; this file covers editors.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{md,markdown}]
+trim_trailing_whitespace = false
+max_line_length = 120
+
+[*.{yml,yaml,json}]
+indent_size = 2
+
+[*.{cmake,txt}]
+indent_size = 4
+
+[CMakeLists.txt]
+indent_size = 4
+
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+
+[*.{h,hpp,c,cc,cpp,cxx,mm}]
+indent_size = 4
+
+[*.rs]
+indent_size = 4
+
+[{LICENSE,LICENSE.txt,COPYING}]
+insert_final_newline = true

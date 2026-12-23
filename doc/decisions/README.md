@@ -1,0 +1,39 @@
+# Architecture Decision Records
+
+Every irreversible or contested decision is recorded here as a small, immutable document.
+An ADR is never edited after acceptance: a change of mind becomes a new ADR that references
+the previous one.
+
+## Rules
+
+- File name: `NNNN-kebab-title.md`, numbering is sequential and never reused.
+- One decision per file. The rationale and the alternatives are part of the decision.
+- An ADR must state what becomes **forbidden** afterwards, not only what is allowed.
+- Code and documentation reference ADRs by number: `see ADR 0003`.
+
+## Template
+
+```markdown
+# NNNN. Title
+
+Status: accepted
+Date: YYYY-MM-DD
+
+## Context
+What forced the decision: measured facts, constraints, measurements with file:line references.
+
+## Decision
+What was decided, in one paragraph. Imperative and unambiguous.
+
+## Consequences
+What becomes simpler, what becomes harder, and what is now forbidden.
+
+## Alternatives
+What else was considered and why it was rejected.
+```
+
+## Index
+
+| ADR | Title | Status |
+|---|---|---|
+| — | none yet | — |

@@ -38,9 +38,8 @@ function(distimgui_configure_host host_name font_module expected_loader)
         target_compile_definitions(${host_name} PRIVATE DISTIMGUI_HOST_SINGLE_RUNTIME)
         target_link_libraries(${host_name} PRIVATE imgui_core imgui_widgets imgui_demo imgui_fonts_${font_module}
                                                     imgui_renderer_null dist_imgui_abi)
-        add_custom_command(TARGET ${host_name} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:imgui_runtime> $<TARGET_FILE_DIR:${host_name}>
-            VERBATIM)
+        distimgui_copy_runtime_dlls(${host_name}
+            imgui_runtime imgui_demo imgui_fonts_${font_module} imgui_renderer_null dist_imgui_abi)
     else()
         target_link_libraries(${host_name} PRIVATE imgui_core imgui_widgets imgui_demo imgui_fonts_${font_module}
                                                     imgui_renderer_null dist_imgui_abi)

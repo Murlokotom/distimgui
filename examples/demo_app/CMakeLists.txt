@@ -16,14 +16,17 @@ if(DISTIMGUI_V2)
 elseif(DISTIMGUI_MONOLITHIC)
     # V1: one DLL, consumed through its import library.
     target_link_libraries(demo_app PRIVATE dist_imgui)
-elseif(DISTIMGUI_SHARED_RUNTIME)
-    target_link_libraries(demo_app PRIVATE
-        imgui_core imgui_widgets imgui_demo imgui_fonts_stb imgui_platform_glfw imgui_renderer_gl3)
 else()
-    # V3: static archives.
+    # V3 (static archives) and V4 (per-module DLLs) link the same target names.
     target_link_libraries(demo_app PRIVATE
-        imgui_core imgui_widgets imgui_demo imgui_fonts_stb imgui_platform_glfw imgui_renderer_gl3)
+        imgui_core imgui_widgets imgui_demo imgui_fonts_stb imgui_platform_glfw imgui_renderer_gl3
+        imgui_ext_implot imgui_ext_implot3d)
 endif()
+
+# V4: shared modules need their DLLs next to the executable.
+distimgui_copy_runtime_dlls(demo_app
+    imgui_runtime imgui_demo imgui_fonts_stb imgui_platform_glfw imgui_renderer_gl3
+    imgui_ext_implot imgui_ext_implot3d dist_imgui_abi)
 
 # --- installation layout: exec/<variant>/ -----------------------------------
 set(DISTIMGUI_EXEC_DESTINATION "exec/${DISTIMGUI_VARIANT_NAME}")
@@ -33,7 +36,16 @@ install(TARGETS demo_app RUNTIME DESTINATION "${DISTIMGUI_EXEC_DESTINATION}")
 if(DISTIMGUI_MONOLITHIC)
     install(FILES $<TARGET_FILE:dist_imgui> DESTINATION "${DISTIMGUI_EXEC_DESTINATION}")
 elseif(DISTIMGUI_SHARED_RUNTIME)
-    install(FILES $<TARGET_FILE:imgui_runtime> DESTINATION "${DISTIMGUI_EXEC_DESTINATION}")
+    # Every shared module that participates in this composition.
+    foreach(_module imgui_runtime imgui_demo imgui_fonts_stb imgui_platform_glfw imgui_renderer_gl3
+            imgui_ext_implot imgui_ext_implot3d)
+        if(TARGET ${_module})
+            get_target_property(_type ${_module} TYPE)
+            if(_type STREQUAL "SHARED_LIBRARY")
+                install(FILES $<TARGET_FILE:${_module}> DESTINATION "${DISTIMGUI_EXEC_DESTINATION}")
+            endif()
+        endif()
+    endforeach()
 endif()
 
 # A short note next to the binaries so a manual tester knows what to look at.
@@ -41,6 +53,6 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/README.txt"
     "distributed_imgui demo - variant: ${DISTIMGUI_VARIANT_NAME}\n"
     "\n"
     "Run demo_app.exe from this directory.\n"
-    "The library must stay next to the executable (if this variant ships one).\n"
+    "Every DLL shipped in this folder must stay next to the executable.\n"
     "MSYS2 runtime (libstdc++-6.dll, libgcc_s_seh-1.dll, glfw3.dll) must be on PATH.\n")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/README.txt" DESTINATION "${DISTIMGUI_EXEC_DESTINATION}")

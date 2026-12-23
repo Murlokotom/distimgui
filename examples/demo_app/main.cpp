@@ -9,6 +9,8 @@
 #include "imgui.h"
 
 #include "dist/distimgui_fonts.h"
+#include "dist/distimgui_implot.h"
+#include "dist/distimgui_implot3d.h"
 #include "dist/distimgui_module.h"
 #include "dist/distimgui_platform.h"
 #include "dist/distimgui_renderer.h"
@@ -104,6 +106,12 @@ int main()
         return 1;
     }
 
+    // Optional external modules: they must be initialised after the Dear ImGui context.
+    const bool have_implot = distimgui_implot_init() == 0;
+    const bool have_implot3d = distimgui_implot3d_init() == 0;
+    bool show_implot = false;
+    bool show_implot3d = false;
+
     bool show_variant_window = true;
     bool show_demo = true;
     int frame = 0;
@@ -151,8 +159,30 @@ int main()
             {
                 show_demo = true;
             }
+            ImGui::Separator();
+            if (have_implot)
+            {
+                ImGui::Text("implot    : %s", distimgui_implot_version());
+                ImGui::Checkbox("ImPlot demo", &show_implot);
+            }
+            else
+            {
+                ImGui::TextDisabled("implot    : not available");
+            }
+            if (have_implot3d)
+            {
+                ImGui::Text("implot3d  : %s", distimgui_implot3d_version());
+                ImGui::Checkbox("ImPlot3D demo", &show_implot3d);
+            }
+            else
+            {
+                ImGui::TextDisabled("implot3d  : not available");
+            }
             ImGui::End();
         }
+
+        distimgui_implot_demo(show_implot ? 1 : 0);
+        distimgui_implot3d_demo(show_implot3d ? 1 : 0);
 
         ImGui::Render();
 
@@ -172,6 +202,8 @@ int main()
         frame++;
     }
 
+    distimgui_implot3d_shutdown();
+    distimgui_implot_shutdown();
     distimgui_renderer_shutdown();
     distimgui_platform_shutdown();
     ImGui::DestroyContext();

@@ -101,17 +101,29 @@ Exit criteria (met):
 - ABI mismatch is refused with status 5 (`negative_abi` test);
 - renaming the DLL and pointing `DISTIMGUI_LIBRARY` at it works.
 
-## S6 — Per-module variants
+## S6 — Per-module variants (V4 done, V5/V6/V7 pending)
 
-Deliverables:
+Deliverables so far:
 
-- V4 (dynamic core), V5 (static core), V6 (hybrid plugins), V7 (compile-time profiles);
-- `imgui_renderer_gl3`, `imgui_renderer_dx11`, `imgui_platform_win32`, `imgui_ext_implot`,
-  `imgui_ext_implot3d` as modules;
-- `parity` test across all variants of one toolchain.
+- `DISTIMGUI_SHARED_MODULES` option and `mingw-debug-v4` preset: `imgui_runtime.dll` plus separate
+  DLLs for demo, fonts, null renderer, GLFW platform, GL3 renderer and the external libraries;
+- ImPlot 1.1 and ImPlot3D 0.5 vendored and packaged as real modules (`imgui_ext_implot`,
+  `imgui_ext_implot3d`), one-way internal dependencies only;
+- demo and install layout extended to `exec/v4-modules-dll/`;
+- `doc/04-variants/v4-modules-dll.md`, module pages.
 
-Exit criteria: parity hashes identical across V1..V6; every variant passes the acceptance criteria
-from `07-testing.md` §8.
+Exit criteria met for V4:
+
+- 4/4 tests pass with the **same** baselines as V1/V2/V3 — that is the parity gate;
+- ABI hash identical across every loaded DLL;
+- the interactive demo opens, shows ImPlot and ImPlot3D windows and exits with code 0.
+
+Remaining for S6:
+
+- **V5** — runtime static in the executable, peripherals as DLLs;
+- **V6** — hybrid, only renderers as plugins;
+- **V7** — compile-time profiles;
+- an explicit cross-variant `parity` CTest target (today parity is implied by the shared baselines).
 
 ## S7 — Packaging and final documentation
 

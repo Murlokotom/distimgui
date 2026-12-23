@@ -1,6 +1,7 @@
 # imgui_demo: primary conformance test (ADR 0002). Public API only.
 distimgui_add_module(imgui_demo
     NAME imgui_demo
+    TYPE ${DISTIMGUI_PERIPHERAL_TYPE}
     SOURCES
         ${DISTIMGUI_VENDOR_DIR}/imgui_demo.cpp
     PUBLIC_LIBS

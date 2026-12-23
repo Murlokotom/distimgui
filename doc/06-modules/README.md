@@ -51,8 +51,8 @@ What is verified for this module specifically.
 | `imgui_renderer_null` | No-op renderer for tests and CI without a GPU | `imgui_core` | planned (S2) |
 | `imgui_platform_win32` | Win32 window/input backend, multi-viewport lifecycle | `imgui_core`, Win32 | planned (S6) |
 | `imgui_platform_glfw` | GLFW window/input backend, **owns multi-viewport lifecycle** | `imgui_core`, GLFW 3.5.1 | planned (S2) |
-| `imgui_ext_implot` | ImPlot 1.1 as a module | `imgui_core` (internal API) | planned (S6) |
-| `imgui_ext_implot3d` | ImPlot3D 0.5 as a module | `imgui_core` (internal API) | planned (S6) |
+| `imgui_ext_implot` | ImPlot 1.1 as a module | `imgui_core`, `imgui_demo` (internal API) | implemented (S6) |
+| `imgui_ext_implot3d` | ImPlot3D 0.5 as a module | `imgui_core`, `imgui_demo` (internal API) | implemented (S6) |
 | `imgui_demo` | **Primary conformance test**; demo windows (`imgui_demo.cpp`) | `imgui_core` (public API only) | planned (S2) |
 | `dist_imgui_abi` | Shared ABI hash and module descriptors | — | planned (S2) |
 | `dist_imgui_facade` | Generated C-ABI table, facade headers, module loader | all modules | planned (S5) |

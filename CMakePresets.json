@@ -62,6 +62,15 @@
         "DISTIMGUI_MONOLITHIC": "ON",
         "DISTIMGUI_V2": "ON"
       }
+    },
+    {
+      "name": "mingw-debug-v4",
+      "displayName": "MinGW-w64 GCC Debug, V4 per-module DLLs",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-v4",
+      "cacheVariables": {
+        "DISTIMGUI_SHARED_MODULES": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -70,7 +79,8 @@
     { "name": "clang-debug", "configurePreset": "clang-debug" },
     { "name": "mingw-debug-shared", "configurePreset": "mingw-debug-shared" },
     { "name": "mingw-debug-v1", "configurePreset": "mingw-debug-v1" },
-    { "name": "mingw-debug-v2", "configurePreset": "mingw-debug-v2" }
+    { "name": "mingw-debug-v2", "configurePreset": "mingw-debug-v2" },
+    { "name": "mingw-debug-v4", "configurePreset": "mingw-debug-v4" }
   ],
   "testPresets": [
     {

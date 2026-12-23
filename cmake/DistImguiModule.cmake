@@ -131,3 +131,22 @@ function(distimgui_add_module_info target suffix module_name)
         "}\n")
     target_sources(${target} PRIVATE ${_info})
 endfunction()
+
+# Copies the shared libraries listed in ARGN next to `target` so the Windows loader finds them.
+# Static targets are ignored, so the same call works in every variant.
+function(distimgui_copy_runtime_dlls target)
+    if(NOT WIN32)
+        return()
+    endif()
+    foreach(_dependency IN LISTS ARGN)
+        if(TARGET ${_dependency})
+            get_target_property(_type ${_dependency} TYPE)
+            if(_type STREQUAL "SHARED_LIBRARY")
+                add_custom_command(TARGET ${target} POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                            $<TARGET_FILE:${_dependency}> $<TARGET_FILE_DIR:${target}>
+                    VERBATIM)
+            endif()
+        endif()
+    endforeach()
+endfunction()

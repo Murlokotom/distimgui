@@ -3,6 +3,7 @@
 # loader explicitly at runtime.
 distimgui_add_module(imgui_fonts_freetype
     NAME imgui_fonts_freetype
+    TYPE ${DISTIMGUI_PERIPHERAL_TYPE}
     SOURCES
         fonts_freetype.cpp
         ${DISTIMGUI_VENDOR_DIR}/misc/freetype/imgui_freetype.cpp

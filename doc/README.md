@@ -18,6 +18,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [09-roadmap.md](09-roadmap.md) | Stages, deliverables, exit criteria | draft (S2) |
 | [04-variants/v1-monolithic-dll.md](04-variants/v1-monolithic-dll.md) | Monolithic DLL + import library (implemented) | draft (S4) |
 | [04-variants/v2-monolithic-dll-dlopen.md](04-variants/v2-monolithic-dll-dlopen.md) | Monolithic DLL loaded at run time via the generated facade (implemented) | draft (S5) |
+| [04-variants/v4-modules-dll.md](04-variants/v4-modules-dll.md) | Per-module DLLs with a dynamic runtime (implemented) | draft (S6) |
 | [03-facade.md](03-facade.md) | Dynamic facade generator: forwarders, table, coverage, limits | draft (S5) |
 | [04-variants/v3-monolithic-static.md](04-variants/v3-monolithic-static.md) | Monolithic static archives (implemented) | draft (S2) |
 | [06-modules/](06-modules/) | One file per functional module | draft (S2) |
@@ -50,6 +51,6 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
   refused (ADR 0005), golden parity byte-identical.
 - **S4** — done: V1 monolithic `libdist_imgui.dll` + import library, both font flavours.
 - **S5** — done: generated facade (616 forwarders) and V2 run-time loading with ABI refusal.
-- **S6** — per-module variants (V4, V5, V6, V7) and external libraries as modules.
+- **S6** — in progress: V4 (per-module DLLs, ImPlot/ImPlot3D as modules) done; V5, V6, V7 remain.
 - **S6** — V4, V5, V6, V7 and per-module external libraries.
 - **S7** — packaging, full test matrix, documentation finalization.

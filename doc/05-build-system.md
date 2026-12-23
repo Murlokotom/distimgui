@@ -46,6 +46,8 @@ ctest --preset mingw-debug
 `mingw-debug-v1` adds `DISTIMGUI_MONOLITHIC=ON` and produces `libdist_imgui.dll` + import library.
 `mingw-debug-v2` adds `DISTIMGUI_MONOLITHIC=ON` and `DISTIMGUI_V2=ON`: it also generates the facade
 (`build/<preset>/facade/`) and builds `dist_imgui_dyn` (no import library in the host).
+`mingw-debug-v4` adds `DISTIMGUI_SHARED_MODULES=ON`: `imgui_runtime.dll` plus one DLL per peripheral
+module.
 Each preset sets its own `binaryDir` (`build/<preset>`) and prepends `C:/msys64/ucrt64/bin` to
 `PATH` so the intended toolchain wins over whatever the shell has.
 
@@ -110,6 +112,7 @@ why resolution lives at top level.
 | `DISTIMGUI_BUILD_PLATFORM_GLFW` | ON | builds `imgui_platform_glfw` |
 | `DISTIMGUI_BUILD_RENDERER_GL3` | ON | builds `imgui_renderer_gl3` |
 | `DISTIMGUI_SHARED_RUNTIME` | OFF | packages core + widgets into `imgui_runtime.dll` (ADR 0005) |
+| `DISTIMGUI_SHARED_MODULES` | OFF | V4: peripheral modules become DLLs too (implies the above) |
 | `DISTIMGUI_MONOLITHIC` | OFF | V1: one `dist_imgui.dll` with every module |
 | `DISTIMGUI_V2` | OFF | V2: generate the facade and load the DLL at run time |
 | `DISTIMGUI_BUNDLE_FONT` | `stb` | rasterizer inside the monolithic bundle (`stb` or `freetype`) |
@@ -150,7 +153,8 @@ into `exec/<variant>/` inside the repository**, so it can be launched by hand:
 exec/
 ├── v3-static/            demo_app.exe                     (no DLL)
 ├── v1-monolithic-dll/    demo_app.exe + libdist_imgui.dll
-└── v2-dynamic-facade/    demo_app.exe + libdist_imgui.dll (loaded at run time)
+├── v2-dynamic-facade/    demo_app.exe + libdist_imgui.dll (loaded at run time)
+└── v4-modules-dll/       demo_app.exe + 8 module DLLs
 ```
 
 Build and install all of them with one target:

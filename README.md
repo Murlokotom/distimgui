@@ -3,9 +3,9 @@
 Dear ImGui as a set of independently buildable functional modules, with several packaging
 variants (monolithic DLL, static library, per-module DLLs with dynamic or static core).
 
-Status: **stage S5 complete** — a dynamic facade is generated from the headers (616 forwarders)
-and V2 loads the same library at run time without any import library, refusing an ABI mismatch and
-reproducing the static golden baselines byte for byte.
+Status: **stage S6 in progress** — V4 ships ImGui as eight module DLLs (runtime, demo, fonts,
+renderers, platform, ImPlot, ImPlot3D) and still reproduces the static golden baselines byte for
+byte; V5, V6 and V7 remain.
 
 ## What this is
 
@@ -50,7 +50,8 @@ cmake --build build/mingw-debug --target variants
 exec/
 ├── v3-static/            demo_app.exe
 ├── v1-monolithic-dll/    demo_app.exe + libdist_imgui.dll
-└── v2-dynamic-facade/    demo_app.exe + libdist_imgui.dll  (loaded at run time)
+├── v2-dynamic-facade/    demo_app.exe + libdist_imgui.dll  (loaded at run time)
+└── v4-modules-dll/       demo_app.exe + 8 module DLLs
 ```
 
 Launch `demo_app.exe` from the matching directory (MSYS2 runtime DLLs must be on `PATH`). The

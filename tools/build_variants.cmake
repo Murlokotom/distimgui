@@ -13,11 +13,11 @@ endif()
 
 # Parallel lists: variant name <-> configure preset. (Quoted "a;b" strings would be flattened into
 # one list by CMake, so the pairs are kept separate.)
-set(variant_names v3-static v1-monolithic-dll v2-dynamic-facade)
-set(variant_presets mingw-debug mingw-debug-v1 mingw-debug-v2)
+set(variant_names v3-static v1-monolithic-dll v2-dynamic-facade v4-modules-dll)
+set(variant_presets mingw-debug mingw-debug-v1 mingw-debug-v2 mingw-debug-v4)
 
 set(failed 0)
-foreach(index RANGE 0 2)
+foreach(index RANGE 0 3)
     list(GET variant_names ${index} variant_name)
     list(GET variant_presets ${index} preset)
     set(binary_dir "${SOURCE_DIR}/build/${preset}")

@@ -21,7 +21,16 @@ set(_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_platform_glfw/platform_glfw.cpp
     ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_glfw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_renderer_gl3/renderer_gl3.cpp
-    ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_opengl3.cpp)
+    ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_opengl3.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_ext_implot/ext_implot.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/implot/implot.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/implot/implot_items.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/implot/implot_demo.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_ext_implot3d/ext_implot3d.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_items.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_meshes.cpp
+    ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_demo.cpp)
 
 set(_private_libs glfw OpenGL::GL)
 
@@ -50,6 +59,10 @@ distimgui_add_module(dist_imgui
 if(DISTIMGUI_V2)
     add_dependencies(dist_imgui distimgui_facade)
 endif()
+
+target_include_directories(dist_imgui SYSTEM PRIVATE
+    "${PROJECT_SOURCE_DIR}/third_party/implot"
+    "${PROJECT_SOURCE_DIR}/third_party/implot3d")
 
 # The bundle packages several modules, so it publishes every info function a consumer may ask for.
 distimgui_add_module_info(dist_imgui imgui_runtime imgui_runtime)

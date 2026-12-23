@@ -26,17 +26,33 @@ option(DISTIMGUI_BUILD_PLATFORM_GLFW "Build the GLFW platform module" ON)
 option(DISTIMGUI_BUILD_RENDERER_GL3 "Build the OpenGL3 renderer module" ON)
 option(DISTIMGUI_SHARED_RUNTIME
     "S3 spike: build imgui_core + imgui_widgets as one shared runtime library" OFF)
+option(DISTIMGUI_SHARED_MODULES
+    "V4: build the peripheral modules as shared libraries too" OFF)
 option(DISTIMGUI_MONOLITHIC
     "V1: build one dist_imgui shared library containing every module" OFF)
 option(DISTIMGUI_V2
     "V2: build the generated dynamic facade and load the DLL at runtime" OFF)
 set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "Directory containing libclang")
 
+# V4 needs the runtime as a DLL, so the two options go together.
+if(DISTIMGUI_SHARED_MODULES)
+    set(DISTIMGUI_SHARED_RUNTIME ON)
+endif()
+
+# Peripheral modules are shared only in V4; every other variant links them as static archives.
+if(DISTIMGUI_SHARED_MODULES)
+    set(DISTIMGUI_PERIPHERAL_TYPE SHARED)
+else()
+    set(DISTIMGUI_PERIPHERAL_TYPE STATIC)
+endif()
+
 # Human-readable variant name, used for the demo layout exec/<variant>/.
 if(DISTIMGUI_V2)
     set(DISTIMGUI_VARIANT_NAME "v2-dynamic-facade")
 elseif(DISTIMGUI_MONOLITHIC)
     set(DISTIMGUI_VARIANT_NAME "v1-monolithic-dll")
+elseif(DISTIMGUI_SHARED_MODULES)
+    set(DISTIMGUI_VARIANT_NAME "v4-modules-dll")
 elseif(DISTIMGUI_SHARED_RUNTIME)
     set(DISTIMGUI_VARIANT_NAME "v4-shared-runtime")
 else()
@@ -114,6 +130,8 @@ if(NOT DISTIMGUI_MONOLITHIC)
     add_subdirectory(modules/imgui_fonts_stb)
     add_subdirectory(modules/imgui_fonts_freetype)
     add_subdirectory(modules/imgui_renderer_null)
+    add_subdirectory(modules/imgui_ext_implot)
+    add_subdirectory(modules/imgui_ext_implot3d)
 endif()
 
 if(DISTIMGUI_BUILD_PLATFORM_GLFW AND NOT DISTIMGUI_MONOLITHIC)

@@ -11,7 +11,7 @@ if(DISTIMGUI_V2)
     target_compile_definitions(demo_app PRIVATE DISTIMGUI_DEMO_DYNAMIC)
     target_include_directories(demo_app BEFORE PRIVATE "${DISTIMGUI_FACADE_DIR}/include" "${DISTIMGUI_FACADE_DIR}")
     target_include_directories(demo_app PRIVATE "${DISTIMGUI_VENDOR_DIR}")
-    target_link_libraries(demo_app PRIVATE dist_imgui_dyn)
+    target_link_libraries(demo_app PRIVATE dist_imgui_dyn dist_imgui_abi)
     add_dependencies(demo_app distimgui_facade)
 elseif(DISTIMGUI_MONOLITHIC)
     # V1: one DLL, consumed through its import library.

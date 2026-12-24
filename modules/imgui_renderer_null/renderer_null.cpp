@@ -1,6 +1,6 @@
 #include "imgui.h"
 
-#include "backends/imgui_impl_null.h"
+#include "imgui_impl_null.h"
 #include "dist/distimgui_renderer_null.h"
 
 extern "C" int distimgui_null_init(void)

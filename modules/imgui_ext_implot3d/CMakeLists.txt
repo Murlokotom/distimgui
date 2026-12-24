@@ -4,10 +4,10 @@ distimgui_add_module(imgui_ext_implot3d
     TYPE ${DISTIMGUI_PERIPHERAL_TYPE}
     SOURCES
         ext_implot3d.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_items.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_meshes.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_demo.cpp
+        ${DISTIMGUI_IMPLOT3D_DIR}/implot3d.cpp
+        ${DISTIMGUI_IMPLOT3D_DIR}/implot3d_items.cpp
+        ${DISTIMGUI_IMPLOT3D_DIR}/implot3d_meshes.cpp
+        ${DISTIMGUI_IMPLOT3D_DIR}/implot3d_demo.cpp
     PUBLIC_LIBS
         imgui_core
         imgui_demo
@@ -16,5 +16,5 @@ distimgui_add_module(imgui_ext_implot3d
     CAPABILITIES "plot.library=implot3d")
 
 target_include_directories(imgui_ext_implot3d SYSTEM PUBLIC
-    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/implot3d>
+    $<BUILD_INTERFACE:${DISTIMGUI_IMPLOT3D_DIR}>
     $<INSTALL_INTERFACE:include/third_party/implot3d>)

@@ -52,7 +52,7 @@ distimgui_v5_plugin(imgui_fonts_stb imgui_fonts_stb
 distimgui_v5_plugin(imgui_renderer_null imgui_renderer_null
     SOURCES
         ${PROJECT_SOURCE_DIR}/modules/imgui_renderer_null/renderer_null.cpp
-        ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_null.cpp)
+        ${PROJECT_SOURCE_DIR}/modules/imgui_renderer_null/imgui_impl_null.cpp)
 
 distimgui_v5_plugin(imgui_ext_implot imgui_ext_implot
     SOURCES

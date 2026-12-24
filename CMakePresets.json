@@ -1,13 +1,19 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": { "major": 3, "minor": 20, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
   "configurePresets": [
     {
       "name": "mingw-debug",
       "displayName": "MinGW-w64 GCC Debug",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/mingw-debug",
-      "environment": { "PATH": "C:/msys64/ucrt64/bin;$penv{PATH}" },
+      "environment": {
+        "PATH": "C:/msys64/ucrt64/bin;$penv{PATH}"
+      },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_CXX_COMPILER": "C:/msys64/ucrt64/bin/g++.exe"
@@ -18,7 +24,9 @@
       "displayName": "MinGW-w64 GCC Release",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/mingw-release",
-      "environment": { "PATH": "C:/msys64/ucrt64/bin;$penv{PATH}" },
+      "environment": {
+        "PATH": "C:/msys64/ucrt64/bin;$penv{PATH}"
+      },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_CXX_COMPILER": "C:/msys64/ucrt64/bin/g++.exe"
@@ -29,7 +37,9 @@
       "displayName": "MinGW-w64 Clang Debug",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/clang-debug",
-      "environment": { "PATH": "C:/msys64/ucrt64/bin;$penv{PATH}" },
+      "environment": {
+        "PATH": "C:/msys64/ucrt64/bin;$penv{PATH}"
+      },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_CXX_COMPILER": "C:/msys64/ucrt64/bin/clang++.exe"
@@ -107,36 +117,101 @@
       "cacheVariables": {
         "DISTIMGUI_PROFILE": "minimal"
       }
+    },
+    {
+      "name": "mingw-debug-std11",
+      "displayName": "MinGW-w64 GCC Debug, C++11 (contract floor)",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-std11",
+      "cacheVariables": {
+        "DISTIMGUI_CXX_STANDARD": "11"
+      }
+    },
+    {
+      "name": "mingw-debug-std17",
+      "displayName": "MinGW-w64 GCC Debug, C++17",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-std17",
+      "cacheVariables": {
+        "DISTIMGUI_CXX_STANDARD": "17"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "mingw-debug", "configurePreset": "mingw-debug" },
-    { "name": "mingw-release", "configurePreset": "mingw-release" },
-    { "name": "clang-debug", "configurePreset": "clang-debug" },
-    { "name": "mingw-debug-shared", "configurePreset": "mingw-debug-shared" },
-    { "name": "mingw-debug-v1", "configurePreset": "mingw-debug-v1" },
-    { "name": "mingw-debug-v2", "configurePreset": "mingw-debug-v2" },
-    { "name": "mingw-debug-v4", "configurePreset": "mingw-debug-v4" },
-    { "name": "mingw-debug-v5", "configurePreset": "mingw-debug-v5" },
-    { "name": "mingw-debug-v6", "configurePreset": "mingw-debug-v6" },
-    { "name": "mingw-debug-ext", "configurePreset": "mingw-debug-ext" },
-    { "name": "mingw-debug-v7", "configurePreset": "mingw-debug-v7" }
+    {
+      "name": "mingw-debug",
+      "configurePreset": "mingw-debug"
+    },
+    {
+      "name": "mingw-release",
+      "configurePreset": "mingw-release"
+    },
+    {
+      "name": "clang-debug",
+      "configurePreset": "clang-debug"
+    },
+    {
+      "name": "mingw-debug-shared",
+      "configurePreset": "mingw-debug-shared"
+    },
+    {
+      "name": "mingw-debug-v1",
+      "configurePreset": "mingw-debug-v1"
+    },
+    {
+      "name": "mingw-debug-v2",
+      "configurePreset": "mingw-debug-v2"
+    },
+    {
+      "name": "mingw-debug-v4",
+      "configurePreset": "mingw-debug-v4"
+    },
+    {
+      "name": "mingw-debug-v5",
+      "configurePreset": "mingw-debug-v5"
+    },
+    {
+      "name": "mingw-debug-v6",
+      "configurePreset": "mingw-debug-v6"
+    },
+    {
+      "name": "mingw-debug-ext",
+      "configurePreset": "mingw-debug-ext"
+    },
+    {
+      "name": "mingw-debug-v7",
+      "configurePreset": "mingw-debug-v7"
+    },
+    {
+      "name": "mingw-debug-std11",
+      "configurePreset": "mingw-debug-std11"
+    },
+    {
+      "name": "mingw-debug-std17",
+      "configurePreset": "mingw-debug-std17"
+    }
   ],
   "testPresets": [
     {
       "name": "mingw-debug",
       "configurePreset": "mingw-debug",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "clang-debug",
       "configurePreset": "clang-debug",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "mingw-debug-shared",
       "configurePreset": "mingw-debug-shared",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }

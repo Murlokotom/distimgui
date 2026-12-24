@@ -49,3 +49,5 @@ What else was considered and why it was rejected.
 | [0011](0011-static-composition-with-external-plugins.md) | A static composition can still load external modules as DLLs | accepted |
 | [0012](0012-widget-call-tunnel.md) | Widgets are callable by name, without knowing their signatures | accepted |
 | [0013](0013-module-identity-and-compatibility.md) | Modules carry a stable identity and declare what they support | accepted |
+| [0014](0014-vendor-modes-and-integrity.md) | Third-party sources: one mode, one lock, no edits | accepted |
+| [0015](0015-cpp-standard-matrix.md) | C++11 is the contract, C++20 is the default build | accepted |

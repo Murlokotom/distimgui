@@ -21,11 +21,85 @@ set(DISTIMGUI_VENDOR_MODE "vendored" CACHE STRING "vendored | external | downloa
 
 # Compatibility this project declares for the versions of Dear ImGui it is tested against.
 # The matrix in tools/verify_compat.cmake proves the range; do not widen it without running it.
-set(DISTIMGUI_IMGUI_MIN 19100 CACHE STRING "Minimum IMGUI_VERSION_NUM the sources support")
+set(DISTIMGUI_IMGUI_MIN 19210 CACHE STRING "Minimum IMGUI_VERSION_NUM the sources support")
 set(DISTIMGUI_IMGUI_MAX 19399 CACHE STRING "Maximum IMGUI_VERSION_NUM the sources support")
 
 # Build standard (ADR 0015). The public contract only requires C++11; the default is 20.
 set(DISTIMGUI_CXX_STANDARD 20 CACHE STRING "C++ standard used to build the modules (11, 14, 17, 20)")
+
+# --- vendor acquisition (ADR 0014) ------------------------------------------------------------
+# vendored : third_party/**, byte-identical to the pinned tag, verified by vendor_integrity
+# external : the caller points the three roots at its own checkouts
+# download : the pinned archives are fetched at configure time into <build>/_vendor
+function(distimgui_fetch_vendor lib out_dir)
+    string(TOUPPER "${lib}" _upper)
+    set(_url "${DISTIMGUI_VENDOR_${_upper}_URL}")
+    set(_hash "${DISTIMGUI_VENDOR_${_upper}_SHA256}")
+    if(NOT _url OR NOT _hash)
+        message(FATAL_ERROR "distimgui: no pin for ${lib} in cmake/vendor_pins.cmake")
+    endif()
+
+    set(_cache "${CMAKE_BINARY_DIR}/_vendor/${lib}")
+    set(_zip "${_cache}/${lib}.zip")
+    file(MAKE_DIRECTORY "${_cache}")
+
+    set(_download TRUE)
+    if(EXISTS "${_zip}")
+        file(SHA256 "${_zip}" _existing)
+        if(_existing STREQUAL _hash)
+            set(_download FALSE)
+        endif()
+    endif()
+    if(_download)
+        message(STATUS "distimgui: downloading ${lib}: ${_url}")
+        file(DOWNLOAD "${_url}" "${_zip}" EXPECTED_HASH "SHA256=${_hash}" STATUS _status TLS_VERIFY ON)
+        list(GET _status 0 _code)
+        list(GET _status 1 _message)
+        if(NOT _code EQUAL 0)
+            message(FATAL_ERROR "distimgui: cannot download ${lib}: ${_message}")
+        endif()
+    endif()
+
+    set(_src "${_cache}/src")
+    if(NOT EXISTS "${_src}/.extracted")
+        file(MAKE_DIRECTORY "${_src}")
+        file(ARCHIVE_EXTRACT INPUT "${_zip}" DESTINATION "${_src}")
+        file(WRITE "${_src}/.extracted" "1\n")
+    endif()
+
+    file(GLOB _candidates LIST_DIRECTORIES true "${_src}/*")
+    set(_root "")
+    foreach(_candidate IN LISTS _candidates)
+        if(IS_DIRECTORY "${_candidate}")
+            set(_root "${_candidate}")
+        endif()
+    endforeach()
+    if(NOT _root)
+        message(FATAL_ERROR "distimgui: the ${lib} archive has no root directory")
+    endif()
+    set(${out_dir} "${_root}" PARENT_SCOPE)
+endfunction()
+
+if(DISTIMGUI_VENDOR_MODE STREQUAL "download")
+    include("${PROJECT_SOURCE_DIR}/cmake/vendor_pins.cmake")
+    distimgui_fetch_vendor(imgui _imgui_root)
+    distimgui_fetch_vendor(implot _implot_root)
+    distimgui_fetch_vendor(implot3d _implot3d_root)
+    set(DISTIMGUI_IMGUI_DIR "${_imgui_root}" CACHE PATH "Dear ImGui tree" FORCE)
+    set(DISTIMGUI_IMPLOT_DIR "${_implot_root}" CACHE PATH "ImPlot tree" FORCE)
+    set(DISTIMGUI_IMPLOT3D_DIR "${_implot3d_root}" CACHE PATH "ImPlot3D tree" FORCE)
+elseif(DISTIMGUI_VENDOR_MODE STREQUAL "external")
+    foreach(_pair "IMGUI;imgui.h" "IMPLOT;implot.h" "IMPLOT3D;implot3d.h")
+        list(GET _pair 0 _key)
+        list(GET _pair 1 _header)
+        if(NOT EXISTS "${DISTIMGUI_${_key}_DIR}/${_header}")
+            message(FATAL_ERROR "distimgui: DISTIMGUI_VENDOR_MODE=external but "
+                                "DISTIMGUI_${_key}_DIR does not contain ${_header}")
+        endif()
+    endforeach()
+elseif(NOT DISTIMGUI_VENDOR_MODE STREQUAL "vendored")
+    message(FATAL_ERROR "distimgui: DISTIMGUI_VENDOR_MODE must be vendored, external or download")
+endif()
 
 # The former single root, kept as an alias so old command lines keep working.
 if(DEFINED DISTIMGUI_VENDOR_DIR AND NOT DISTIMGUI_VENDOR_DIR STREQUAL "${PROJECT_SOURCE_DIR}/third_party/imgui")
@@ -597,6 +671,18 @@ function(distimgui_copy_runtime_dlls target)
             endif()
         endif()
     endforeach()
+endfunction()
+
+# Verifies that the vendored trees are byte-identical to vendor.lock (ADR 0014).
+function(distimgui_add_vendor_integrity_test)
+    if(NOT DISTIMGUI_VENDOR_MODE STREQUAL "vendored")
+        return()
+    endif()
+    add_test(NAME vendor_integrity
+        COMMAND ${CMAKE_COMMAND}
+            "-DVENDOR_DIR=${PROJECT_SOURCE_DIR}/third_party"
+            "-DLOCK=${PROJECT_SOURCE_DIR}/third_party/vendor.lock"
+            -P "${PROJECT_SOURCE_DIR}/cmake/check_vendor.cmake")
 endfunction()
 
 # Registers a CTest that verifies the shared-CRT rule for the binaries produced by this

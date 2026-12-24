@@ -17,7 +17,7 @@ set(_sources
     ${DISTIMGUI_VENDOR_DIR}/imgui_widgets.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_demo/demo_window.cpp
     ${DISTIMGUI_VENDOR_DIR}/imgui_demo.cpp
-    ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_null.cpp
+    ${PROJECT_SOURCE_DIR}/modules/imgui_renderer_null/imgui_impl_null.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_renderer_null/renderer_null.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_platform_glfw/platform_glfw.cpp
     ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_glfw.cpp

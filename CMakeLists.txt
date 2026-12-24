@@ -46,6 +46,7 @@ set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "Directory containing l
 set(DISTIMGUI_PROFILE "full" CACHE STRING "Compile-time profile: full | minimal (no demo, no obsolete API)")
 option(DISTIMGUI_ENABLE_INSTALL "Install a CMake package (targets, headers) and enable CPack" ON)
 option(DISTIMGUI_EXT_PLUGINS "S8-3: static composition with external modules as DLLs" OFF)
+option(DISTIMGUI_BUILD_EXT "Build the external library modules (ImPlot, ImPlot3D)" ON)
 option(DISTIMGUI_EXT_PLUGINS_DLLS "S8-3: build the external plugin DLLs (second pass)" ON)
 
 # V4 needs the runtime as a DLL, so the two options go together.
@@ -151,6 +152,7 @@ if(DISTIMGUI_PROFILE STREQUAL "minimal")
     enable_testing()
     add_subdirectory(tests/profile_smoke)
     add_subdirectory(tests/module_identities)
+    distimgui_add_vendor_integrity_test()
     distimgui_add_shared_crt_test(shared_crt dist_imgui_profile_smoke)
     return()
 endif()
@@ -268,8 +270,10 @@ if(NOT DISTIMGUI_MONOLITHIC)
     add_subdirectory(modules/imgui_fonts_stb)
     add_subdirectory(modules/imgui_fonts_freetype)
     add_subdirectory(modules/imgui_renderer_null)
-    add_subdirectory(modules/imgui_ext_implot)
-    add_subdirectory(modules/imgui_ext_implot3d)
+    if(DISTIMGUI_BUILD_EXT)
+        add_subdirectory(modules/imgui_ext_implot)
+        add_subdirectory(modules/imgui_ext_implot3d)
+    endif()
 endif()
 
 if(DISTIMGUI_BUILD_PLATFORM_GLFW AND NOT DISTIMGUI_MONOLITHIC)
@@ -380,6 +384,8 @@ if(DISTIMGUI_BUILD_TESTS)
     add_subdirectory(tests/tunnel_parity)
     add_subdirectory(tests/tunnel_custom)
     add_subdirectory(tests/module_identities)
+    add_subdirectory(tests/header_contract)
+    distimgui_add_vendor_integrity_test()
 
     # Every binary of this composition must use the shared C runtime (doc/02-abi-contract.md 5).
     distimgui_add_shared_crt_test(shared_crt

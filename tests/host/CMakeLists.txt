@@ -69,7 +69,7 @@ function(distimgui_configure_host host_name font_module expected_loader)
                 "${DISTIMGUI_FACADE_DIR}")
             # imconfig.h and friends still come from the vendored tree; only imgui.h is shadowed.
             target_include_directories(${host_name} PRIVATE "${DISTIMGUI_VENDOR_DIR}")
-            target_link_libraries(${host_name} PRIVATE dist_imgui_dyn)
+            target_link_libraries(${host_name} PRIVATE dist_imgui_dyn dist_imgui_abi)
             add_dependencies(${host_name} distimgui_facade)
         else()
             target_link_libraries(${host_name} PRIVATE dist_imgui)

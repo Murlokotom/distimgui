@@ -5,9 +5,9 @@ distimgui_add_module(imgui_ext_implot
     TYPE ${DISTIMGUI_PERIPHERAL_TYPE}
     SOURCES
         ext_implot.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot/implot.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot/implot_items.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot/implot_demo.cpp
+        ${DISTIMGUI_IMPLOT_DIR}/implot.cpp
+        ${DISTIMGUI_IMPLOT_DIR}/implot_items.cpp
+        ${DISTIMGUI_IMPLOT_DIR}/implot_demo.cpp
     PUBLIC_LIBS
         imgui_core
         imgui_demo
@@ -16,5 +16,5 @@ distimgui_add_module(imgui_ext_implot
     CAPABILITIES "plot.library=implot")
 
 target_include_directories(imgui_ext_implot SYSTEM PUBLIC
-    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/implot>
+    $<BUILD_INTERFACE:${DISTIMGUI_IMPLOT_DIR}>
     $<INSTALL_INTERFACE:include/third_party/implot>)

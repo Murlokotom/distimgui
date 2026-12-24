@@ -162,9 +162,9 @@ tunnel.
 | S10-1 | module identity v2: `module_id`, build fingerprint, capabilities, `module_identities` test (ADR 0013) | done |
 | S10-2 | declared compatibility ranges, compile-time guards, loader policies `exact`/`range`/`any` | done |
 | S10-3 | `distimgui_loader_open_by_id` and `distimgui_loader_module_info` | done |
-| S10-4 | C++11/17/20 matrix (ADR 0015) | planned |
-| S10-5 | vendor modes `vendored|external|download`, integrity lock (ADR 0014) | planned |
-| S10-6 | compatibility matrix over Dear ImGui tags | planned |
+| S10-4 | C++11/17/20 matrix (ADR 0015): 12/12 in each, identical golden hashes | done |
+| S10-5 | vendor modes `vendored/external/download`, integrity lock, 41 files (ADR 0014) | done |
+| S10-6 | compatibility matrix: 1.92.1, 1.92.9b, 1.93.1 pass; 1.92.0 and 1.91.9b rejected with a clear error | done |
 | S10-7 | Vulkan renderer and display module (ADR 0016) | planned |
 
 ## Open decisions

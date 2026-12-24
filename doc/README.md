@@ -27,6 +27,8 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [03-facade.md](03-facade.md) | Dynamic facade generator: forwarders, table, coverage, limits | draft (S5) |
 | [11-widget-tunnel.md](11-widget-tunnel.md) | Widget call tunnel: slots, defaults, reflection, coverage | draft (S8) |
 | [12-module-identity-and-compatibility.md](12-module-identity-and-compatibility.md) | Module ids, build fingerprint, declared ranges, loader policies | draft (S10) |
+| [13-cpp-standards.md](13-cpp-standards.md) | C++11 contract floor, C++20 default, measured matrix | draft (S10) |
+| [14-compatibility-matrix.md](14-compatibility-matrix.md) | Dear ImGui versions the sources are proven against | draft (S10) |
 | [04-variants/v3-monolithic-static.md](04-variants/v3-monolithic-static.md) | Monolithic static archives (implemented) | draft (S2) |
 | [06-modules/](06-modules/) | One file per functional module | draft (S2) |
 | [decisions/README.md](decisions/README.md) | Architecture Decision Records: rules and template | accepted |

@@ -3,9 +3,19 @@
 Dear ImGui as a set of independently buildable functional modules, with several packaging
 variants (monolithic DLL, static library, per-module DLLs with dynamic or static core).
 
-Status: **stage S6 in progress** — V4 ships ImGui as eight module DLLs, V5 keeps the runtime in the
-executable and loads nine plugins; both reproduce the static golden baselines byte for byte.
-V6 (renderer plugins) and V7 (compile-time profiles) are done too; the composition matrix is complete and the static/module shapes ship as a CMake package or a ZIP.
+Status: **S0–S8 and S10 complete**; the Linux port (S9) is the next stage and needs a WSL2
+distribution. Measured today:
+
+- seven compositions (monolithic DLL, dynamic facade, static, module DLLs, plugin runtime, renderer
+  plugins, compile-time profile) plus a static build with external plugin DLLs;
+- all of them pass their tests, and V1–V5 reproduce the V3 golden hashes byte for byte;
+- modules have a stable identity and declare the Dear ImGui range they support (1.92.1–1.93.x,
+  proven by a build matrix);
+- widgets are callable by name through a C-ABI tunnel, including a custom widget with its own
+  parameters;
+- display modules hide the graphics stack: GLFW+OpenGL 3, Win32+Direct3D 11 and GLFW+Vulkan;
+- the public contract compiles at C++11, the default build is C++20, and third-party sources are
+  pinned and verified byte for byte.
 
 ## What this is
 
@@ -17,7 +27,10 @@ This project turns it into a **distributed build**:
 - composition variants from a single static archive up to per-module shared libraries
   with a dynamically loaded core;
 - an ABI contract that keeps module boundaries safe (single core owner, shared CRT,
-  version hash check).
+  version hash check, declared compatibility ranges);
+- a display layer that owns the window and the graphics API, so an application includes neither
+  OpenGL, Direct3D, Vulkan, GLFW nor Win32 headers;
+- a name-addressed widget tunnel, so a widget library can be extended without changing the ABI.
 
 ## Documentation
 

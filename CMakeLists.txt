@@ -46,6 +46,8 @@ option(DISTIMGUI_V2
 set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "Directory containing libclang")
 set(DISTIMGUI_PROFILE "full" CACHE STRING "Compile-time profile: full | minimal (no demo, no obsolete API)")
 option(DISTIMGUI_ENABLE_INSTALL "Install a CMake package (targets, headers) and enable CPack" ON)
+option(DISTIMGUI_EXT_PLUGINS "S8-3: static composition with external modules as DLLs" OFF)
+option(DISTIMGUI_EXT_PLUGINS_DLLS "S8-3: build the external plugin DLLs (second pass)" ON)
 
 # V4 needs the runtime as a DLL, so the two options go together.
 if(DISTIMGUI_SHARED_MODULES)
@@ -67,6 +69,8 @@ elseif(DISTIMGUI_V5)
     set(DISTIMGUI_VARIANT_NAME "v5-static-runtime-plugins")
 elseif(DISTIMGUI_V6)
     set(DISTIMGUI_VARIANT_NAME "v6-hybrid-renderer-plugins")
+elseif(DISTIMGUI_EXT_PLUGINS)
+    set(DISTIMGUI_VARIANT_NAME "v3-ext-plugins")
 elseif(DISTIMGUI_PROFILE STREQUAL "minimal")
     set(DISTIMGUI_VARIANT_NAME "v7-profile-minimal")
 elseif(DISTIMGUI_MONOLITHIC)
@@ -139,6 +143,30 @@ if(DISTIMGUI_PROFILE STREQUAL "minimal")
     enable_testing()
     add_subdirectory(tests/profile_smoke)
     distimgui_add_shared_crt_test(shared_crt dist_imgui_profile_smoke)
+    return()
+endif()
+
+# --- S8-3: static composition with external modules as DLLs -----------------------------------
+if(DISTIMGUI_EXT_PLUGINS)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ext/bin")
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ext/bin")
+    set(DISTIMGUI_EXT_IMPORT_LIB "${CMAKE_BINARY_DIR}/tests/external_plugin/libdist_imgui_ext_plugin_test.dll.a")
+    set(DISTIMGUI_EXT_PLUGIN_NAME "libimgui_ext_implot.dll")
+
+    add_subdirectory(modules/imgui_core)
+    add_subdirectory(modules/imgui_widgets)
+    add_subdirectory(modules/imgui_demo)
+    add_subdirectory(modules/imgui_fonts_stb)
+    add_subdirectory(modules/imgui_renderer_null)
+    add_subdirectory(src/loader)
+
+    enable_testing()
+    add_subdirectory(tests/external_plugin)
+    if(DISTIMGUI_EXT_PLUGINS_DLLS)
+        add_subdirectory(modules/ext_plugins)
+    endif()
+    distimgui_add_shared_crt_test(shared_crt
+        dist_imgui_ext_plugin_test imgui_ext_implot imgui_ext_implot3d)
     return()
 endif()
 

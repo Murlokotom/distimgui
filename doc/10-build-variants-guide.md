@@ -349,6 +349,19 @@ distimgui_loader_plot_close(plot);
 Handles offered: `fonts`, `plot` (ImPlot or ImPlot3D, kind detected), `renderer`, `platform`.
 The ABI hash is verified inside `open`; a mismatch is reported by `distimgui_loader_error()`.
 
+## 7.5 A static build with external plugins (S8-3)
+
+```bash
+cmake -DSOURCE_DIR=<repo> -DPRESET=mingw-debug-ext \
+      -DEXE_TARGET=dist_imgui_ext_plugin_test \
+      -DPLUGINS_OPTION=DISTIMGUI_EXT_PLUGINS_DLLS \
+      -P tools/build_v5.cmake
+```
+
+Links ImGui statically, exports the runtime from the executable and builds ImPlot/ImPlot3D as DLLs
+that import it. The application loads them with `distimgui_loader_plot_open()`; options:
+`DISTIMGUI_EXT_PLUGINS=ON`, `DISTIMGUI_EXT_PLUGINS_DLLS` for the second pass (ADR 0011).
+
 ## 8. Manual-testing switches
 
 | Variable | Where | Effect |

@@ -46,3 +46,4 @@ What else was considered and why it was rejected.
 | [0008](0008-platform-owns-the-window.md) | The platform module owns the window | accepted |
 | [0009](0009-module-loader-helpers.md) | Module loading is a library helper, not application code | accepted |
 | [0010](0010-display-module.md) | A display module hides the graphics stack | accepted |
+| [0011](0011-static-composition-with-external-plugins.md) | A static composition can still load external modules as DLLs | accepted |

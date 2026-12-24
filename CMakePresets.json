@@ -91,6 +91,15 @@
       }
     },
     {
+      "name": "mingw-debug-ext",
+      "displayName": "MinGW-w64 GCC Debug, static + external plugin DLLs",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-ext",
+      "cacheVariables": {
+        "DISTIMGUI_EXT_PLUGINS": "ON"
+      }
+    },
+    {
       "name": "mingw-debug-v7",
       "displayName": "MinGW-w64 GCC Debug, V7 minimal profile",
       "inherits": "mingw-debug",
@@ -110,6 +119,7 @@
     { "name": "mingw-debug-v4", "configurePreset": "mingw-debug-v4" },
     { "name": "mingw-debug-v5", "configurePreset": "mingw-debug-v5" },
     { "name": "mingw-debug-v6", "configurePreset": "mingw-debug-v6" },
+    { "name": "mingw-debug-ext", "configurePreset": "mingw-debug-ext" },
     { "name": "mingw-debug-v7", "configurePreset": "mingw-debug-v7" }
   ],
   "testPresets": [

@@ -70,6 +70,8 @@ run_two_pass("V5 static runtime + plugins" mingw-debug-v5
     dist_imgui_test_host_stb DISTIMGUI_V5_PLUGINS)
 run_two_pass("V6 hot swap" mingw-debug-v6
     dist_imgui_switch_demo DISTIMGUI_V6_PLUGINS)
+run_two_pass("static + external plugins" mingw-debug-ext
+    dist_imgui_ext_plugin_test DISTIMGUI_EXT_PLUGINS_DLLS)
 
 # ---------------------------------------------------------------------------------------------
 # Cross-variant parity: every composition must produce the same frame hashes as V3.

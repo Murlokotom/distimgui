@@ -378,9 +378,21 @@ distimgui_call_end(call);
 ```
 
 Slots are positional, a prefix is enough (the rest comes from the header's defaults), arrays are one
-slot with a count, and `distimgui_call_describe()` reports kinds and arity. A custom widget library
-registers its own table with `distimgui_tunnel_register_module()`. Full contract:
-[11-widget-tunnel.md](11-widget-tunnel.md), ADR 0012.
+slot with a count, and `distimgui_call_describe()` reports kinds and arity.
+
+A widget that Dear ImGui does not have is another table, not another ABI. The worked example is
+`modules/imgui_custom_widgets` (`GradientButton`, `examples`-grade, linked only by its test):
+
+```c
+distimgui_tunnel_register_custom_widgets();
+distimgui_call* call = distimgui_call_begin("custom", "GradientButton");
+distimgui_call_push_str(call, "deploy");       /* label: required */
+distimgui_call_push_vec4(call, top_rgba);      /* optional from here */
+int pressed = 0;
+distimgui_call_exec(call, &pressed);
+```
+
+Full contract: [11-widget-tunnel.md](11-widget-tunnel.md), ADR 0012.
 
 ## 8. Manual-testing switches
 

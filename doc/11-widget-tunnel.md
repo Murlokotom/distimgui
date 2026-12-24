@@ -76,23 +76,30 @@ The Dear ImGui table is generated from `imgui.h` at build time:
 distimgui_tunnel_register_imgui();   /* include/tunnel/distimgui_tunnel_imgui.h */
 ```
 
-A custom module does the same with its own table:
+A custom module does the same with its own table. `modules/imgui_custom_widgets` is the worked
+example (S8-5): `GradientButton` has parameters Dear ImGui does not have, so its table is
 
 ```c
-static const uint32_t kinds[] = {DISTIMGUI_ARG_FLOAT, DISTIMGUI_ARG_VEC4, DISTIMGUI_ARG_INT};
-static int adapt_gradient(distimgui_arg* args, uint32_t count, int* result);
-
+static const uint32_t kinds[] = {STR, VEC4, VEC4, VEC2, INT};      /* label, top, bottom, size, enabled */
 static const distimgui_tunnel_entry entries[] = {
-    {"GradientButton", 1, 3, 1, kinds, &adapt_gradient},
+    {"GradientButton", 1, 5, 1, kinds, &AdaptGradientButton},
 };
-
-distimgui_tunnel_register_module("mywidgets", entries, 1);
-distimgui_tunnel_install();
 ```
 
-The runtime knows nothing about names or signatures: the table is the contract, and a caller addresses
-it as `("mywidgets", "GradientButton")`. An adapter must validate the whole slot list *before* calling
-anything, because the registry tries overloads in order.
+and the adapter turns the slots into a call of the module's own `distimgui_gradient_button()`. A
+caller writes:
+
+```c
+distimgui_call* call = distimgui_call_begin("custom", "GradientButton");
+distimgui_call_push_str(call, "deploy");
+distimgui_call_push_vec4(call, top_rgba);      /* optional from here on */
+distimgui_call_push_vec4(call, bottom_rgba);
+int pressed = 0;
+distimgui_call_exec(call, &pressed);
+```
+
+The runtime knows nothing about names or signatures: the table is the contract. An adapter must
+validate the whole slot list *before* calling anything, because the registry tries overloads in order.
 
 ## 5. Generated table coverage
 
@@ -132,6 +139,15 @@ The test also covers: defaults (a call with a prefix), in/out (checkbox and slid
 overload resolution (`CollapsingHeader` with and without `bool*`), `describe()`, and every error code.
 
 `ctest -R tunnel_parity`. It runs in V3, V1, V2 and V4.
+
+`tests/tunnel_custom` does the same for the custom widget, including the prefix rule (a call with one,
+three and five slots), a disabled button and the separation of module namespaces (`("imgui",
+"GradientButton")` and `("custom", "Button")` are both unknown):
+
+```
+direct   : bae9682cf2fde5a519a62561aacf43ac7bfa1d2c1c57f2a095e771799d8069f5
+tunnelled: bae9682cf2fde5a519a62561aacf43ac7bfa1d2c1c57f2a095e771799d8069f5
+```
 
 ## 7. Limits
 

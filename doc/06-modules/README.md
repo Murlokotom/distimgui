@@ -55,8 +55,13 @@ What is verified for this module specifically.
 | `imgui_ext_implot3d` | ImPlot3D 0.5 as a module | `imgui_core`, `imgui_demo` (internal API) | implemented (S6) |
 | `imgui_demo` | **Primary conformance test**; demo windows (`imgui_demo.cpp`) | `imgui_core` (public API only) | planned (S2) |
 | `dist_imgui_abi` | Shared ABI hash and module descriptors | — | planned (S2) |
-| dist_imgui_facade | Generated C-ABI table and facade headers (V2) | all modules | implemented (S5) |
-| dist_imgui_loader | Typed open/close helpers for every module kind (ADR 0009) | OS loader | implemented (S8) |
+| `dist_imgui_facade` | Generated C-ABI table and facade headers (V2) | all modules | implemented (S5) |
+| `dist_imgui_loader` | Typed open/close helpers for every module kind (ADR 0009) | OS loader | implemented (S8) |
+| `imgui_display_glfw_gl3` | Display module: window + GL context + platform + renderer (ADR 0010) | `imgui_platform_glfw`, `imgui_renderer_gl3` | implemented (S8) |
+| `imgui_display_win32_dx11` | Display module: Win32 window + D3D11 device/swap chain + platform + renderer | `imgui_platform_win32`, `imgui_renderer_dx11` | implemented (S8) |
+| `dist_imgui_widget_tunnel` | Client half of the widget tunnel: calls by name, reflection (ADR 0012) | — | implemented (S8) |
+| `imgui_widgets_tunnel` | Generated Dear ImGui table of the tunnel: 284 adapters + signatures | `imgui_widgets` | implemented (S8) |
+| `imgui_custom_widgets` | Example custom widget (`GradientButton`) with its own tunnel table | `imgui_widgets` | example (S8) |
 
 ## Font module duality
 

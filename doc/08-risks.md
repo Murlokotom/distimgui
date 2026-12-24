@@ -22,6 +22,7 @@ and the mitigation that is already in place (or the acceptance decision).
 | R10 | Vendored trees drift from `analysis/` | medium | low | sources in `third_party/` differ from the recorded tag | `VENDOR.md` per tree with tag + commit; update procedure in `agents/sources.md` §4 |
 | R11 | An executable that exports 2446 symbols is unusual | medium | low | loader or anti-malware interference on a customer machine | V5 is opt-in; V4/V3 are the recommended shipping shapes |
 | R12 | Accidental static CRT linkage breaks heap sharing | high | low | crashes on cross-module free | rule in `agents/build.md` section 2; enforced by the `shared_crt` CTest in every composition |
+| R13 | Tunnel adapters duplicate the parameter lists they call | medium | low | a widget changes upstream and the tunnel still compiles but passes wrong defaults | the table is generated from the same `imgui.h` in the same build (no hand-written copy); `tunnel_parity` compares draw data of the tunnelled UI with direct calls, so a drifting default shows up as a hash mismatch |
 
 ## Process risks
 
@@ -29,7 +30,8 @@ and the mitigation that is already in place (or the acceptance decision).
 |---|---|---|---|---|---|
 | P1 | Golden baselines updated to make a test pass | high | medium | a baseline change without a rendering reason | rule in `agents/testing.md` §7; baseline diffs are visible in commits |
 | P2 | Variant sprawl: seven compositions, none of them "the product" | medium | high | nobody knows which shape to ship | README and `09-roadmap.md` state the intended default: V3 for simplicity, V4 when a DLL is required, V6 when only the renderer must be swappable |
-| P4 | An ignore pattern silently hides source files | high | medium | a fresh clone cannot build | happened: `dist/` in `.gitignore` ignored `include/dist/`, so the public contract headers were never committed; patterns are now anchored to the repository root and a clone-build check is part of the release routine |`n| P3 | Documentation drifts from the implementation | medium | medium | code changes without doc changes | same-commit rule (`AGENTS.md` invariant 6); ADRs for irreversible choices |
+| P4 | An ignore pattern silently hides source files | high | medium | a fresh clone cannot build | happened: `dist/` in `.gitignore` ignored `include/dist/`, so the public contract headers were never committed; patterns are now anchored to the repository root and a clone-build check is part of the release routine |
+| P3 | Documentation drifts from the implementation | medium | medium | code changes without doc changes | same-commit rule (`AGENTS.md` invariant 6); ADRs for irreversible choices |
 
 ## Accepted limitations (not risks to fix)
 

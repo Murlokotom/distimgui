@@ -285,6 +285,7 @@ if(WIN32 AND NOT DISTIMGUI_MONOLITHIC)
 endif()
 
 add_subdirectory(modules/imgui_widgets_tunnel)
+add_subdirectory(modules/imgui_custom_widgets)
 
 enable_testing()
 
@@ -370,6 +371,7 @@ enable_testing()
 if(DISTIMGUI_BUILD_TESTS)
     add_subdirectory(tests/host)
     add_subdirectory(tests/tunnel_parity)
+    add_subdirectory(tests/tunnel_custom)
 
     # Every binary of this composition must use the shared C runtime (doc/02-abi-contract.md 5).
     distimgui_add_shared_crt_test(shared_crt

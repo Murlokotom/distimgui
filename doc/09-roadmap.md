@@ -152,8 +152,8 @@ tunnel.
 | S8-2 | display modules (ADR 0010): `glfw+gl3` and `win32+dx11`; `demo_display` has no GL/DX headers | done |
 | S8-3 | static build with external modules as DLLs (ADR 0011) | done: `external_plugin` test, 20 058 vertices through the plugin |
 | S8-4 | widget tunnel (ADR 0012): 284 generated adapters, prefix+defaults, `describe()`, overloads; `tunnel_parity` hashes identical | done |
-| S8-5 | custom widget through the tunnel (gradient button) | planned |
-| S8-6 | documentation and CI for the new surface | planned |
+| S8-5 | custom widget through the tunnel: `GradientButton` in `imgui_custom_widgets`, `tunnel_custom` hashes identical | done |
+| S8-6 | documentation (ADR 0009-0012, `11-widget-tunnel.md`) and CI: the new tests run in every composition | done |
 
 ## Open decisions
 

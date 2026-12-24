@@ -12,13 +12,15 @@
 
 include(CMakeFindDependencyMacro)
 
-if(DISTIMGUI_PACKAGE_NEEDS_GLFW)
+# The values are substituted at install time; without the @...@ a consumer would see an undefined
+# variable and silently skip the dependency, then fail inside the imported targets.
+if("@DISTIMGUI_PACKAGE_NEEDS_GLFW@")
     find_dependency(glfw3)
 endif()
-if(DISTIMGUI_PACKAGE_NEEDS_OPENGL)
+if("@DISTIMGUI_PACKAGE_NEEDS_OPENGL@")
     find_dependency(OpenGL)
 endif()
-if(DISTIMGUI_PACKAGE_NEEDS_FREETYPE)
+if("@DISTIMGUI_PACKAGE_NEEDS_FREETYPE@")
     find_dependency(Freetype)
 endif()
 find_dependency(Threads)

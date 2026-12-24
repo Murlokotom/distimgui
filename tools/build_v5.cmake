@@ -27,6 +27,7 @@ set(binary_dir "${SOURCE_DIR}/build/${PRESET}")
 message(STATUS "[v5] pass 1: executable only (produces the runtime import library)")
 execute_process(
     COMMAND "${CMAKE_COMMAND}" --preset "${PRESET}" "-D${PLUGINS_OPTION}=OFF"
+        "-DDISTIMGUI_VENDOR_MODE=download"
     WORKING_DIRECTORY "${SOURCE_DIR}" RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "[v5] configure (pass 1) failed: ${result}")
@@ -42,6 +43,7 @@ endif()
 message(STATUS "[v5] pass 2: plugins and tests")
 execute_process(
     COMMAND "${CMAKE_COMMAND}" --preset "${PRESET}" "-D${PLUGINS_OPTION}=ON"
+        "-DDISTIMGUI_VENDOR_MODE=download"
     WORKING_DIRECTORY "${SOURCE_DIR}" RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "[v5] configure (pass 2) failed: ${result}")

@@ -41,7 +41,9 @@ function(run_step name)
             string(SUBSTRING "${error_output}" 0 600 snippet)
             message(STATUS "    ${snippet}")
         endif()
-        set(FAILURES "${FAILURES}${name}\n" PARENT_SCOPE)
+        # A function's PARENT_SCOPE stops at the next function up, and run_step is called from
+        # run_preset, so the failure would be lost. A global property survives every scope.
+        set_property(GLOBAL APPEND PROPERTY DISTIMGUI_CI_FAILURES "${name}")
     else()
         message(STATUS "    ok")
     endif()
@@ -49,7 +51,8 @@ endfunction()
 
 # Standard one-pass composition: configure, build, test.
 function(run_preset name preset)
-    run_step("${name}: configure" "${CMAKE_COMMAND}" --preset "${preset}")
+    run_step("${name}: configure" "${CMAKE_COMMAND}" --preset "${preset}"
+        "-DDISTIMGUI_VENDOR_MODE=download")
     run_step("${name}: build" "${CMAKE_COMMAND}" --build "${SOURCE_DIR}/build/${preset}")
     run_step("${name}: test" "${CMAKE_CTEST_COMMAND}" --test-dir "${SOURCE_DIR}/build/${preset}" --output-on-failure)
 endfunction()
@@ -179,12 +182,13 @@ if(NOT SKIP_CLONE)
         message(STATUS "==> clone: build + test ok")
     else()
         message(STATUS "==> clone: FAILED (${result})")
-        set(FAILURES "${FAILURES}clone: build or test failed (${result})\n")
+        set_property(GLOBAL APPEND PROPERTY DISTIMGUI_CI_FAILURES "clone")
     endif()
 endif()
 
 # ---------------------------------------------------------------------------------------------
-if(FAILURES STREQUAL "")
+get_property(FAILURES GLOBAL PROPERTY DISTIMGUI_CI_FAILURES)
+if(NOT FAILURES)
     message(STATUS "")
     message(STATUS "CI PASSED")
 else()

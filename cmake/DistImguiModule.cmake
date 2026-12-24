@@ -108,10 +108,16 @@ elseif(DISTIMGUI_VENDOR_MODE STREQUAL "external")
     endforeach()
 elseif(DISTIMGUI_VENDOR_MODE STREQUAL "vendored")
     if(NOT EXISTS "${DISTIMGUI_IMGUI_DIR}/imgui.h")
-        message(FATAL_ERROR
-            "distimgui: DISTIMGUI_VENDOR_MODE=vendored but ${DISTIMGUI_IMGUI_DIR}/imgui.h is missing. "
-            "The sources are not committed (ADR 0017): use -DDISTIMGUI_VENDOR_MODE=download (default), "
-            "or point DISTIMGUI_IMGUI_DIR/IMPLOT_DIR/IMPLOT3D_DIR at a checkout.")
+        # A build tree configured before ADR 0017 caches `vendored`; the trees are gone since.
+        message(STATUS "distimgui: vendored trees are absent, falling back to download (ADR 0017)")
+        set(DISTIMGUI_VENDOR_MODE "download" CACHE STRING "download | external | vendored" FORCE)
+        include("${PROJECT_SOURCE_DIR}/cmake/vendor_pins.cmake")
+        distimgui_fetch_vendor(imgui _imgui_root)
+        distimgui_fetch_vendor(implot _implot_root)
+        distimgui_fetch_vendor(implot3d _implot3d_root)
+        set(DISTIMGUI_IMGUI_DIR "${_imgui_root}" CACHE PATH "Dear ImGui tree" FORCE)
+        set(DISTIMGUI_IMPLOT_DIR "${_implot_root}" CACHE PATH "ImPlot tree" FORCE)
+        set(DISTIMGUI_IMPLOT3D_DIR "${_implot3d_root}" CACHE PATH "ImPlot3D tree" FORCE)
     endif()
 else()
     message(FATAL_ERROR "distimgui: DISTIMGUI_VENDOR_MODE must be download, external or vendored")

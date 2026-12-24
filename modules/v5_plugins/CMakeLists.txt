@@ -57,19 +57,19 @@ distimgui_v5_plugin(imgui_renderer_null imgui_renderer_null
 distimgui_v5_plugin(imgui_ext_implot imgui_ext_implot
     SOURCES
         ${PROJECT_SOURCE_DIR}/modules/imgui_ext_implot/ext_implot.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot/implot.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot/implot_items.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot/implot_demo.cpp
-    INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/third_party/implot)
+        ${DISTIMGUI_IMPLOT_DIR}/implot.cpp
+        ${DISTIMGUI_IMPLOT_DIR}/implot_items.cpp
+        ${DISTIMGUI_IMPLOT_DIR}/implot_demo.cpp
+    INCLUDE_DIRS ${DISTIMGUI_IMPLOT_DIR})
 
 distimgui_v5_plugin(imgui_ext_implot3d imgui_ext_implot3d
     SOURCES
         ${PROJECT_SOURCE_DIR}/modules/imgui_ext_implot3d/ext_implot3d.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_items.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_meshes.cpp
-        ${PROJECT_SOURCE_DIR}/third_party/implot3d/implot3d_demo.cpp
-    INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/third_party/implot3d)
+        ${DISTIMGUI_IMPLOT3D_DIR}/implot3d.cpp
+        ${DISTIMGUI_IMPLOT3D_DIR}/implot3d_items.cpp
+        ${DISTIMGUI_IMPLOT3D_DIR}/implot3d_meshes.cpp
+        ${DISTIMGUI_IMPLOT3D_DIR}/implot3d_demo.cpp
+    INCLUDE_DIRS ${DISTIMGUI_IMPLOT3D_DIR})
 
 if(DISTIMGUI_BUILD_PLATFORM_GLFW)
     distimgui_v5_plugin(imgui_platform_glfw imgui_platform_glfw

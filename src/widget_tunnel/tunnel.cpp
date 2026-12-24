@@ -1,7 +1,6 @@
 #include "tunnel/distimgui_tunnel.h"
 
 #include <cstdio>
-#include <cstring>
 #include <vector>
 
 struct distimgui_call

@@ -35,13 +35,15 @@ cmake -DDISTIMGUI_VENDOR_CACHE=/path/to/cache --preset mingw-debug
 ## 1. `add_subdirectory`
 
 ```cmake
-add_subdirectory(third_party/distimgui)
+add_subdirectory(external/distimgui)          # wherever the checkout lives
 target_link_libraries(app PRIVATE
-    imgui_runtime imgui_fonts_stb imgui_demo)
+    imgui_core imgui_widgets imgui_fonts_stb imgui_demo)   # static composition
 ```
 
-All targets of the composition are visible in your build tree; the ABI hash, presets and tests come
-along. This is the simplest path while developing.
+The target names follow the composition: `imgui_core` + `imgui_widgets` in V3, `imgui_runtime` in the
+shared-runtime and module-DLL compositions, `dist_imgui` in the monolithic ones. All targets of the
+composition are visible in your build tree; the ABI hash, presets and tests come along. This is the
+simplest path while developing, and it is how `examples/` and `tests/` are built in this repository.
 
 ## 2. Installed package (`find_package`)
 

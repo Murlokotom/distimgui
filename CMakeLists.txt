@@ -135,6 +135,7 @@ if(DISTIMGUI_PROFILE STREQUAL "minimal")
     add_subdirectory(modules/imgui_widgets)
     add_subdirectory(modules/imgui_fonts_stb)
     add_subdirectory(modules/imgui_renderer_null)
+    add_subdirectory(src/loader)
     enable_testing()
     add_subdirectory(tests/profile_smoke)
     distimgui_add_shared_crt_test(shared_crt dist_imgui_profile_smoke)
@@ -159,6 +160,7 @@ if(DISTIMGUI_V6)
         add_subdirectory(modules/imgui_platform_glfw)
     endif()
 
+    add_subdirectory(src/loader)
     enable_testing()
     add_subdirectory(examples/backend_switch_demo)
     if(DISTIMGUI_V6_PLUGINS)
@@ -184,6 +186,8 @@ if(DISTIMGUI_V5)
     add_subdirectory(modules/imgui_runtime_static)
 
     set(DISTIMGUI_V5_MODULES "libimgui_fonts_stb.dll,libimgui_demo.dll,libimgui_renderer_null.dll,libimgui_ext_implot.dll,libimgui_ext_implot3d.dll,libimgui_platform_glfw.dll,libimgui_renderer_gl3.dll,libimgui_platform_win32.dll,libimgui_renderer_dx11.dll")
+    add_subdirectory(src/loader)
+    add_subdirectory(src/loader)
     add_subdirectory(src/v5)
 
     enable_testing()
@@ -322,6 +326,8 @@ add_custom_target(variants
     VERBATIM)
 
 enable_testing()
+
+add_subdirectory(src/loader)
 
 if(DISTIMGUI_BUILD_TESTS)
     add_subdirectory(tests/host)

@@ -55,7 +55,8 @@ What is verified for this module specifically.
 | `imgui_ext_implot3d` | ImPlot3D 0.5 as a module | `imgui_core`, `imgui_demo` (internal API) | implemented (S6) |
 | `imgui_demo` | **Primary conformance test**; demo windows (`imgui_demo.cpp`) | `imgui_core` (public API only) | planned (S2) |
 | `dist_imgui_abi` | Shared ABI hash and module descriptors | — | planned (S2) |
-| `dist_imgui_facade` | Generated C-ABI table, facade headers, module loader | all modules | planned (S5) |
+| dist_imgui_facade | Generated C-ABI table and facade headers (V2) | all modules | implemented (S5) |
+| dist_imgui_loader | Typed open/close helpers for every module kind (ADR 0009) | OS loader | implemented (S8) |
 
 ## Font module duality
 

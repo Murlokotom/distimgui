@@ -44,3 +44,4 @@ What else was considered and why it was rejected.
 | [0006](0006-dynamic-facade-design.md) | Dynamic facade generated from headers with an untyped slot table | accepted |
 | [0007](0007-v5-symbol-export-and-bootstrap.md) | V5 needs an explicit symbol export and a two-pass bootstrap | accepted |
 | [0008](0008-platform-owns-the-window.md) | The platform module owns the window | accepted |
+| [0009](0009-module-loader-helpers.md) | Module loading is a library helper, not application code | accepted |

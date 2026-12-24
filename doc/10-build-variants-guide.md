@@ -305,6 +305,28 @@ g++ -std=c++20 -I include -I include/third_party/imgui app.cpp \
 The group resolves the core↔widgets cycle; without it the linker may not see core symbols when
 widgets references them.
 
+## 7.4 Loading modules at run time
+
+Link `DistImgui::dist_imgui_loader` (or `dist_imgui_loader` with `add_subdirectory`) and never call
+`LoadLibrary`/`dlopen` yourself:
+
+```c
+#include "dist/distimgui_loader.h"
+
+distimgui_fonts* fonts = distimgui_loader_fonts_open("libimgui_fonts_freetype.dll");
+if (fonts == nullptr) { fprintf(stderr, "%s\n", distimgui_loader_error()); return 1; }
+distimgui_loader_fonts_apply(fonts);
+
+distimgui_plot* plot = distimgui_loader_plot_open("libimgui_ext_implot.dll");
+distimgui_loader_plot_init(plot);          /* context */
+...                                         /* distimgui_loader_plot_demo(plot, 1) each frame */
+distimgui_loader_plot_shutdown(plot);
+distimgui_loader_plot_close(plot);
+```
+
+Handles offered: `fonts`, `plot` (ImPlot or ImPlot3D, kind detected), `renderer`, `platform`.
+The ABI hash is verified inside `open`; a mismatch is reported by `distimgui_loader_error()`.
+
 ## 8. Manual-testing switches
 
 | Variable | Where | Effect |

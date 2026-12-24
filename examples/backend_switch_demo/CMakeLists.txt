@@ -11,7 +11,7 @@ target_compile_definitions(dist_imgui_switch_demo PRIVATE
     "DISTIMGUI_PLUGIN_IMPLOT=\"${DISTIMGUI_V6_PLUGIN_IMPLOT}\""
     "DISTIMGUI_PLUGIN_IMPLOT3D=\"${DISTIMGUI_V6_PLUGIN_IMPLOT3D}\"")
 target_link_libraries(dist_imgui_switch_demo PRIVATE
-    imgui_runtime_static imgui_demo imgui_fonts_stb imgui_platform_glfw dist_imgui_abi
+    imgui_runtime_static imgui_demo imgui_fonts_stb imgui_platform_glfw dist_imgui_abi dist_imgui_loader
     glfw opengl32 d3d11 dxgi d3dcompiler)
 
 # Export the runtime to the plugins (an executable's --export-all-symbols only covers symbols it

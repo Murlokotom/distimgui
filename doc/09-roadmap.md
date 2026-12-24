@@ -140,6 +140,21 @@ Deliverables:
 Exit criteria (met): a clean clone builds and passes; an installed package is consumable with the
 documented steps only.
 
+## S8 — Dynamic loading and the display layer (in progress)
+
+Themes: hide the graphics library behind a display module, make module loading a one-call helper,
+allow external modules as DLLs even in a static build, and expose widget drawing over a C-ABI
+tunnel.
+
+| Step | Deliverable | Status |
+|---|---|---|
+| S8-1 | `dist_imgui_loader` with typed handles per module kind (ADR 0009) | done: hot-swap demo migrated, 560 → 436 lines |
+| S8-2 | display modules (`glfw+gl3`, `win32+dx11`), demo without GL/DX headers | planned |
+| S8-3 | static build with external modules as DLLs (export from the executable) | planned |
+| S8-4 | widget tunnel: name-based call dispatcher, prefix+defaults, `describe()` | planned |
+| S8-5 | custom widget through the tunnel (gradient button) | planned |
+| S8-6 | documentation and CI for the new surface | planned |
+
 ## Open decisions
 
 | Topic | Needed by | Status |

@@ -16,6 +16,7 @@
 #include "dist/distimgui_fonts.h"
 #include "dist/distimgui_module.h"
 #include "dist/distimgui_platform.h"
+#include "dist/distimgui_loader.h"
 #include "dist/distimgui_renderer_dx11.h"
 
 #include <d3d11.h>
@@ -41,101 +42,6 @@
 
 namespace
 {
-struct RendererApi
-{
-    int (*init)(void*) = nullptr;
-    void (*new_frame)() = nullptr;
-    void (*render_draw_data)(ImDrawData*) = nullptr;
-    void (*shutdown)() = nullptr;
-};
-
-struct PlotApi
-{
-    int (*init)() = nullptr;
-    void (*shutdown)() = nullptr;
-    void (*demo)(int) = nullptr;
-    const char* (*version)() = nullptr;
-};
-
-struct Library
-{
-    HMODULE handle = nullptr;
-    const char* path = nullptr;
-};
-
-void* Resolve(HMODULE module, const char* name)
-{
-    return module != nullptr ? reinterpret_cast<void*>(GetProcAddress(module, name)) : nullptr;
-}
-
-bool LoadLibraryChecked(Library& library, const char* path)
-{
-    library.path = path;
-    library.handle = LoadLibraryA(path);
-    if (library.handle == nullptr)
-    {
-        std::fprintf(stderr, "cannot load '%s' (error %lu)\n", path, GetLastError());
-        return false;
-    }
-    return true;
-}
-
-void Unload(Library& library)
-{
-    if (library.handle != nullptr)
-    {
-        FreeLibrary(library.handle);
-        library.handle = nullptr;
-        std::printf("unloaded %s\n", library.path);
-        std::fflush(stdout);
-    }
-}
-
-bool LoadRenderer(const char* path, RendererApi& api, Library& library)
-{
-    if (!LoadLibraryChecked(library, path))
-    {
-        return false;
-    }
-    api.init = reinterpret_cast<int (*)(void*)>(Resolve(library.handle, "distimgui_renderer_init"));
-    api.new_frame = reinterpret_cast<void (*)()>(Resolve(library.handle, "distimgui_renderer_new_frame"));
-    api.render_draw_data = reinterpret_cast<void (*)(ImDrawData*)>(Resolve(library.handle, "distimgui_renderer_render_draw_data"));
-    api.shutdown = reinterpret_cast<void (*)()>(Resolve(library.handle, "distimgui_renderer_shutdown"));
-    if (!api.init || !api.new_frame || !api.render_draw_data || !api.shutdown)
-    {
-        std::fprintf(stderr, "'%s' is not a renderer module\n", path);
-        Unload(library);
-        return false;
-    }
-    return true;
-}
-
-bool LoadPlot(const char* path, PlotApi& api, Library& library)
-{
-    if (!LoadLibraryChecked(library, path))
-    {
-        return false;
-    }
-    api.init = reinterpret_cast<int (*)()>(Resolve(library.handle, "distimgui_implot_init"));
-    api.shutdown = reinterpret_cast<void (*)()>(Resolve(library.handle, "distimgui_implot_shutdown"));
-    api.demo = reinterpret_cast<void (*)(int)>(Resolve(library.handle, "distimgui_implot_demo"));
-    api.version = reinterpret_cast<const char* (*)()>(Resolve(library.handle, "distimgui_implot_version"));
-    if (!api.init || !api.shutdown || !api.demo)
-    {
-        api.init = reinterpret_cast<int (*)()>(Resolve(library.handle, "distimgui_implot3d_init"));
-        api.shutdown = reinterpret_cast<void (*)()>(Resolve(library.handle, "distimgui_implot3d_shutdown"));
-        api.demo = reinterpret_cast<void (*)(int)>(Resolve(library.handle, "distimgui_implot3d_demo"));
-        api.version = reinterpret_cast<const char* (*)()>(Resolve(library.handle, "distimgui_implot3d_version"));
-    }
-    if (!api.init || !api.shutdown || !api.demo)
-    {
-        std::fprintf(stderr, "'%s' is not a plot module\n", path);
-        Unload(library);
-        return false;
-    }
-    return true;
-}
-
 // ---------------------------------------------------------------- two renderers, one window
 HWND g_native_window = nullptr;
 
@@ -215,16 +121,13 @@ enum class Driver
     Direct3D11 = 1,
 };
 
-RendererApi g_renderer;
-Library g_renderer_library;
+distimgui_renderer_handle* g_renderer = nullptr;
 Driver g_driver = Driver::OpenGl;
 bool g_renderer_ready = false;
 bool g_platform_ready = false;
 
-PlotApi g_implot;
-Library g_implot_library;
-PlotApi g_implot3d;
-Library g_implot3d_library;
+distimgui_plot* g_implot = nullptr;
+distimgui_plot* g_implot3d = nullptr;
 bool g_show_implot = false;
 bool g_show_implot3d = false;
 
@@ -239,21 +142,28 @@ const char* PluginPath(Driver driver)
 
 void ShutdownRenderer()
 {
-    if (g_renderer_ready && g_renderer.shutdown != nullptr)
+    if (g_renderer != nullptr)
     {
-        g_renderer.shutdown();
+        if (g_renderer_ready)
+        {
+            distimgui_loader_renderer_shutdown(g_renderer);
+        }
+        distimgui_loader_renderer_close(g_renderer);
+        g_renderer = nullptr;
     }
     g_renderer_ready = false;
-    Unload(g_renderer_library);
-    g_renderer = RendererApi{};
 }
 
 bool StartRenderer(Driver driver)
 {
     ShutdownRenderer();
     g_driver = driver;
-    if (!LoadRenderer(PluginPath(driver), g_renderer, g_renderer_library))
+
+    // One helper call instead of LoadLibrary + four GetProcAddress (ADR 0009).
+    g_renderer = distimgui_loader_renderer_open(PluginPath(driver));
+    if (g_renderer == nullptr)
     {
+        std::fprintf(stderr, "renderer module: %s\n", distimgui_loader_error());
         return false;
     }
 
@@ -284,7 +194,7 @@ bool StartRenderer(Driver driver)
         init_parameters = &parameters;
     }
 
-    if (g_renderer.init(init_parameters) != 0)
+    if (distimgui_loader_renderer_init(g_renderer, init_parameters) != 0)
     {
         std::fprintf(stderr, "renderer init failed for %s\n", PluginPath(driver));
         ShutdownRenderer();
@@ -298,21 +208,25 @@ bool StartRenderer(Driver driver)
 
 bool LoadPlots(bool implot, bool implot3d)
 {
-    if (implot && g_implot_library.handle == nullptr)
+    if (implot && g_implot == nullptr)
     {
-        if (!LoadPlot(DISTIMGUI_PLUGIN_IMPLOT, g_implot, g_implot_library) || g_implot.init() != 0)
+        g_implot = distimgui_loader_plot_open(DISTIMGUI_PLUGIN_IMPLOT);
+        if (g_implot == nullptr || distimgui_loader_plot_init(g_implot) != 0)
         {
+            std::fprintf(stderr, "implot: %s\n", distimgui_loader_error());
             return false;
         }
-        std::printf("implot loaded: %s\n", g_implot.version != nullptr ? g_implot.version() : "?");
+        std::printf("%s loaded: %s\n", distimgui_loader_plot_kind(g_implot), distimgui_loader_plot_version(g_implot));
     }
-    if (implot3d && g_implot3d_library.handle == nullptr)
+    if (implot3d && g_implot3d == nullptr)
     {
-        if (!LoadPlot(DISTIMGUI_PLUGIN_IMPLOT3D, g_implot3d, g_implot3d_library) || g_implot3d.init() != 0)
+        g_implot3d = distimgui_loader_plot_open(DISTIMGUI_PLUGIN_IMPLOT3D);
+        if (g_implot3d == nullptr || distimgui_loader_plot_init(g_implot3d) != 0)
         {
+            std::fprintf(stderr, "implot3d: %s\n", distimgui_loader_error());
             return false;
         }
-        std::printf("implot3d loaded: %s\n", g_implot3d.version != nullptr ? g_implot3d.version() : "?");
+        std::printf("%s loaded: %s\n", distimgui_loader_plot_kind(g_implot3d), distimgui_loader_plot_version(g_implot3d));
     }
     std::fflush(stdout);
     return true;
@@ -320,17 +234,17 @@ bool LoadPlots(bool implot, bool implot3d)
 
 void UnloadPlots()
 {
-    if (g_implot_library.handle != nullptr)
+    if (g_implot != nullptr)
     {
-        g_implot.shutdown();
-        Unload(g_implot_library);
-        g_implot = PlotApi{};
+        distimgui_loader_plot_shutdown(g_implot);
+        distimgui_loader_plot_close(g_implot);
+        g_implot = nullptr;
     }
-    if (g_implot3d_library.handle != nullptr)
+    if (g_implot3d != nullptr)
     {
-        g_implot3d.shutdown();
-        Unload(g_implot3d_library);
-        g_implot3d = PlotApi{};
+        distimgui_loader_plot_shutdown(g_implot3d);
+        distimgui_loader_plot_close(g_implot3d);
+        g_implot3d = nullptr;
     }
     g_show_implot = false;
     g_show_implot3d = false;
@@ -355,8 +269,8 @@ void DrawUi()
     }
 
     ImGui::Separator();
-    bool implot_loaded = g_implot_library.handle != nullptr;
-    bool implot3d_loaded = g_implot3d_library.handle != nullptr;
+    bool implot_loaded = g_implot != nullptr;
+    bool implot3d_loaded = g_implot3d != nullptr;
 
     if (ImGui::Checkbox("ImPlot", &implot_loaded))
     {
@@ -365,11 +279,11 @@ void DrawUi()
             LoadPlots(true, false);
             g_show_implot = true;
         }
-        else if (g_implot_library.handle != nullptr)
+        else if (g_implot != nullptr)
         {
-            g_implot.shutdown();
-            Unload(g_implot_library);
-            g_implot = PlotApi{};
+            distimgui_loader_plot_shutdown(g_implot);
+            distimgui_loader_plot_close(g_implot);
+            g_implot = nullptr;
             g_show_implot = false;
         }
     }
@@ -380,32 +294,32 @@ void DrawUi()
             LoadPlots(false, true);
             g_show_implot3d = true;
         }
-        else if (g_implot3d_library.handle != nullptr)
+        else if (g_implot3d != nullptr)
         {
-            g_implot3d.shutdown();
-            Unload(g_implot3d_library);
-            g_implot3d = PlotApi{};
+            distimgui_loader_plot_shutdown(g_implot3d);
+            distimgui_loader_plot_close(g_implot3d);
+            g_implot3d = nullptr;
             g_show_implot3d = false;
         }
     }
 
-    if (implot_loaded && g_implot.version != nullptr)
+    if (implot_loaded)
     {
-        ImGui::Text("implot: %s", g_implot.version());
+        ImGui::Text("%s: %s", distimgui_loader_plot_kind(g_implot), distimgui_loader_plot_version(g_implot));
     }
-    if (implot3d_loaded && g_implot3d.version != nullptr)
+    if (implot3d_loaded)
     {
-        ImGui::Text("implot3d: %s", g_implot3d.version());
+        ImGui::Text("%s: %s", distimgui_loader_plot_kind(g_implot3d), distimgui_loader_plot_version(g_implot3d));
     }
     ImGui::End();
 
-    if (g_show_implot && g_implot.demo != nullptr)
+    if (g_show_implot && g_implot != nullptr)
     {
-        g_implot.demo(1);
+        distimgui_loader_plot_demo(g_implot, 1);
     }
-    if (g_show_implot3d && g_implot3d.demo != nullptr)
+    if (g_show_implot3d && g_implot3d != nullptr)
     {
-        g_implot3d.demo(1);
+        distimgui_loader_plot_demo(g_implot3d, 1);
     }
 }
 
@@ -518,7 +432,7 @@ int main()
         distimgui_platform_new_frame();
         if (g_renderer_ready)
         {
-            g_renderer.new_frame();
+            distimgui_loader_renderer_new_frame(g_renderer);
         }
         ImGui::NewFrame();
         DrawUi();
@@ -543,7 +457,7 @@ int main()
                     g_device_context->OMSetRenderTargets(1, &g_render_target, nullptr);
                     g_device_context->ClearRenderTargetView(g_render_target, clear_color);
                 }
-                g_renderer.render_draw_data(ImGui::GetDrawData());
+                distimgui_loader_renderer_render_draw_data(g_renderer, ImGui::GetDrawData());
             }
 
             if (g_driver == Driver::OpenGl)

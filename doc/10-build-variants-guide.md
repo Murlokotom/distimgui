@@ -22,6 +22,21 @@ explains *how* to operate it.
 Rule of thumb: **V3** unless a DLL is required; **V4** when modules must ship separately; **V6** when
 the driver is the only thing that changes.
 
+## 1.1 Where the third-party sources come from
+
+The sources are not committed (ADR 0017). `cmake --preset ...` downloads the pinned Dear ImGui,
+ImPlot and ImPlot3D archives once, verifies their sha256 and caches them in `DISTIMGUI_VENDOR_CACHE`
+(default `<build>/_vendor`). Offline:
+
+```bash
+cmake -DDISTIMGUI_VENDOR_MODE=external \
+      -DDISTIMGUI_IMGUI_DIR=/src/imgui \
+      -DDISTIMGUI_IMPLOT_DIR=/src/implot \
+      -DDISTIMGUI_IMPLOT3D_DIR=/src/implot3d --preset mingw-debug
+```
+
+See [15-installation.md](15-installation.md) for every installation method.
+
 ## 2. Prerequisites
 
 | Requirement | Version | Notes |
@@ -258,7 +273,7 @@ Packaging-only targets: `dist_imgui` (V1/V2 bundle), `dist_imgui_dyn` (V2 loader
 ```cmake
 set(DISTIMGUI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(DISTIMGUI_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-add_subdirectory(third_party/distributed_imgui)
+add_subdirectory(external/distimgui)      # the checkout, wherever it lives
 
 add_executable(app main.cpp)
 target_link_libraries(app PRIVATE

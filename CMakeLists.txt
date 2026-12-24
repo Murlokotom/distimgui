@@ -420,6 +420,11 @@ if(DISTIMGUI_BUILD_TESTS)
         COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/scan_secrets.py"
                 --root "${PROJECT_SOURCE_DIR}")
 
+    # Documentation links must resolve and must not leave the project directory (agents/docs.md).
+    add_test(NAME doc_links
+        COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/check_links.py"
+                --root "${PROJECT_SOURCE_DIR}")
+
     # Every binary of this composition must use the shared C runtime (doc/02-abi-contract.md 5).
     distimgui_add_shared_crt_test(shared_crt
         dist_imgui_test_host_stb dist_imgui_test_host_freetype

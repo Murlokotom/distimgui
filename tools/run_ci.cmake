@@ -30,6 +30,12 @@ execute_process(
 if(NOT scan_result EQUAL 0)
     message(FATAL_ERROR "run_ci: the secrets scan found something (agents/secrets.md)")
 endif()
+execute_process(
+    COMMAND "${DISTIMGUI_PYTHON}" "${SOURCE_DIR}/tools/check_links.py" "--root" "${SOURCE_DIR}"
+    RESULT_VARIABLE link_result)
+if(NOT link_result EQUAL 0)
+    message(FATAL_ERROR "run_ci: documentation has broken links (agents/docs.md)")
+endif()
 
 set(FAILURES "")
 set(STEP_COUNT 0)

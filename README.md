@@ -148,6 +148,8 @@ window is behind another application or the machine is accessed remotely.
 
   The full rule, including what to do when something is found, is in `agents/secrets.md` in the
   maintainer workspace.
+- Documentation links are checked too: `python tools/check_links.py` fails on a missing file, a
+  missing heading anchor, or a relative link that leaves the project directory.
 
 ## License
 

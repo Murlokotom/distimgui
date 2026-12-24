@@ -414,6 +414,12 @@ if(DISTIMGUI_BUILD_TESTS)
     add_subdirectory(tests/header_contract)
     distimgui_add_vendor_integrity_test()
 
+    # Nothing that looks like a credential leaves this repository (agents/secrets.md).
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    add_test(NAME no_secrets
+        COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/scan_secrets.py"
+                --root "${PROJECT_SOURCE_DIR}")
+
     # Every binary of this composition must use the shared C runtime (doc/02-abi-contract.md 5).
     distimgui_add_shared_crt_test(shared_crt
         dist_imgui_test_host_stb dist_imgui_test_host_freetype

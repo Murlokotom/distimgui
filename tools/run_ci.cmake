@@ -19,6 +19,18 @@ if(NOT CXX_COMPILER)
     set(CXX_COMPILER "C:/msys64/ucrt64/bin/g++.exe")
 endif()
 
+# The publication gate runs first: a leaked credential must stop the run before anything else.
+find_program(DISTIMGUI_PYTHON NAMES python3 python)
+if(NOT DISTIMGUI_PYTHON)
+    message(FATAL_ERROR "run_ci: python is required for the secrets scan")
+endif()
+execute_process(
+    COMMAND "${DISTIMGUI_PYTHON}" "${SOURCE_DIR}/tools/scan_secrets.py" "--root" "${SOURCE_DIR}"
+    RESULT_VARIABLE scan_result)
+if(NOT scan_result EQUAL 0)
+    message(FATAL_ERROR "run_ci: the secrets scan found something (agents/secrets.md)")
+endif()
+
 set(FAILURES "")
 set(STEP_COUNT 0)
 set(PARITY_REFERENCE "")

@@ -127,9 +127,27 @@ window is behind another application or the machine is accessed remotely.
 
 ## Contributing
 
-Agent and contributor rules live one level up, in [../AGENTS.md](../AGENTS.md) and
-[../agents/](../agents/). Key rules: checkpoint every serious change in git, format with
-`.clang-format`, never use a static CRT.
+- Format with `.clang-format` (`clang-format --dry-run --Werror <files>`); CI enforces nothing else
+  about style.
+- Commit every serious change; keep `git status` clean before handing work over.
+- Never use a static CRT or a static `libstdc++`: modules share one runtime (see
+  [doc/02-abi-contract.md](doc/02-abi-contract.md)).
+- Public headers must stay C++11-clean; `tests/header_contract` is compiled at C++11 for that reason.
+- **Before pushing anywhere, scan for credentials:**
+
+  ```bash
+  python tools/scan_secrets.py --history
+  ```
+
+  The same check runs as the `no_secrets` CTest and as the first step of `tools/run_ci.cmake`. Enable
+  the pre-push hook once per clone:
+
+  ```bash
+  git config core.hooksPath .githooks
+  ```
+
+  The full rule, including what to do when something is found, is in `agents/secrets.md` in the
+  maintainer workspace.
 
 ## License
 

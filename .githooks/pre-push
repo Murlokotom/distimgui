@@ -1,0 +1,27 @@
+#!/bin/sh
+# Blocks a push that would publish credentials (agents/secrets.md, ADR 0017).
+#
+# Enable once per clone:
+#   git config core.hooksPath .githooks
+#
+# The check is the same script CI runs, so a local bypass is at least visible in the commit.
+
+set -e
+
+root=$(git rev-parse --show-toplevel)
+
+if command -v python3 >/dev/null 2>&1; then
+    python=python3
+elif command -v python >/dev/null 2>&1; then
+    python=python
+else
+    echo "pre-push: python not found, cannot scan for secrets" >&2
+    exit 1
+fi
+
+if ! "$python" "$root/tools/scan_secrets.py"; then
+    echo "" >&2
+    echo "push blocked: possible credentials in the tree." >&2
+    echo "Remove them (and rotate anything that was real), then push again." >&2
+    exit 1
+fi

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(distributed_imgui
-    VERSION 0.1.0
+    VERSION 0.1
     DESCRIPTION "Dear ImGui as independently buildable functional modules"
     LANGUAGES CXX)
 

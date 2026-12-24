@@ -37,9 +37,15 @@ function(run_step name)
         ERROR_VARIABLE error_output)
     if(NOT result EQUAL 0)
         message(STATUS "    FAILED (${result})")
-        if(error_output)
-            string(SUBSTRING "${error_output}" 0 600 snippet)
-            message(STATUS "    ${snippet}")
+        # Ninja and some tools write their diagnostics to stdout, so show both.
+        set(_report "${output}\n${error_output}")
+        string(LENGTH "${_report}" _report_length)
+        if(_report_length GREATER 1500)
+            math(EXPR _start "${_report_length} - 1500")
+            string(SUBSTRING "${_report}" ${_start} -1 _report)
+        endif()
+        if(_report)
+            message(STATUS "    ${_report}")
         endif()
         # A function's PARENT_SCOPE stops at the next function up, and run_step is called from
         # run_preset, so the failure would be lost. A global property survives every scope.

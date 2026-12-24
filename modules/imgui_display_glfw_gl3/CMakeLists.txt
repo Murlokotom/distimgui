@@ -11,4 +11,5 @@ distimgui_add_module(imgui_display_glfw_gl3
         imgui_platform_glfw
         imgui_renderer_gl3
         glfw
-        OpenGL::GL)
+        OpenGL::GL
+        opengl32)

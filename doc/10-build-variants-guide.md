@@ -305,6 +305,28 @@ g++ -std=c++20 -I include -I include/third_party/imgui app.cpp \
 The group resolves the core↔widgets cycle; without it the linker may not see core symbols when
 widgets references them.
 
+## 7.3b Display modules — no graphics headers in the application
+
+A display module owns the window, the context and the renderer:
+
+```c
+#include "dist/distimgui_display.h"
+distimgui_display* display = nullptr;
+distimgui_display_create(&desc, &display);
+while (distimgui_display_new_frame(display) == 0)
+{
+    ImGui::NewFrame();
+    /* your UI */
+    ImGui::Render();
+    distimgui_display_present(display);
+}
+distimgui_display_destroy(display);
+```
+
+Or let the module run the loop: `distimgui_display_run(display, ui_callback, user)`.
+Available: `imgui_display_glfw_gl3`, `imgui_display_win32_dx11`. The application includes neither
+OpenGL, Direct3D, GLFW nor Win32.
+
 ## 7.4 Loading modules at run time
 
 Link `DistImgui::dist_imgui_loader` (or `dist_imgui_loader` with `add_subdirectory`) and never call

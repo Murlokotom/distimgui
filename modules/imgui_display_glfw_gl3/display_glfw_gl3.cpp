@@ -5,6 +5,11 @@
 
 #include "imgui.h"
 
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+#include <GL/gl.h>
+
 struct distimgui_display
 {
     bool open;
@@ -109,6 +114,10 @@ extern "C" void distimgui_display_present(distimgui_display* display)
     distimgui_platform_get_framebuffer_size(&width, &height);
     if (width > 0 && height > 0)
     {
+        // The application cannot clear the framebuffer (it has no GL), so the display does it.
+        glViewport(0, 0, width, height);
+        glClearColor(0.08f, 0.08f, 0.10f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
         distimgui_renderer_render_draw_data(ImGui::GetDrawData());
         distimgui_platform_swap_buffers();
     }

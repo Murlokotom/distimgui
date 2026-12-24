@@ -30,10 +30,14 @@ Both usage styles are supported, as requested: explicit frames (`new_frame` → 
 `present`) and a module-owned loop (`run` with a UI callback). `frame` may be null, which is what
 the smoke test uses.
 
-The header contains no OpenGL, Direct3D, GLFW or Win32 type. Implemented today:
-`imgui_display_glfw_gl3` (window + GL context + GLFW platform + OpenGL3 renderer in one binary).
-`imgui_display_win32_dx11` is the next module of this kind; its implementation moves the device and
-swap-chain setup out of the demo.
+The header contains no OpenGL, Direct3D, GLFW or Win32 type. Implemented:
+
+- `imgui_display_glfw_gl3` — window + GL context + GLFW platform + OpenGL3 renderer;
+- `imgui_display_win32_dx11` — Win32 window + Direct3D 11 device and swap chain + Win32 platform +
+  DX11 renderer.
+
+Both are exercised by the same demo source (`examples/demo_display`), which includes only `dist/*`
+and `imgui.h`: `demo_display_smoke` and `demo_display_dx11_smoke`.
 
 Separate platform and renderer modules remain: an application that must embed Dear ImGui into its
 own window keeps building the frame loop by hand and needs their API.

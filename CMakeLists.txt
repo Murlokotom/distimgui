@@ -376,6 +376,7 @@ if(DISTIMGUI_ENABLE_INSTALL AND DISTIMGUI_INSTALLABLE)
             "${CMAKE_BINARY_DIR}/DistImguiConfigVersion.cmake"
             DESTINATION lib/cmake/DistImgui)
 
+        install(FILES "${PROJECT_SOURCE_DIR}/LICENSE" DESTINATION .)
         install(DIRECTORY include/ DESTINATION include)
         install(DIRECTORY "${DISTIMGUI_IMGUI_DIR}/" DESTINATION include/third_party/imgui
             FILES_MATCHING PATTERN "*.h")

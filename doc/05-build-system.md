@@ -68,14 +68,30 @@ The helper applies the contract:
 
 | Effect | Reason |
 |---|---|
-| `cxx_std_20`, `PUBLIC` include of `include/` | one language level for all modules |
+| `cxx_std_11` PUBLIC plus `CXX_STANDARD ${DISTIMGUI_CXX_STANDARD}` | C++11 is the contract floor, C++20 the default build (doc/13) |
+| `PUBLIC` include of `include/` | one header root for every consumer |
 | `SYSTEM PUBLIC` include of the vendored tree | upstream headers do not pollute our warning output |
 | `-Wall -Wextra -Wpedantic` on our code only | vendored sources get `-w` via `set_source_files_properties` |
-| generates `distimgui_info_<target>()` | every module exposes name, version and ABI hash |
-| links `dist_imgui_abi` | a single implementation of `distimgui_abi_hash()` |
+| generates `distimgui_info_<target>()` | identity: id, version, ABI hash, build fingerprint, capabilities (doc/12) |
+| generates `<target>_compat.h` | a wrong Dear ImGui is a compile error, in every composition |
+| links `dist_imgui_abi` | a single implementation of the ABI hash and the compatibility check |
 
 There is deliberately **no** global `include_directories`, `add_definitions` or `CMAKE_CXX_FLAGS`
 mutation: modules must stay independently configurable.
+
+### Compatibility and identity arguments
+
+```cmake
+distimgui_add_module(imgui_renderer_gl3
+    ...
+    MODULE_ID distimgui.renderer.gl3          # default: derived from the target name
+    COMPAT "imgui:19210:19399:2:2:docking:"   # min, max, ABI range, required, forbidden
+    CAPABILITIES "renderer.api=opengl3")
+```
+
+`COMPAT` defaults to the project range (`DISTIMGUI_IMGUI_MIN`/`MAX`) with the current ABI revision and
+the docking requirement. The generated header fails the build outside that range; the same data is
+exposed at run time for the loader.
 
 ## 5. ABI hash generation
 

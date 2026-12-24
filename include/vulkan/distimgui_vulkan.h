@@ -3,6 +3,10 @@
 /**
  * Vulkan renderer contract (ADR 0016).
  *
+ * This header lives outside include/dist on purpose: the generated facade forwards every function
+ * declared in dist/, and these two are provided by the Vulkan renderer module (a plugin in V5), not
+ * by the host runtime.
+ *
  * The renderer is an ordinary `imgui_renderer_*` module: `distimgui_renderer_init(void*)` receives a
  * `distimgui_vulkan_init`. Vulkan differs from OpenGL and Direct3D 11 in one way that the generic
  * contract cannot express: drawing needs a command buffer that the caller owns. The display module

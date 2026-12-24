@@ -8,7 +8,7 @@
 #include "dist/distimgui_display.h"
 #include "dist/distimgui_platform.h"
 #include "dist/distimgui_renderer.h"
-#include "dist/distimgui_renderer_vulkan.h"
+#include "vulkan/distimgui_vulkan.h"
 
 #include <GLFW/glfw3.h>
 #include <cstdio>

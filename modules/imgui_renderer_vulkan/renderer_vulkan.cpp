@@ -2,7 +2,7 @@
 
 #include "backends/imgui_impl_vulkan.h"
 #include "dist/distimgui_renderer.h"
-#include "dist/distimgui_renderer_vulkan.h"
+#include "vulkan/distimgui_vulkan.h"
 
 #include <cstdio>
 

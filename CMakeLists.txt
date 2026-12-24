@@ -133,13 +133,17 @@ endif()
 
 add_subdirectory(modules/dist_imgui_abi)
 
+# Host-side helpers (ADR 0009, ADR 0012): module loading and the widget tunnel client. They belong
+# to every composition, so they are added once, before packaging collects installable targets.
+add_subdirectory(src/loader)
+add_subdirectory(src/widget_tunnel)
+
 # --- V7: compile-time profile ----------------------------------------------------------------
 if(DISTIMGUI_PROFILE STREQUAL "minimal")
     add_subdirectory(modules/imgui_core)
     add_subdirectory(modules/imgui_widgets)
     add_subdirectory(modules/imgui_fonts_stb)
     add_subdirectory(modules/imgui_renderer_null)
-    add_subdirectory(src/loader)
     enable_testing()
     add_subdirectory(tests/profile_smoke)
     distimgui_add_shared_crt_test(shared_crt dist_imgui_profile_smoke)
@@ -158,7 +162,6 @@ if(DISTIMGUI_EXT_PLUGINS)
     add_subdirectory(modules/imgui_demo)
     add_subdirectory(modules/imgui_fonts_stb)
     add_subdirectory(modules/imgui_renderer_null)
-    add_subdirectory(src/loader)
 
     enable_testing()
     add_subdirectory(tests/external_plugin)
@@ -187,8 +190,6 @@ if(DISTIMGUI_V6)
     if(DISTIMGUI_BUILD_PLATFORM_GLFW)
         add_subdirectory(modules/imgui_platform_glfw)
     endif()
-
-    add_subdirectory(src/loader)
     enable_testing()
     add_subdirectory(examples/backend_switch_demo)
     if(DISTIMGUI_V6_PLUGINS)
@@ -214,7 +215,6 @@ if(DISTIMGUI_V5)
     add_subdirectory(modules/imgui_runtime_static)
 
     set(DISTIMGUI_V5_MODULES "libimgui_fonts_stb.dll,libimgui_demo.dll,libimgui_renderer_null.dll,libimgui_ext_implot.dll,libimgui_ext_implot3d.dll,libimgui_platform_glfw.dll,libimgui_renderer_gl3.dll,libimgui_platform_win32.dll,libimgui_renderer_dx11.dll,libimgui_display_glfw_gl3.dll")
-    add_subdirectory(src/loader)
     add_subdirectory(src/v5)
 
     enable_testing()
@@ -283,6 +283,8 @@ if(WIN32 AND NOT DISTIMGUI_MONOLITHIC)
         add_subdirectory(modules/imgui_renderer_dx11)
     endif()
 endif()
+
+add_subdirectory(modules/imgui_widgets_tunnel)
 
 enable_testing()
 
@@ -365,10 +367,9 @@ add_custom_target(variants
 
 enable_testing()
 
-add_subdirectory(src/loader)
-
 if(DISTIMGUI_BUILD_TESTS)
     add_subdirectory(tests/host)
+    add_subdirectory(tests/tunnel_parity)
 
     # Every binary of this composition must use the shared C runtime (doc/02-abi-contract.md 5).
     distimgui_add_shared_crt_test(shared_crt

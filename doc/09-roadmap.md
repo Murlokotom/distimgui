@@ -151,7 +151,7 @@ tunnel.
 | S8-1 | `dist_imgui_loader` with typed handles per module kind (ADR 0009) | done: hot-swap demo migrated, 560 → 436 lines |
 | S8-2 | display modules (ADR 0010): `glfw+gl3` and `win32+dx11`; `demo_display` has no GL/DX headers | done |
 | S8-3 | static build with external modules as DLLs (ADR 0011) | done: `external_plugin` test, 20 058 vertices through the plugin |
-| S8-4 | widget tunnel: name-based call dispatcher, prefix+defaults, `describe()` | planned |
+| S8-4 | widget tunnel (ADR 0012): 284 generated adapters, prefix+defaults, `describe()`, overloads; `tunnel_parity` hashes identical | done |
 | S8-5 | custom widget through the tunnel (gradient button) | planned |
 | S8-6 | documentation and CI for the new surface | planned |
 

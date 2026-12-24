@@ -362,6 +362,26 @@ Links ImGui statically, exports the runtime from the executable and builds ImPlo
 that import it. The application loads them with `distimgui_loader_plot_open()`; options:
 `DISTIMGUI_EXT_PLUGINS=ON`, `DISTIMGUI_EXT_PLUGINS_DLLS` for the second pass (ADR 0011).
 
+## 7.6 Calling widgets by name (S8-4)
+
+Link `dist_imgui_widget_tunnel` (client) and, for the Dear ImGui table, `imgui_widgets_tunnel`:
+
+```c
+distimgui_tunnel_register_imgui();          /* once, after ImGui::CreateContext */
+
+distimgui_call* call = distimgui_call_begin("imgui", "Checkbox");
+distimgui_call_push_str(call, "wireframe");
+distimgui_call_push_bool(call, &wireframe); /* in/out, the module writes it back */
+int changed = 0;
+distimgui_call_exec(call, &changed);
+distimgui_call_end(call);
+```
+
+Slots are positional, a prefix is enough (the rest comes from the header's defaults), arrays are one
+slot with a count, and `distimgui_call_describe()` reports kinds and arity. A custom widget library
+registers its own table with `distimgui_tunnel_register_module()`. Full contract:
+[11-widget-tunnel.md](11-widget-tunnel.md), ADR 0012.
+
 ## 8. Manual-testing switches
 
 | Variable | Where | Effect |

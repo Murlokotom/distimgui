@@ -25,6 +25,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [04-variants/v6-hybrid-renderer-plugins.md](04-variants/v6-hybrid-renderer-plugins.md) | Static runtime and periphery, renderers as plugins (implemented) | draft (S6) |
 | [04-variants/v7-compile-time-profiles.md](04-variants/v7-compile-time-profiles.md) | Compile-time profiles (implemented) | draft (S6) |
 | [03-facade.md](03-facade.md) | Dynamic facade generator: forwarders, table, coverage, limits | draft (S5) |
+| [11-widget-tunnel.md](11-widget-tunnel.md) | Widget call tunnel: slots, defaults, reflection, coverage | draft (S8) |
 | [04-variants/v3-monolithic-static.md](04-variants/v3-monolithic-static.md) | Monolithic static archives (implemented) | draft (S2) |
 | [06-modules/](06-modules/) | One file per functional module | draft (S2) |
 | [decisions/README.md](decisions/README.md) | Architecture Decision Records: rules and template | accepted |

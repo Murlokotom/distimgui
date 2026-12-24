@@ -177,6 +177,22 @@ silently ignore it.
   produced it.
 - A missing module, a hash mismatch, or a missing required symbol is a **hard failure**.
 
+## 10.1 Widget tunnel ABI
+
+The tunnel (ADR 0012, [11-widget-tunnel.md](11-widget-tunnel.md)) is a second, name-addressed entry
+point into a module. Its ABI is `distimgui_arg`/`distimgui_tunnel_entry` from
+`include/tunnel/distimgui_tunnel.h`:
+
+- no Dear ImGui type appears in it; `VEC2` is `float[2]`, `BUF` is `char*` plus a capacity;
+- a slot is `{kind, count, value, capacity}`; `value` is caller-owned storage, so the same slot is
+  input and output;
+- `distimgui_tunnel_entry` carries `{name, min_args, max_args, returns, kinds, adapter}`; the adapter
+  returns a `DISTIMGUI_CALL_*` status and writes the widget result to `int* result`;
+- both structures are plain C aggregates with fixed-width fields; adding a kind is an ABI change and
+  requires bumping `DISTIMGUI_ABI_VERSION`;
+- an adapter must validate the whole argument list before it calls anything, so a rejected overload
+  has no side effects.
+
 ## 11. Forbidden
 
 1. Compiling `imgui.cpp`/`imgui_draw.cpp`/`imgui_tables.cpp` into more than one module.

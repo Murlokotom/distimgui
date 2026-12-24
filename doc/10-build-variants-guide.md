@@ -394,6 +394,20 @@ distimgui_call_exec(call, &pressed);
 
 Full contract: [11-widget-tunnel.md](11-widget-tunnel.md), ADR 0012.
 
+## 7.7 Vulkan (S10, ADR 0016)
+
+```bash
+cmake --preset mingw-debug-vulkan      # DISTIMGUI_BUILD_RENDERER_VULKAN=ON
+cmake --build --preset mingw-debug-vulkan
+ctest --test-dir build/mingw-debug-vulkan -R vulkan
+```
+
+Needs the Vulkan loader and headers: `pacman -S mingw-w64-ucrt-x86_64-vulkan-devel`. Two modules are
+built: `imgui_renderer_vulkan` (for applications with their own swap chain, drawing through
+`distimgui_vulkan_render_draw_data(draw_data, command_buffer)`) and `imgui_display_glfw_vulkan` (the
+same two-call frame loop as every other display module). `examples/demo_display` gains a third
+executable, `demo_display_vulkan`, whose smoke test is skipped when no Vulkan device exists.
+
 ## 8. Manual-testing switches
 
 | Variable | Where | Effect |

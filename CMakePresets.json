@@ -110,6 +110,15 @@
       }
     },
     {
+      "name": "mingw-debug-vulkan",
+      "displayName": "MinGW-w64 GCC Debug, Vulkan renderer and display",
+      "inherits": "mingw-debug",
+      "binaryDir": "${sourceDir}/build/mingw-debug-vulkan",
+      "cacheVariables": {
+        "DISTIMGUI_BUILD_RENDERER_VULKAN": "ON"
+      }
+    },
+    {
       "name": "mingw-debug-v7",
       "displayName": "MinGW-w64 GCC Debug, V7 minimal profile",
       "inherits": "mingw-debug",
@@ -189,6 +198,10 @@
     {
       "name": "mingw-debug-std17",
       "configurePreset": "mingw-debug-std17"
+    },
+    {
+      "name": "mingw-debug-vulkan",
+      "configurePreset": "mingw-debug-vulkan"
     }
   ],
   "testPresets": [

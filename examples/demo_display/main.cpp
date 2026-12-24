@@ -73,7 +73,12 @@ int main()
     if (distimgui_display_create(&description, &display) != 0)
     {
         std::fprintf(stderr, "display module failed: %s\n", distimgui_loader_error());
+#if defined(DISTIMGUI_DEMO_OPTIONAL_DEVICE)
+        // No device of this kind on this machine: CTest reports SKIP_RETURN_CODE.
+        return 77;
+#else
         return 2;
+#endif
     }
 
     int status = 0;

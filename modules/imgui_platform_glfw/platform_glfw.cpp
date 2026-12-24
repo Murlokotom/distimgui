@@ -3,6 +3,9 @@
 #include "backends/imgui_impl_glfw.h"
 #include "dist/distimgui_platform.h"
 
+#if defined(DISTIMGUI_HAVE_VULKAN)
+#include <vulkan/vulkan.h>
+#endif
 #include <GLFW/glfw3.h>
 
 #if defined(_WIN32)
@@ -131,6 +134,27 @@ extern "C" int distimgui_platform_window_create(const distimgui_window_desc* des
         glfwSwapInterval(1);
     }
     return 0;
+}
+
+extern "C" int distimgui_platform_create_vulkan_surface(void* instance, void** out_surface)
+{
+#if defined(DISTIMGUI_HAVE_VULKAN)
+    if (g_owned_window == nullptr || instance == nullptr || out_surface == nullptr)
+    {
+        return 1;
+    }
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if (glfwCreateWindowSurface(reinterpret_cast<VkInstance>(instance), g_owned_window, nullptr, &surface) != VK_SUCCESS)
+    {
+        return 2;
+    }
+    *out_surface = reinterpret_cast<void*>(surface);
+    return 0;
+#else
+    (void)instance;
+    (void)out_surface;
+    return 3;
+#endif
 }
 
 extern "C" void* distimgui_platform_native_handle(void)

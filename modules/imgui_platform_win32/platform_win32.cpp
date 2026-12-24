@@ -5,6 +5,16 @@
 
 #include <windows.h>
 
+#if defined(DISTIMGUI_HAVE_VULKAN)
+#define VK_USE_PLATFORM_WIN32_KHR
+#include <vulkan/vulkan.h>
+#endif
+
+namespace
+{
+HWND g_window = nullptr;
+}
+
 // Upstream keeps this declaration inside an '#if 0' block on purpose (to avoid pulling <windows.h>
 // into the header); the host is expected to declare it. We do that here, once.
 extern LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
@@ -18,6 +28,7 @@ extern "C" int distimgui_platform_init(void* native_display, int install_callbac
     // The Win32 backend does not install callbacks itself: the host forwards its window messages
     // through distimgui_platform_handle_message(). The parameter is accepted for interface parity.
     (void)install_callbacks;
+    g_window = static_cast<HWND>(native_display);
     return ImGui_ImplWin32_Init(native_display) ? 0 : 2;
 }
 
@@ -78,7 +89,32 @@ extern "C" int distimgui_platform_window_create(const distimgui_window_desc* des
 
 extern "C" void* distimgui_platform_native_handle(void)
 {
-    return nullptr;
+    return g_window;
+}
+
+extern "C" int distimgui_platform_create_vulkan_surface(void* instance, void** out_surface)
+{
+#if defined(DISTIMGUI_HAVE_VULKAN)
+    if (g_window == nullptr || instance == nullptr || out_surface == nullptr)
+    {
+        return 1;
+    }
+    VkWin32SurfaceCreateInfoKHR create_info = {};
+    create_info.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
+    create_info.hinstance = GetModuleHandleW(nullptr);
+    create_info.hwnd = g_window;
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if (vkCreateWin32SurfaceKHR(reinterpret_cast<VkInstance>(instance), &create_info, nullptr, &surface) != VK_SUCCESS)
+    {
+        return 2;
+    }
+    *out_surface = reinterpret_cast<void*>(surface);
+    return 0;
+#else
+    (void)instance;
+    (void)out_surface;
+    return 3;
+#endif
 }
 
 extern "C" void distimgui_platform_window_destroy(void) {}

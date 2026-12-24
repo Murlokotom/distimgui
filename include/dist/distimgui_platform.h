@@ -29,6 +29,12 @@ extern "C"
     /* Native handle of that window (HWND on Win32), for renderers that need a surface. */
     void* distimgui_platform_native_handle(void);
 
+    /* Creates a Vulkan surface for the window this module owns or was given.
+     * `instance` is a VkInstance and `*out_surface` receives a VkSurfaceKHR, both as opaque
+     * pointers: the platform module includes Vulkan, the application does not.
+     * Returns 0 on success, non-zero when the platform has no window or no Vulkan support. */
+    int distimgui_platform_create_vulkan_surface(void* instance, void** out_surface);
+
     /* Destroys the window created above. The renderer and the context must be shut down first. */
     void distimgui_platform_window_destroy(void);
 

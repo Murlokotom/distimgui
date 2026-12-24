@@ -8,4 +8,5 @@ distimgui_add_module(imgui_platform_win32
     PUBLIC_LIBS
         imgui_core
     PRIVATE_LIBS
-        dwmapi)
+        dwmapi
+    CAPABILITIES "window.system=win32")

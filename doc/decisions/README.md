@@ -48,3 +48,4 @@ What else was considered and why it was rejected.
 | [0010](0010-display-module.md) | A display module hides the graphics stack | accepted |
 | [0011](0011-static-composition-with-external-plugins.md) | A static composition can still load external modules as DLLs | accepted |
 | [0012](0012-widget-call-tunnel.md) | Widgets are callable by name, without knowing their signatures | accepted |
+| [0013](0013-module-identity-and-compatibility.md) | Modules carry a stable identity and declare what they support | accepted |

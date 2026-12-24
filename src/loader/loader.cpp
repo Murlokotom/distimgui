@@ -3,22 +3,26 @@
 // One place that knows how to open a library, verify the ABI hash and resolve entry points, so that
 // applications never write LoadLibrary/GetProcAddress by hand.
 
+#include "dist/distimgui_module.h"
 #include "loader/distimgui_loader.h"
 
-#include "dist/distimgui_module.h"
-
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
+#include <dirent.h>
 #include <dlfcn.h>
 #endif
 
 struct distimgui_module
 {
     void* library;
+    const distimgui_module_info* info;
 };
 
 struct distimgui_fonts
@@ -111,12 +115,39 @@ void* SymbolNative(void* library, const char* name)
 #endif
 }
 
+// Every shared module exports its identity under this well-known name (ADR 0013). Plugins have no
+// identity: they are part of the host's image and report only their ABI hash.
+const distimgui_module_info* ModuleIdentity(void* library)
+{
+    typedef const distimgui_module_info* (*identity_fn)(void);
+    identity_fn getter = reinterpret_cast<identity_fn>(SymbolNative(library, "distimgui_module_identity"));
+    return getter != nullptr ? getter() : nullptr;
+}
+
+distimgui_compat_policy ParsePolicy(const char* text)
+{
+    if (text == nullptr)
+    {
+        return DISTIMGUI_COMPAT_EXACT;
+    }
+    if (std::strcmp(text, "range") == 0)
+    {
+        return DISTIMGUI_COMPAT_RANGE;
+    }
+    if (std::strcmp(text, "any") == 0)
+    {
+        return DISTIMGUI_COMPAT_ANY;
+    }
+    return DISTIMGUI_COMPAT_EXACT;
+}
+
+distimgui_compat_policy g_policy = ParsePolicy(std::getenv("DISTIMGUI_COMPAT_POLICY"));
+
 // Every module reports the ABI hash it was built for. Plugins that import the runtime report it
 // through distimgui_plugin_abi() instead, because an import cannot be re-exported.
 const char* ModuleAbiHash(void* library)
 {
-    const char* (*getter)() =
-        reinterpret_cast<const char* (*)()>(SymbolNative(library, "distimgui_abi_hash"));
+    const char* (*getter)() = reinterpret_cast<const char* (*)()>(SymbolNative(library, "distimgui_abi_hash"));
     if (getter == nullptr)
     {
         getter = reinterpret_cast<const char* (*)()>(SymbolNative(library, "distimgui_plugin_abi"));
@@ -124,7 +155,7 @@ const char* ModuleAbiHash(void* library)
     return getter != nullptr ? getter() : nullptr;
 }
 
-bool VerifyAbi(void* library, const char* path)
+bool VerifyExact(void* library, const char* path)
 {
     const char* actual = ModuleAbiHash(library);
     if (actual == nullptr)
@@ -135,15 +166,109 @@ bool VerifyAbi(void* library, const char* path)
     const char* expected = distimgui_abi_hash();
     if (std::strcmp(actual, expected) != 0)
     {
-        std::snprintf(g_error, sizeof(g_error), "ABI mismatch in '%s' (expected %.8s..., got %.8s...)", path, expected,
-                      actual);
+        std::snprintf(g_error, sizeof(g_error), "ABI mismatch in '%s' (expected %.8s..., got %.8s...)", path, expected, actual);
         return false;
     }
     return true;
 }
 
-template <typename T>
-bool ResolveInto(void* library, const char* name, T& target, const char* path)
+// The range policy asks the module what it was built to support instead of comparing hashes. It is
+// weaker by construction: Dear ImGui's context layout is not stable, so a module rebuilt against
+// another version is accepted only because the caller asked for that trade.
+bool VerifyRange(const distimgui_module_info* info, const char* path)
+{
+    if (info == nullptr)
+    {
+        SetErrorF("module declares no identity; the range policy needs one: %s", path);
+        return false;
+    }
+    bool saw_imgui = false;
+    for (uint32_t i = 0; i < info->compat_count; i++)
+    {
+        const distimgui_compat& compat = info->compat[i];
+        if (compat.dependency == nullptr || std::strcmp(compat.dependency, "imgui") != 0)
+        {
+            continue;
+        }
+        saw_imgui = true;
+        const char* reason = nullptr;
+        const int code = distimgui_compat_check(&compat, distimgui_imgui_version(), distimgui_abi_version(), distimgui_host_features(), &reason);
+        if (code != 0)
+        {
+            std::snprintf(g_error,
+                          sizeof(g_error),
+                          "incompatible module '%s' (%s): %s (module built for Dear ImGui %u..%u, host has %u)",
+                          path,
+                          info->module_id != nullptr ? info->module_id : "unknown",
+                          reason != nullptr ? reason : "compatibility check failed",
+                          compat.min_version,
+                          compat.max_version,
+                          distimgui_imgui_version());
+            return false;
+        }
+    }
+    if (!saw_imgui)
+    {
+        SetErrorF("module declares no Dear ImGui compatibility: %s", path);
+        return false;
+    }
+    return true;
+}
+
+bool VerifyModule(void* library, const distimgui_module_info* info, const char* path)
+{
+    switch (g_policy)
+    {
+        case DISTIMGUI_COMPAT_RANGE:
+            return VerifyRange(info, path);
+        case DISTIMGUI_COMPAT_ANY:
+            return true;
+        case DISTIMGUI_COMPAT_EXACT:
+        default:
+            return VerifyExact(library, path);
+    }
+}
+
+std::vector<std::string> ListSharedLibraries(const char* directory)
+{
+    std::vector<std::string> paths;
+    std::string prefix = directory != nullptr ? directory : ".";
+    if (!prefix.empty() && prefix.back() != '/' && prefix.back() != '\\')
+    {
+        prefix += '/';
+    }
+#if defined(_WIN32)
+    WIN32_FIND_DATAA entry;
+    HANDLE handle = FindFirstFileA((prefix + "*.dll").c_str(), &entry);
+    if (handle == INVALID_HANDLE_VALUE)
+    {
+        return paths;
+    }
+    do
+    {
+        paths.push_back(prefix + entry.cFileName);
+    } while (FindNextFileA(handle, &entry) != 0);
+    FindClose(handle);
+#else
+    DIR* dir = opendir(prefix.c_str());
+    if (dir == nullptr)
+    {
+        return paths;
+    }
+    while (dirent* entry = readdir(dir))
+    {
+        const std::string name = entry->d_name;
+        if (name.size() > 3 && name.compare(name.size() - 3, 3, ".so") == 0)
+        {
+            paths.push_back(prefix + name);
+        }
+    }
+    closedir(dir);
+#endif
+    return paths;
+}
+
+template <typename T> bool ResolveInto(void* library, const char* name, T& target, const char* path)
 {
     target = reinterpret_cast<T>(SymbolNative(library, name));
     if (target == nullptr)
@@ -153,7 +278,7 @@ bool ResolveInto(void* library, const char* name, T& target, const char* path)
     }
     return true;
 }
-} // namespace
+}  // namespace
 
 extern "C" const char* distimgui_loader_error(void)
 {
@@ -176,7 +301,8 @@ extern "C" distimgui_module* distimgui_loader_open(const char* path)
         SetErrorF("cannot open module: %s", path);
         return nullptr;
     }
-    if (!VerifyAbi(library, path))
+    const distimgui_module_info* info = ModuleIdentity(library);
+    if (!VerifyModule(library, info, path))
     {
         CloseNative(library);
         return nullptr;
@@ -184,7 +310,52 @@ extern "C" distimgui_module* distimgui_loader_open(const char* path)
 
     distimgui_module* module = new distimgui_module();
     module->library = library;
+    module->info = info;
     return module;
+}
+
+extern "C" distimgui_compat_policy distimgui_loader_policy(void)
+{
+    return g_policy;
+}
+
+extern "C" void distimgui_loader_set_policy(distimgui_compat_policy policy)
+{
+    if (policy == DISTIMGUI_COMPAT_EXACT || policy == DISTIMGUI_COMPAT_RANGE || policy == DISTIMGUI_COMPAT_ANY)
+    {
+        g_policy = policy;
+    }
+}
+
+extern "C" const distimgui_module_info* distimgui_loader_module_info(const distimgui_module* module)
+{
+    return module != nullptr ? module->info : nullptr;
+}
+
+extern "C" distimgui_module* distimgui_loader_open_by_id(const char* directory, const char* module_id)
+{
+    if (module_id == nullptr)
+    {
+        SetError("module id is null");
+        return nullptr;
+    }
+    const std::vector<std::string> candidates = ListSharedLibraries(directory);
+    for (const std::string& path : candidates)
+    {
+        distimgui_module* module = distimgui_loader_open(path.c_str());
+        if (module == nullptr)
+        {
+            // Not a compatible module; keep looking, the error names the last attempt.
+            continue;
+        }
+        if (module->info != nullptr && module->info->module_id != nullptr && std::strcmp(module->info->module_id, module_id) == 0)
+        {
+            return module;
+        }
+        distimgui_loader_close(module);
+    }
+    std::snprintf(g_error, sizeof(g_error), "no module with id '%s' in '%s'", module_id, directory != nullptr ? directory : ".");
+    return nullptr;
 }
 
 extern "C" void distimgui_loader_close(distimgui_module* module)
@@ -433,10 +604,8 @@ extern "C" distimgui_platform_handle* distimgui_loader_platform_open(const char*
         !ResolveInto(platform->base.library, "distimgui_platform_window_create", platform->window_create, path) ||
         !ResolveInto(platform->base.library, "distimgui_platform_native_handle", platform->native_handle, path) ||
         !ResolveInto(platform->base.library, "distimgui_platform_poll_events", platform->poll_events, path) ||
-        !ResolveInto(platform->base.library, "distimgui_platform_make_context_current", platform->make_context_current,
-                     path) ||
-        !ResolveInto(platform->base.library, "distimgui_platform_get_framebuffer_size", platform->get_framebuffer_size,
-                     path) ||
+        !ResolveInto(platform->base.library, "distimgui_platform_make_context_current", platform->make_context_current, path) ||
+        !ResolveInto(platform->base.library, "distimgui_platform_get_framebuffer_size", platform->get_framebuffer_size, path) ||
         !ResolveInto(platform->base.library, "distimgui_platform_swap_buffers", platform->swap_buffers, path) ||
         !ResolveInto(platform->base.library, "distimgui_platform_window_destroy", platform->window_destroy, path) ||
         !ResolveInto(platform->base.library, "distimgui_platform_shutdown", platform->shutdown, path))
@@ -447,8 +616,7 @@ extern "C" distimgui_platform_handle* distimgui_loader_platform_open(const char*
     return platform;
 }
 
-extern "C" int distimgui_loader_platform_init(distimgui_platform_handle* platform, void* native_display,
-                                              int install_callbacks)
+extern "C" int distimgui_loader_platform_init(distimgui_platform_handle* platform, void* native_display, int install_callbacks)
 {
     return platform != nullptr ? platform->init(native_display, install_callbacks) : 1;
 }
@@ -474,8 +642,8 @@ extern "C" void distimgui_loader_platform_update_windows(distimgui_platform_hand
     }
 }
 
-extern "C" int distimgui_loader_platform_handle_message(distimgui_platform_handle* platform, void* native_window,
-                                                        unsigned int message, uintptr_t wparam, intptr_t lparam)
+extern "C" int distimgui_loader_platform_handle_message(
+    distimgui_platform_handle* platform, void* native_window, unsigned int message, uintptr_t wparam, intptr_t lparam)
 {
     return platform != nullptr ? platform->handle_message(native_window, message, wparam, lparam) : 0;
 }
@@ -503,8 +671,7 @@ extern "C" void distimgui_loader_platform_make_context_current(distimgui_platfor
     }
 }
 
-extern "C" void distimgui_loader_platform_get_framebuffer_size(distimgui_platform_handle* platform, int* width,
-                                                               int* height)
+extern "C" void distimgui_loader_platform_get_framebuffer_size(distimgui_platform_handle* platform, int* width, int* height)
 {
     if (platform != nullptr)
     {

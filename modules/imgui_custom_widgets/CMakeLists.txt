@@ -8,7 +8,7 @@ add_library(imgui_custom_widgets STATIC custom_widgets.cpp)
 target_include_directories(imgui_custom_widgets
     PUBLIC "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>")
 target_include_directories(imgui_custom_widgets SYSTEM PRIVATE "${DISTIMGUI_VENDOR_DIR}")
-target_compile_features(imgui_custom_widgets PUBLIC cxx_std_20)
+target_compile_features(imgui_custom_widgets PUBLIC cxx_std_11)
 target_compile_options(imgui_custom_widgets PRIVATE -Wall -Wextra -Wpedantic)
 
 if(TARGET imgui_widgets)

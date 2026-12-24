@@ -8,4 +8,5 @@ distimgui_add_module(imgui_renderer_dx11
     PUBLIC_LIBS
         imgui_core
     PRIVATE_LIBS
-        d3d11 dxgi d3dcompiler)
+        d3d11 dxgi d3dcompiler
+    CAPABILITIES "renderer.api=d3d11")

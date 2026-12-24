@@ -8,4 +8,5 @@ distimgui_add_module(imgui_renderer_gl3
     PUBLIC_LIBS
         imgui_core
     PRIVATE_LIBS
-        OpenGL::GL)
+        OpenGL::GL
+    CAPABILITIES "renderer.api=opengl3")

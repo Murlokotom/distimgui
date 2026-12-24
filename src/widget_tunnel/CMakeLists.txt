@@ -7,7 +7,7 @@ add_library(dist_imgui_widget_tunnel STATIC tunnel.cpp registry.cpp)
 target_include_directories(dist_imgui_widget_tunnel
     PUBLIC "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
            "$<INSTALL_INTERFACE:include>")
-target_compile_features(dist_imgui_widget_tunnel PUBLIC cxx_std_20)
+target_compile_features(dist_imgui_widget_tunnel PUBLIC cxx_std_11)
 target_compile_options(dist_imgui_widget_tunnel PRIVATE -Wall -Wextra -Wpedantic)
 
 if(DISTIMGUI_ENABLE_INSTALL)

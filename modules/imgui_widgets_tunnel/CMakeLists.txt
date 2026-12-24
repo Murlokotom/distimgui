@@ -26,7 +26,7 @@ target_include_directories(imgui_widgets_tunnel
     PUBLIC "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
            "$<INSTALL_INTERFACE:include>")
 target_include_directories(imgui_widgets_tunnel SYSTEM PRIVATE "${DISTIMGUI_VENDOR_DIR}")
-target_compile_features(imgui_widgets_tunnel PUBLIC cxx_std_20)
+target_compile_features(imgui_widgets_tunnel PUBLIC cxx_std_11)
 target_compile_options(imgui_widgets_tunnel PRIVATE -Wall -Wextra)
 add_dependencies(imgui_widgets_tunnel distimgui_tunnel_table)
 

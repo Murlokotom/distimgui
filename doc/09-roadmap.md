@@ -155,6 +155,18 @@ tunnel.
 | S8-5 | custom widget through the tunnel: `GradientButton` in `imgui_custom_widgets`, `tunnel_custom` hashes identical | done |
 | S8-6 | documentation (ADR 0009-0012, `11-widget-tunnel.md`) and CI: the new tests run in every composition | done |
 
+## S10 — Identity, compatibility, standards, vendor modes (in progress)
+
+| Step | Deliverable | Status |
+|---|---|---|
+| S10-1 | module identity v2: `module_id`, build fingerprint, capabilities, `module_identities` test (ADR 0013) | done |
+| S10-2 | declared compatibility ranges, compile-time guards, loader policies `exact`/`range`/`any` | done |
+| S10-3 | `distimgui_loader_open_by_id` and `distimgui_loader_module_info` | done |
+| S10-4 | C++11/17/20 matrix (ADR 0015) | planned |
+| S10-5 | vendor modes `vendored|external|download`, integrity lock (ADR 0014) | planned |
+| S10-6 | compatibility matrix over Dear ImGui tags | planned |
+| S10-7 | Vulkan renderer and display module (ADR 0016) | planned |
+
 ## Open decisions
 
 | Topic | Needed by | Status |

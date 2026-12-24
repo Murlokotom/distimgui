@@ -6,4 +6,5 @@ distimgui_add_module(imgui_renderer_null
         renderer_null.cpp
         ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_null.cpp
     PUBLIC_LIBS
-        imgui_core)
+        imgui_core
+    CAPABILITIES "renderer.api=null")

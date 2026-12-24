@@ -5,4 +5,5 @@ distimgui_add_module(imgui_fonts_stb
     SOURCES
         fonts_stb.cpp
     PUBLIC_LIBS
-        imgui_core)
+        imgui_core
+    CAPABILITIES "fonts.rasterizer=stb")

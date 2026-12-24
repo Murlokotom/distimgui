@@ -8,4 +8,5 @@ distimgui_add_module(imgui_platform_glfw
     PUBLIC_LIBS
         imgui_core
     PRIVATE_LIBS
-        glfw)
+        glfw
+    CAPABILITIES "window.system=glfw")

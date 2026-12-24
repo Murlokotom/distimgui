@@ -303,7 +303,7 @@ int CheckAbi()
     for (const distimgui_module_info* info : modules)
     {
         const bool matches = std::strcmp(info->abi_hash, reference) == 0;
-        std::printf("%-24s %-8s %s %s\n", info->name, info->version, info->abi_hash, matches ? "ok" : "MISMATCH");
+        std::printf("%-32s %-10s %-10u %s %s\n", info->module_id, info->module_version, info->built_imgui_version, info->abi_hash, matches ? "ok" : "MISMATCH");
         if (!matches)
         {
             status = 1;

@@ -10,4 +10,5 @@ distimgui_add_module(imgui_fonts_freetype
     PUBLIC_LIBS
         imgui_core
     PRIVATE_LIBS
-        Freetype::Freetype)
+        Freetype::Freetype
+    CAPABILITIES "fonts.rasterizer=freetype")

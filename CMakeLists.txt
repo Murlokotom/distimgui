@@ -5,8 +5,7 @@ project(distributed_imgui
     DESCRIPTION "Dear ImGui as independently buildable functional modules"
     LANGUAGES CXX)
 
-# Must match DISTIMGUI_ABI_VERSION in include/dist/distimgui_module.h
-set(DISTIMGUI_ABI_VERSION 1)
+# DISTIMGUI_ABI_VERSION is read from include/dist/distimgui_module.h (cmake/DistImguiModule.cmake).
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -87,6 +86,10 @@ set(DISTIMGUI_BUNDLE_FONT "stb" CACHE STRING "Font rasterizer inside the monolit
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(DistImguiModule)
 
+# The build standard is a choice (ADR 0015); the interface requirement stays C++11.
+set(CMAKE_CXX_STANDARD ${DISTIMGUI_CXX_STANDARD})
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 distimgui_compute_abi_hash()
 
 # V2/V5 facade: headers with forwarders + the typed API table, generated from the real headers.
@@ -144,8 +147,10 @@ if(DISTIMGUI_PROFILE STREQUAL "minimal")
     add_subdirectory(modules/imgui_widgets)
     add_subdirectory(modules/imgui_fonts_stb)
     add_subdirectory(modules/imgui_renderer_null)
+    distimgui_add_manifest()
     enable_testing()
     add_subdirectory(tests/profile_smoke)
+    add_subdirectory(tests/module_identities)
     distimgui_add_shared_crt_test(shared_crt dist_imgui_profile_smoke)
     return()
 endif()
@@ -287,6 +292,8 @@ endif()
 add_subdirectory(modules/imgui_widgets_tunnel)
 add_subdirectory(modules/imgui_custom_widgets)
 
+distimgui_add_manifest()
+
 enable_testing()
 
 if(DISTIMGUI_BUILD_EXAMPLES AND DISTIMGUI_BUILD_PLATFORM_GLFW AND DISTIMGUI_BUILD_RENDERER_GL3)
@@ -340,11 +347,11 @@ if(DISTIMGUI_ENABLE_INSTALL AND DISTIMGUI_INSTALLABLE)
             DESTINATION lib/cmake/DistImgui)
 
         install(DIRECTORY include/ DESTINATION include)
-        install(DIRECTORY third_party/imgui/ DESTINATION include/third_party/imgui
+        install(DIRECTORY "${DISTIMGUI_IMGUI_DIR}/" DESTINATION include/third_party/imgui
             FILES_MATCHING PATTERN "*.h")
-        install(DIRECTORY third_party/implot/ DESTINATION include/third_party/implot
+        install(DIRECTORY "${DISTIMGUI_IMPLOT_DIR}/" DESTINATION include/third_party/implot
             FILES_MATCHING PATTERN "*.h")
-        install(DIRECTORY third_party/implot3d/ DESTINATION include/third_party/implot3d
+        install(DIRECTORY "${DISTIMGUI_IMPLOT3D_DIR}/" DESTINATION include/third_party/implot3d
             FILES_MATCHING PATTERN "*.h")
 
         set(CPACK_PACKAGE_NAME "distimgui-${DISTIMGUI_VARIANT_NAME}")
@@ -372,6 +379,7 @@ if(DISTIMGUI_BUILD_TESTS)
     add_subdirectory(tests/host)
     add_subdirectory(tests/tunnel_parity)
     add_subdirectory(tests/tunnel_custom)
+    add_subdirectory(tests/module_identities)
 
     # Every binary of this composition must use the shared C runtime (doc/02-abi-contract.md 5).
     distimgui_add_shared_crt_test(shared_crt

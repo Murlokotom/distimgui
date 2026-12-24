@@ -12,4 +12,5 @@ distimgui_add_module(imgui_display_glfw_gl3
         imgui_renderer_gl3
         glfw
         OpenGL::GL
-        opengl32)
+        opengl32
+    CAPABILITIES "display.stack=glfw+opengl3")

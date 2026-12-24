@@ -12,7 +12,8 @@ distimgui_add_module(imgui_ext_implot
         imgui_core
         imgui_demo
     DEFINES
-        IMGUI_DEFINE_MATH_OPERATORS)
+        IMGUI_DEFINE_MATH_OPERATORS
+    CAPABILITIES "plot.library=implot")
 
 target_include_directories(imgui_ext_implot SYSTEM PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/implot>

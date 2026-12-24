@@ -27,6 +27,19 @@ import sys
 
 from clang import cindex
 
+# These are provided by dist_imgui_abi inside every image (the application, every module, every
+# plugin), not by the loaded library: forwarding them through the API table would make each image
+# reach its own copy through a symbol it does not own. They stay plain declarations.
+SUPPORT_FUNCTIONS = {
+    "distimgui_abi_hash",
+    "distimgui_abi_version",
+    "distimgui_build_profile",
+    "distimgui_imgui_version",
+    "distimgui_host_features",
+    "distimgui_compat_check",
+    "distimgui_module_identity",
+}
+
 # Trailing attribute macros (IM_FMTARGS(...), IM_FMTLIST(...)) are valid on declarations but not
 # on definitions in GCC, so they are dropped from the generated forwarders.
 TRAILING_ATTRIBUTE = re.compile(r"\s+IM_[A-Z0-9_]+(\([^()]*\))?\s*$")
@@ -143,6 +156,9 @@ def collect(tu, header_path, source):
             continue
         if cursor.is_definition():
             skipped.append((cursor.spelling, "has a body (no forwarding needed)"))
+            continue
+        if cursor.spelling in SUPPORT_FUNCTIONS:
+            skipped.append((cursor.spelling, "provided by dist_imgui_abi in every image"))
             continue
         if cursor.kind == cindex.CursorKind.CXX_METHOD and cursor.semantic_parent.kind not in CLASS_KINDS:
             skipped.append((cursor.spelling, "method outside a class"))

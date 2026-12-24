@@ -15,10 +15,32 @@
 
 #include <stdint.h>
 
+#include "dist/distimgui_module.h"
+
 #ifdef __cplusplus
 extern "C"
 {
 #endif
+
+    /* How strictly a module is checked when it is opened (ADR 0013).
+     *
+     * EXACT (default) compares the ABI hash: the module must be built from exactly the same Dear
+     * ImGui headers and the same build profile. This is the only policy that guarantees a shared
+     * ImGuiContext layout.
+     * RANGE checks the module's declared compatibility instead (version range, ABI revision and
+     * required features). It accepts a module rebuilt against another supported version; use it in
+     * experiments, not in production.
+     * ANY skips all checks. Debugging only. */
+    typedef enum distimgui_compat_policy
+    {
+        DISTIMGUI_COMPAT_EXACT = 0,
+        DISTIMGUI_COMPAT_RANGE = 1,
+        DISTIMGUI_COMPAT_ANY = 2,
+    } distimgui_compat_policy;
+
+    /* Reader of DISTIMGUI_COMPAT_POLICY ("exact" / "range" / "any"); EXACT when unset. */
+    distimgui_compat_policy distimgui_loader_policy(void);
+    void distimgui_loader_set_policy(distimgui_compat_policy policy);
 
     typedef struct distimgui_module distimgui_module;
     typedef struct distimgui_fonts distimgui_fonts;
@@ -37,6 +59,15 @@ extern "C"
 
     /* Raw symbol lookup, for cases the typed handles below do not cover. */
     void* distimgui_loader_symbol(const distimgui_module* module, const char* name);
+
+    /* Identity of an opened module. Never NULL for a valid handle; the fields are empty when the
+     * module exports no distimgui_module_info (a plugin built against the host runtime). */
+    const distimgui_module_info* distimgui_loader_module_info(const distimgui_module* module);
+
+    /* Opens the module whose module_id is `module_id`, looking through the shared libraries of
+     * `directory` (the current directory when NULL). The file name is not part of the contract:
+     * "distimgui.renderer.gl3" finds libimgui_renderer_gl3.dll. */
+    distimgui_module* distimgui_loader_open_by_id(const char* directory, const char* module_id);
 
     /* ------------------------------------------------------------------ fonts */
 

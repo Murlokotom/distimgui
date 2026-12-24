@@ -26,6 +26,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [04-variants/v7-compile-time-profiles.md](04-variants/v7-compile-time-profiles.md) | Compile-time profiles (implemented) | draft (S6) |
 | [03-facade.md](03-facade.md) | Dynamic facade generator: forwarders, table, coverage, limits | draft (S5) |
 | [11-widget-tunnel.md](11-widget-tunnel.md) | Widget call tunnel: slots, defaults, reflection, coverage | draft (S8) |
+| [12-module-identity-and-compatibility.md](12-module-identity-and-compatibility.md) | Module ids, build fingerprint, declared ranges, loader policies | draft (S10) |
 | [04-variants/v3-monolithic-static.md](04-variants/v3-monolithic-static.md) | Monolithic static archives (implemented) | draft (S2) |
 | [06-modules/](06-modules/) | One file per functional module | draft (S2) |
 | [decisions/README.md](decisions/README.md) | Architecture Decision Records: rules and template | accepted |

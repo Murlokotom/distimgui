@@ -453,7 +453,7 @@ distributed_imgui/
 ├── cmake/                      module helper, ABI hash, .def generator, CRT check, package config
 ├── include/                    contract headers (dist/, dyn/, v5/)
 ├── modules/<module>/           one standalone CMake project per functional module
-├── third_party/                vendored imgui, fonts, implot, implot3d
+├── third_party/                our test font only; imgui/implot/implot3d are downloaded or external
 ├── tests/                      golden host, package consumer, profile smoke
 ├── examples/                   demo app (GLFW/GL3), demo app (Win32/DX11), hot-swap demo
 ├── tools/                      facade generator, V5/V6 bootstrap, CI, .def generator

@@ -174,6 +174,15 @@ All ten steps are done and measured: identity and ranges (ADR 0013), the C++ sta
 1.92.9b and 1.93.1, and Vulkan (ADR 0016). The remaining stage is the Linux port (S9), which needs a
 WSL2 distribution.
 
+## S11 — Publication preparation
+
+| Step | Deliverable | Status |
+|---|---|---|
+| S11-1 | third-party trees leave the repository; `download` becomes the default (ADR 0017) | done |
+| S11-2 | `template/`: an out-of-tree module with visual elements, its tunnel table and a display app | done |
+| S11-3 | `doc/15-installation.md` and a package check of the template in CI | done |
+| S11-4 | fix the package config that skipped `find_dependency` (the exported targets referenced OpenGL without it) | done |
+
 ## Open decisions
 
 | Topic | Needed by | Status |

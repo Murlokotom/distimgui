@@ -66,7 +66,7 @@ target_link_libraries(app PRIVATE imgui_core imgui_widgets imgui_fonts_stb imgui
 Manually:
 
 ```bash
-g++ -std=c++20 -I distributed_imgui/include -I distributed_imgui/third_party/imgui \
+g++ -std=c++20 -I distributed_imgui/include -I "$DISTIMGUI_IMGUI_DIR" \
     main.cpp -Wl,--start-group libimgui_core.a libimgui_widgets.a -Wl,--end-group \
     libimgui_fonts_stb.a libimgui_renderer_null.a libdist_imgui_abi.a -o app
 ```

@@ -7,6 +7,10 @@
 # The tree that invoked the script is not rebuilt (that would deadlock the outer build); it is only
 # installed, because it has just been built.
 
+# One download for every preset: the archives are pinned and verified, so sharing the cache
+# between build trees is safe (ADR 0017).
+set(ENV{DISTIMGUI_VENDOR_CACHE} "${SOURCE_DIR}/build/_vendor-cache")
+
 if(NOT SOURCE_DIR)
     message(FATAL_ERROR "SOURCE_DIR is required")
 endif()

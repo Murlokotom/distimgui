@@ -27,8 +27,7 @@ distributed_imgui/
 ├── cmake/DistImguiModule.cmake ABI hash generation + module registration
 ├── include/dist/               the module contract headers (ABI, fonts, platform, renderer)
 ├── modules/<module>/           one standalone CMake project per functional module
-├── third_party/imgui/          vendored Dear ImGui subset (VENDOR.md)
-├── third_party/fonts/          vendored test font (VENDOR.md)
+├── third_party/fonts/          test font (VENDOR.md, verified by vendor.lock)
 ├── tests/host/                 variant-agnostic golden demo host
 ├── tests/golden/<module>/      committed baselines
 ├── examples/demo_app/          interactive demo, installed per variant into exec/<variant>/
@@ -60,7 +59,7 @@ Every module is a static library created through one helper:
 ```cmake
 distimgui_add_module(imgui_widgets
     NAME imgui_widgets
-    SOURCES ${DISTIMGUI_VENDOR_DIR}/imgui_widgets.cpp
+    SOURCES ${DISTIMGUI_IMGUI_DIR}/imgui_widgets.cpp
     PUBLIC_LIBS imgui_core)
 ```
 
@@ -125,6 +124,12 @@ why resolution lives at top level.
 
 | Option | Default | Effect |
 |---|---|---|
+| `DISTIMGUI_VENDOR_MODE` | `download` | `download`, `external` or `vendored` (ADR 0017) |
+| `DISTIMGUI_VENDOR_CACHE` | `<build>/_vendor` | where pinned archives are cached |
+| `DISTIMGUI_IMGUI_DIR`, `DISTIMGUI_IMPLOT_DIR`, `DISTIMGUI_IMPLOT3D_DIR` | `third_party/*` | the three source roots |
+| `DISTIMGUI_CXX_STANDARD` | 20 | build standard; the contract floor is 11 (doc/13) |
+| `DISTIMGUI_BUILD_RENDERER_VULKAN` | OFF | Vulkan renderer and display (ADR 0016) |
+| `DISTIMGUI_BUILD_EXT` | ON | ImPlot and ImPlot3D modules |
 | `DISTIMGUI_BUILD_TESTS` | ON | builds `tests/host` and registers CTest tests |
 | `DISTIMGUI_BUILD_EXAMPLES` | ON | builds the GLFW example |
 | `DISTIMGUI_BUILD_PLATFORM_GLFW` | ON | builds `imgui_platform_glfw` |
@@ -145,7 +150,9 @@ configure-time failure, not a warning.
 
 ## 8. Vendoring
 
-- Everything under `third_party/` is copied verbatim, with a `VENDOR.md` recording origin, tag,
+- Dear ImGui, ImPlot and ImPlot3D are **not** committed (ADR 0017): the default configure fetches
+  the pinned archives of `cmake/vendor_pins.cmake` into `DISTIMGUI_VENDOR_CACHE`. Everything that
+  remains under `third_party/` is copied verbatim, with a `VENDOR.md` recording origin, tag,
   commit and the reason each file is present.
 - Nothing is downloaded at build time; `FetchContent` is forbidden (`../agents/dependencies.md` §6).
 - `third_party/` is excluded from `clang-format` via `.clang-format-ignore`.
@@ -180,7 +187,7 @@ cpack --config build/mingw-debug/CPackConfig.cmake      # ZIP named by variant
 
 ```
 <prefix>/
-├── include/            dist/, third_party/imgui, third_party/implot{,3d}
+├── include/            dist/, tunnel/, loader/, vulkan/, third_party/{imgui,implot,implot3d}
 ├── lib/                module archives (or DLLs + import libraries)
 └── lib/cmake/DistImgui/
     ├── DistImguiConfig.cmake

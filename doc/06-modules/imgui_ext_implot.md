@@ -6,7 +6,8 @@ Status: draft (S6, implemented)
 ImPlot 1.1 as an independent module: it draws plots and has its own context.
 
 ## Sources
-`third_party/implot/` (`implot.cpp`, `implot_items.cpp`, `implot_demo.cpp`, headers) plus the thin
+the ImPlot tree (`DISTIMGUI_IMPLOT_DIR`, fetched by default; `implot.cpp`, `implot_items.cpp`,
+`implot_demo.cpp`, headers) plus the thin
 wrapper `modules/imgui_ext_implot/ext_implot.cpp`.
 
 ## Public API

@@ -47,10 +47,15 @@ Start at [doc/README.md](doc/README.md). For configuration, build, install and c
 ## Quick start
 
 ```bash
-cmake --preset mingw-debug
+cmake --preset mingw-debug          # downloads the pinned Dear ImGui/ImPlot/ImPlot3D archives once
 cmake --build --preset mingw-debug
 ctest --preset mingw-debug
 ```
+
+The third-party sources are not committed: the configure step fetches the pinned archives and verifies
+their sha256 (ADR 0017). To build offline, point `DISTIMGUI_VENDOR_MODE=external` at a checkout, or
+pre-fill `DISTIMGUI_VENDOR_CACHE`. All installation methods are described in
+[doc/15-installation.md](doc/15-installation.md).
 
 ## Verification
 

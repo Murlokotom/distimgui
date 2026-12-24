@@ -17,7 +17,16 @@ endif()
 set(DISTIMGUI_IMGUI_DIR "${PROJECT_SOURCE_DIR}/third_party/imgui" CACHE PATH "Dear ImGui tree")
 set(DISTIMGUI_IMPLOT_DIR "${PROJECT_SOURCE_DIR}/third_party/implot" CACHE PATH "ImPlot tree")
 set(DISTIMGUI_IMPLOT3D_DIR "${PROJECT_SOURCE_DIR}/third_party/implot3d" CACHE PATH "ImPlot3D tree")
-set(DISTIMGUI_VENDOR_MODE "vendored" CACHE STRING "vendored | external | download")
+# Sources are not committed (ADR 0017): the default fetches the pinned archives at configure time.
+# `external` points the roots at an existing checkout, `vendored` reads third_party/ when a source
+# archive of this project is shipped with the trees in place.
+set(_distimgui_vendor_cache_default "$ENV{DISTIMGUI_VENDOR_CACHE}")
+if(NOT _distimgui_vendor_cache_default)
+    set(_distimgui_vendor_cache_default "${CMAKE_BINARY_DIR}/_vendor")
+endif()
+set(DISTIMGUI_VENDOR_CACHE "${_distimgui_vendor_cache_default}" CACHE PATH
+    "Where downloaded third-party archives are cached")
+set(DISTIMGUI_VENDOR_MODE "download" CACHE STRING "download | external | vendored")
 
 # Compatibility this project declares for the versions of Dear ImGui it is tested against.
 # The matrix in tools/verify_compat.cmake proves the range; do not widen it without running it.
@@ -39,7 +48,7 @@ function(distimgui_fetch_vendor lib out_dir)
         message(FATAL_ERROR "distimgui: no pin for ${lib} in cmake/vendor_pins.cmake")
     endif()
 
-    set(_cache "${CMAKE_BINARY_DIR}/_vendor/${lib}")
+    set(_cache "${DISTIMGUI_VENDOR_CACHE}/${lib}")
     set(_zip "${_cache}/${lib}.zip")
     file(MAKE_DIRECTORY "${_cache}")
 
@@ -97,8 +106,15 @@ elseif(DISTIMGUI_VENDOR_MODE STREQUAL "external")
                                 "DISTIMGUI_${_key}_DIR does not contain ${_header}")
         endif()
     endforeach()
-elseif(NOT DISTIMGUI_VENDOR_MODE STREQUAL "vendored")
-    message(FATAL_ERROR "distimgui: DISTIMGUI_VENDOR_MODE must be vendored, external or download")
+elseif(DISTIMGUI_VENDOR_MODE STREQUAL "vendored")
+    if(NOT EXISTS "${DISTIMGUI_IMGUI_DIR}/imgui.h")
+        message(FATAL_ERROR
+            "distimgui: DISTIMGUI_VENDOR_MODE=vendored but ${DISTIMGUI_IMGUI_DIR}/imgui.h is missing. "
+            "The sources are not committed (ADR 0017): use -DDISTIMGUI_VENDOR_MODE=download (default), "
+            "or point DISTIMGUI_IMGUI_DIR/IMPLOT_DIR/IMPLOT3D_DIR at a checkout.")
+    endif()
+else()
+    message(FATAL_ERROR "distimgui: DISTIMGUI_VENDOR_MODE must be download, external or vendored")
 endif()
 
 # The former single root, kept as an alias so old command lines keep working.

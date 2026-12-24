@@ -68,7 +68,7 @@ target_link_libraries(app PRIVATE <dist>/lib/libdist_imgui.dll.a)
 Manual link (MinGW):
 
 ```bash
-g++ -std=c++20 -I include -I third_party/imgui main.cpp -L . -ldist_imgui -o app.exe
+g++ -std=c++20 -I include -I include/third_party/imgui main.cpp -L . -ldist_imgui -o app.exe
 ```
 
 Ship `libdist_imgui.dll` next to `app.exe` (or on `PATH`).

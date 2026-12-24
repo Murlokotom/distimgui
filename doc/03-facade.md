@@ -106,7 +106,7 @@ changes. Manual run:
 
 ```bash
 python tools/gen_facade.py --clang-lib C:/msys64/ucrt64/bin \
-    --out build/facade --vendor third_party/imgui --dist include/dist \
+    --out build/facade --vendor "$DISTIMGUI_IMGUI_DIR" --dist include/dist \
     --abi-hash <abi-hash>
 ```
 

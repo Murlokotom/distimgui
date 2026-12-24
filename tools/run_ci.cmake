@@ -8,8 +8,15 @@
 #
 # Exit code: 0 only when every step passed.
 
+# One download for every preset: the archives are pinned and verified, so sharing the cache
+# between build trees is safe (ADR 0017).
+set(ENV{DISTIMGUI_VENDOR_CACHE} "${SOURCE_DIR}/build/_vendor-cache")
+
 if(NOT SOURCE_DIR)
     message(FATAL_ERROR "SOURCE_DIR is required")
+endif()
+if(NOT CXX_COMPILER)
+    set(CXX_COMPILER "C:/msys64/ucrt64/bin/g++.exe")
 endif()
 
 set(FAILURES "")
@@ -131,6 +138,24 @@ if(NOT SKIP_PACKAGE)
         -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe)
     run_step("package: build consumer" "${CMAKE_COMMAND}" --build "${SOURCE_DIR}/build/ci-consumer")
     run_step("package: run consumer" "${SOURCE_DIR}/build/ci-consumer/consumer.exe")
+endif()
+
+# ---------------------------------------------------------------------------------------------
+# The template is a separate project: it is installed a package, then built against that prefix only.
+if(NOT SKIP_TEMPLATE)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}"
+            "-DSOURCE_DIR=${SOURCE_DIR}"
+            "-DBUILD_DIR=${SOURCE_DIR}/build/ci-template"
+            "-DCXX_COMPILER=${CXX_COMPILER}"
+            -P "${SOURCE_DIR}/tools/check_template.cmake"
+        RESULT_VARIABLE result)
+    if(result EQUAL 0)
+        message(STATUS "==> template: ok")
+    else()
+        message(STATUS "==> template: FAILED (${result})")
+        set(FAILURES "${FAILURES}template: build or smoke test failed (${result})\n")
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------------------------

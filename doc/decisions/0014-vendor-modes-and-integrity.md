@@ -1,6 +1,6 @@
 # 0014. Third-party sources: one mode, one lock, no edits
 
-Status: accepted
+Status: accepted; the default mode is superseded by [ADR 0017](0017-sources-are-downloaded.md)
 Date: 2026-12-24
 
 ## Context

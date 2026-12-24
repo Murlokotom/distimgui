@@ -126,4 +126,4 @@ in `doc/14-compatibility-matrix.md`. A range may only be widened after that run.
 | `module_identities` | ids are unique, the hash matches, `cxx_standard` matches the build, every declared range accepts the Dear ImGui in use, `open_by_id` works (V4) |
 | `abi_*` | modules agree with each other on the hash |
 | `golden_*` | the drawn output is unchanged |
-| `vendor_integrity` | the vendored trees are byte-identical to the pinned upstream |
+| `vendor_integrity` | the files we do keep in `third_party/` match `vendor.lock`; the downloaded trees match their archive hashes |

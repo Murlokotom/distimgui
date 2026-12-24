@@ -102,6 +102,25 @@ if(DISTIMGUI_V2 OR DISTIMGUI_V5)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     set(DISTIMGUI_FACADE_DIR "${CMAKE_BINARY_DIR}/facade")
     file(GLOB DISTIMGUI_DIST_HEADERS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/dist/*.h")
+
+    # Ninja does not rebuild an output when only the command line changed, and the header list is part
+    # of that command line. A removed or added dist header therefore has to invalidate the generated
+    # facade explicitly; otherwise the stale table keeps including a header that no longer exists.
+    set(_facade_signature "")
+    foreach(_header IN LISTS DISTIMGUI_DIST_HEADERS)
+        string(APPEND _facade_signature "${_header}\n")
+    endforeach()
+    set(_facade_stamp "${DISTIMGUI_FACADE_DIR}/inputs.txt")
+    set(_facade_previous "")
+    if(EXISTS "${_facade_stamp}")
+        file(READ "${_facade_stamp}" _facade_previous)
+    endif()
+    if(NOT _facade_previous STREQUAL _facade_signature)
+        file(REMOVE_RECURSE "${DISTIMGUI_FACADE_DIR}")
+        file(MAKE_DIRECTORY "${DISTIMGUI_FACADE_DIR}")
+        file(WRITE "${_facade_stamp}" "${_facade_signature}")
+    endif()
+
     set(_facade_outputs
         "${DISTIMGUI_FACADE_DIR}/distimgui_api_table.h"
         "${DISTIMGUI_FACADE_DIR}/distimgui_api_table.cpp"

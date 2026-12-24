@@ -16,7 +16,7 @@
 #include "dist/distimgui_fonts.h"
 #include "dist/distimgui_module.h"
 #include "dist/distimgui_platform.h"
-#include "dist/distimgui_loader.h"
+#include "loader/distimgui_loader.h"
 #include "dist/distimgui_renderer_dx11.h"
 
 #include <d3d11.h>

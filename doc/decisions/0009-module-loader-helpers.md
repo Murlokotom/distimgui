@@ -19,7 +19,7 @@ which turns a version mismatch into a crash inside a driver call instead of a cl
 
 ## Decision
 
-The project ships `dist_imgui_loader` (ADR-visible API in `include/dist/distimgui_loader.h`):
+The project ships `dist_imgui_loader` (ADR-visible API in `include/loader/distimgui_loader.h`):
 
 - one generic `distimgui_loader_open/close/symbol` that opens a library and **verifies the ABI hash**
   (accepting both `distimgui_abi_hash` from a module that defines it and `distimgui_plugin_abi` from

@@ -126,3 +126,12 @@ distimgui_v5_plugin(imgui_fonts_freetype imgui_fonts_freetype
         ${PROJECT_SOURCE_DIR}/modules/imgui_fonts_freetype/fonts_freetype.cpp
         ${DISTIMGUI_VENDOR_DIR}/misc/freetype/imgui_freetype.cpp)
 target_link_libraries(imgui_fonts_freetype PRIVATE Freetype::Freetype)
+# A display module as a plugin: window, GL context, platform and renderer in one binary (ADR 0010).
+distimgui_v5_plugin(imgui_display_glfw_gl3 imgui_display_glfw_gl3
+    SOURCES
+        ${PROJECT_SOURCE_DIR}/modules/imgui_display_glfw_gl3/display_glfw_gl3.cpp
+        ${PROJECT_SOURCE_DIR}/modules/imgui_platform_glfw/platform_glfw.cpp
+        ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_glfw.cpp
+        ${PROJECT_SOURCE_DIR}/modules/imgui_renderer_gl3/renderer_gl3.cpp
+        ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_opengl3.cpp)
+target_link_libraries(imgui_display_glfw_gl3 PRIVATE glfw OpenGL::GL "${DISTIMGUI_V5_IMPORT_LIB}" dist_imgui_abi)

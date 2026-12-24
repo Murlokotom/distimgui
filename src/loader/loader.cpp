@@ -3,7 +3,7 @@
 // One place that knows how to open a library, verify the ABI hash and resolve entry points, so that
 // applications never write LoadLibrary/GetProcAddress by hand.
 
-#include "dist/distimgui_loader.h"
+#include "loader/distimgui_loader.h"
 
 #include "dist/distimgui_module.h"
 

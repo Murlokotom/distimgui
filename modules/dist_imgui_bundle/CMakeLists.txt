@@ -22,6 +22,7 @@ set(_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_platform_glfw/platform_glfw.cpp
     ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_glfw.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_renderer_gl3/renderer_gl3.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_display_glfw_gl3/display_glfw_gl3.cpp
     ${DISTIMGUI_VENDOR_DIR}/backends/imgui_impl_opengl3.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../imgui_ext_implot/ext_implot.cpp
     ${PROJECT_SOURCE_DIR}/third_party/implot/implot.cpp

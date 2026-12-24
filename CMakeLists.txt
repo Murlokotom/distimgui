@@ -185,8 +185,7 @@ if(DISTIMGUI_V5)
 
     add_subdirectory(modules/imgui_runtime_static)
 
-    set(DISTIMGUI_V5_MODULES "libimgui_fonts_stb.dll,libimgui_demo.dll,libimgui_renderer_null.dll,libimgui_ext_implot.dll,libimgui_ext_implot3d.dll,libimgui_platform_glfw.dll,libimgui_renderer_gl3.dll,libimgui_platform_win32.dll,libimgui_renderer_dx11.dll")
-    add_subdirectory(src/loader)
+    set(DISTIMGUI_V5_MODULES "libimgui_fonts_stb.dll,libimgui_demo.dll,libimgui_renderer_null.dll,libimgui_ext_implot.dll,libimgui_ext_implot3d.dll,libimgui_platform_glfw.dll,libimgui_renderer_gl3.dll,libimgui_platform_win32.dll,libimgui_renderer_dx11.dll,libimgui_display_glfw_gl3.dll")
     add_subdirectory(src/loader)
     add_subdirectory(src/v5)
 
@@ -227,6 +226,9 @@ endif()
 
 if(NOT DISTIMGUI_MONOLITHIC)
     add_subdirectory(modules/imgui_demo)
+    if(DISTIMGUI_BUILD_PLATFORM_GLFW AND DISTIMGUI_BUILD_RENDERER_GL3)
+        add_subdirectory(modules/imgui_display_glfw_gl3)
+    endif()
     add_subdirectory(modules/imgui_fonts_stb)
     add_subdirectory(modules/imgui_fonts_freetype)
     add_subdirectory(modules/imgui_renderer_null)
@@ -251,8 +253,13 @@ if(WIN32 AND NOT DISTIMGUI_MONOLITHIC)
     endif()
 endif()
 
+enable_testing()
+
 if(DISTIMGUI_BUILD_EXAMPLES AND DISTIMGUI_BUILD_PLATFORM_GLFW AND DISTIMGUI_BUILD_RENDERER_GL3)
     add_subdirectory(examples/demo_app)
+    if(NOT DISTIMGUI_MONOLITHIC)
+        add_subdirectory(examples/demo_display)
+    endif()
 endif()
 
 if(WIN32 AND DISTIMGUI_BUILD_EXAMPLES AND DISTIMGUI_BUILD_DEMO_DX11

@@ -311,7 +311,7 @@ Link `DistImgui::dist_imgui_loader` (or `dist_imgui_loader` with `add_subdirecto
 `LoadLibrary`/`dlopen` yourself:
 
 ```c
-#include "dist/distimgui_loader.h"
+#include "loader/distimgui_loader.h"
 
 distimgui_fonts* fonts = distimgui_loader_fonts_open("libimgui_fonts_freetype.dll");
 if (fonts == nullptr) { fprintf(stderr, "%s\n", distimgui_loader_error()); return 1; }

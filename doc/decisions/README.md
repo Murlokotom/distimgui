@@ -45,3 +45,4 @@ What else was considered and why it was rejected.
 | [0007](0007-v5-symbol-export-and-bootstrap.md) | V5 needs an explicit symbol export and a two-pass bootstrap | accepted |
 | [0008](0008-platform-owns-the-window.md) | The platform module owns the window | accepted |
 | [0009](0009-module-loader-helpers.md) | Module loading is a library helper, not application code | accepted |
+| [0010](0010-display-module.md) | A display module hides the graphics stack | accepted |

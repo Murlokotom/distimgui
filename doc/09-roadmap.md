@@ -149,7 +149,7 @@ tunnel.
 | Step | Deliverable | Status |
 |---|---|---|
 | S8-1 | `dist_imgui_loader` with typed handles per module kind (ADR 0009) | done: hot-swap demo migrated, 560 → 436 lines |
-| S8-2 | display modules (`glfw+gl3`, `win32+dx11`), demo without GL/DX headers | planned |
+| S8-2 | display modules (ADR 0010): `glfw+gl3` done, `win32+dx11` remaining; `demo_display` has no GL/DX headers | partial |
 | S8-3 | static build with external modules as DLLs (export from the executable) | planned |
 | S8-4 | widget tunnel: name-based call dispatcher, prefix+defaults, `describe()` | planned |
 | S8-5 | custom widget through the tunnel (gradient button) | planned |

@@ -167,6 +167,13 @@ tunnel.
 | S10-6 | compatibility matrix: 1.92.1, 1.92.9b, 1.93.1 pass; 1.92.0 and 1.91.9b rejected with a clear error | done |
 | S10-7 | Vulkan renderer and display module (ADR 0016): `demo_display_vulkan_smoke` renders on a real device | done |
 
+### S10 outcome
+
+All ten steps are done and measured: identity and ranges (ADR 0013), the C++ standard matrix
+(ADR 0015), vendor modes and the integrity lock (ADR 0014), the compatibility matrix over 1.92.1,
+1.92.9b and 1.93.1, and Vulkan (ADR 0016). The remaining stage is the Linux port (S9), which needs a
+WSL2 distribution.
+
 ## Open decisions
 
 | Topic | Needed by | Status |

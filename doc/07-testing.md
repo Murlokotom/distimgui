@@ -114,6 +114,12 @@ a key press (frames 40/42) and text input (frame 60). Every event goes through
 | Test | Scope | Gate |
 |---|---|---|
 | `abi_*` | all loaded modules report the same ABI hash | every commit |
+| `module_identities` | ids are unique, the build fingerprint is filled, every declared range accepts the Dear ImGui in use, `open_by_id` finds a module by id (V4) | every commit |
+| `header_contract` | the public headers compile at C++11 and the ABI structs keep their layout | every commit |
+| `vendor_integrity` | `third_party/**` is byte-identical to `vendor.lock` | every commit (vendored mode) |
+| `tunnel_parity`, `tunnel_custom` | the tunnelled UI hashes identically to direct calls | every commit |
+| `demo_display_*_smoke` | glfw+gl3, win32+dx11 and glfw+vulkan create a window and present frames | every commit; Vulkan skips without a device |
+| `compat` | the sources build and pass their structural tests against older Dear ImGui tags | before widening a range (doc/14) |
 | `golden_*` | strict hash vs baseline | every commit |
 | `parity` | all variants of one toolchain produce identical hashes | from S6 |
 | `negative` | wrong ABI hash → refusal with a clear error | loaders (V2, V4, V5) |

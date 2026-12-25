@@ -280,6 +280,25 @@ process:
 Staging: E-1 broker + widget calls over shared memory (the gauge plugin drawn through IPC with the
 same hash); E-2 renderer and display over IPC; E-3 crash/restart tests and optional sandboxing.
 
+**E-1 is implemented** (Windows):
+
+- `src/broker` — `distimgui_broker.exe`: loads the isolated widget plugin with `dist_imgui_loader`,
+  serves its host services through a shim (drawing is buffered as commands; cursor, invisible
+  button, text metrics, colour and textures are INTERACT round trips to the host) and forwards
+  calls by name through the broker's own tunnel registry.
+- `include/host/distimgui_broker_protocol.h` — fixed-size POD wire format (call with typed args by
+  value, interaction request/reply, drawing commands, response) in one 64 KiB shared-memory block
+  and two named events.
+- `include/host/distimgui_broker.h`, `src/broker_client` — host client: starts the broker, answers
+  its interaction queries against the host's Dear ImGui and replays the returned commands through
+  the host services.
+- `tests/broker_gauge` — the host draws the gauge directly for 8 frames, then calls the plugin in
+  the broker process for 8 frames: `broker: process 21640 (host 28732)`, hashes `0a61aa8b` both.
+
+Limits of E-1: widget calls only (renderer/display over IPC is E-2), in/out scalar arguments are not
+written back yet, clip-rect calls are round trips interleaved with buffered commands (the gauge does
+not use them), and the broker is not restarted after a crash.
+
 ## 10. Status and what remains
 
 Done (0.2, stages A+B+C+D): host services table v2 (memory, log, tunnel, capabilities, widget host,

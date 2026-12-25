@@ -128,6 +128,7 @@ a key press (frames 40/42) and text input (frame 60). Every event goes through
 | `isolated_renderer_gl3_no_host_imports` | the GL3 plugin's import table names no host library | every commit |
 | `isolated_display_glfw_gl3` | an isolated display plugin (window + input + GL3 renderer) drives the frame protocol in a host that links neither GLFW nor OpenGL | every commit |
 | `isolated_display_glfw_gl3_no_host_imports` | the display plugin's import table names no host library | every commit |
+| `broker_gauge` | the gauge plugin runs in a separate broker process and draws the same pixels as the host's own gauge (`0a61aa8b`) | every commit (Windows) |
 | `golden_*` | strict hash vs baseline | every commit |
 | `parity` | all variants of one toolchain produce identical hashes | from S6 |
 | `negative` | wrong ABI hash → refusal with a clear error | loaders (V2, V4, V5) |

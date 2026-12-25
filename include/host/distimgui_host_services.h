@@ -11,6 +11,7 @@
  * sees them.
  */
 
+#include "host/distimgui_draw_data.h"
 #include "host/distimgui_host.h"
 
 #ifdef __cplusplus
@@ -31,6 +32,10 @@ extern "C"
 
     /* Releases every host texture and forgets the caps. For tests and orderly shutdown. */
     void distimgui_host_services_reset(void);
+
+    /* Fills a C mirror of the last ImGui::Render() output for an isolated renderer plugin. All
+     * pointers in `out` are host memory, valid until the next NewFrame. Returns 0 on success. */
+    int distimgui_host_services_capture_frame(distimgui_draw_data* out);
 
 #ifdef __cplusplus
 }

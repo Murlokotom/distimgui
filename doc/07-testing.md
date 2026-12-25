@@ -122,6 +122,8 @@ a key press (frames 40/42) and text input (frame 60). Every event goes through
 | `compat` | the sources build and pass their structural tests against older Dear ImGui tags | before widening a range (doc/14) |
 | `isolated_plugin` | an isolated plugin (no ImGui header, no host imports) loads, refuses a host without its texture format, and hashes identically to the host's own drawing | every commit |
 | `isolated_plugin_no_host_imports` | the plugin's import table names no host, distimgui or imgui library | every commit |
+| `isolated_renderer` | the C frame mirror handed to an isolated renderer digests identically to ImDrawData, texture pixels included | every commit |
+| `isolated_renderer_no_host_imports` | the renderer plugin's import table names no host library | every commit |
 | `golden_*` | strict hash vs baseline | every commit |
 | `parity` | all variants of one toolchain produce identical hashes | from S6 |
 | `negative` | wrong ABI hash → refusal with a clear error | loaders (V2, V4, V5) |

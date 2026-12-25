@@ -150,17 +150,51 @@ texture through the host. Tests (`ctest -R isolated`):
 Measured: GCC 16.2 host + Clang 23.1 plugin, same `f012db32`; plugin imports only `KERNEL32.dll`,
 `api-ms-win-crt-*.dll` and `libwinpthread-1.dll`.
 
-## 7. Status and what remains
+## 7. Isolated renderer plugins
 
-Done (0.2, stage A+B): host services table, plugin descriptor and JSON manifest, loader support,
-isolated widget plugin example, capability negotiation with textures, C++ SDK, tests, foreign
-compiler check.
+A renderer plugin owns the graphics API and includes no Dear ImGui header. The host hands it a C
+mirror of the rendered frame, `include/host/distimgui_draw_data.h`:
+
+```c
+typedef struct distimgui_draw_data {
+    const distimgui_draw_list* lists;   uint32_t list_count;
+    const distimgui_texture_update* textures; uint32_t texture_count;
+    float display_pos[2], display_size[2], framebuffer_scale[2];
+} distimgui_draw_data;
+```
+
+- each list carries vertices (`pos[2]`, `uv[2]`, `color`), indices (16 or 32 bit, `index_size`),
+  and commands (`elem_count`, offsets, `clip_rect`, opaque `texture_key`, `has_callback`);
+- each texture update says create / update / destroy with format, size and full pixel data, keyed
+  by the same `texture_key` the commands use;
+- user callbacks are host function pointers and cannot be called by a foreign plugin: a command
+  with `has_callback != 0` is not renderable by an isolated renderer.
+
+The host fills it with `distimgui_host_services_capture_frame()` right after `ImGui::Render()`;
+all pointers are host memory valid until the next frame. The plugin contract is
+`include/host/distimgui_renderer_plugin.h` (symbol `distimgui_renderer_export_v1`:
+`init(host, native_params)`, `shutdown`, `new_frame`, `render_draw_data(state, &mirror)`,
+`manifest_json`), loaded through `distimgui_loader_renderer_plugin_open/_init/_render/_close`.
+
+Verified headlessly (`tests/isolated_renderer`): a record renderer plugin, compiled without any
+Dear ImGui header, digests the mirror and writes it to a file; the host computes the same digest
+from `ImDrawData` and the texture list. The digests are equal (`bfd30646`), including the first
+frame's font-atlas and user-texture pixel data.
+
+A real graphics backend (GL3) as an isolated renderer is the next step: it is an implementation of
+`render_draw_data` over the same mirror.
+
+## 8. Status and what remains
+
+Done (0.2, stages A+B+C-1): host services table, plugin descriptor and JSON manifest, loader
+support, isolated widget plugin example, capability negotiation with textures, C++ SDK, tests,
+foreign compiler check; the frame mirror, the renderer plugin contract and the record renderer
+parity test.
 
 Planned:
 
-- **C** — isolated renderer: a C mirror of the frame (`distimgui_draw_data`: vertices, indices,
-  commands, texture update notifications) so a GL3/DX11/Vulkan renderer can be an isolated plugin
-  that includes no `imgui.h`.
+- **C-2** — an isolated GL3 renderer plugin drawing the same mirror, with pixel parity against the
+  in-tree renderer.
 - **D** — isolated display: input services in the table and a frame protocol
   (`begin_frame`/`present`) so a window+context plugin needs no Dear ImGui either.
 - **E** — process isolation, if an untrusted plugin is ever required.

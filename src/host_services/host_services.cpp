@@ -1,6 +1,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 
+#include "host/distimgui_draw_data.h"
 #include "host/distimgui_host.h"
 #include "host/distimgui_host_services.h"
 #include "tunnel/distimgui_tunnel.h"
@@ -428,6 +429,122 @@ void ReleasePendingTextures()
     }
 }
 
+/* ------------------------------------------------------------------ frame capture for renderer plugins */
+
+struct FrameStorage
+{
+    std::vector<distimgui_draw_list> lists;
+    std::vector<distimgui_draw_cmd> cmds;
+    std::vector<distimgui_texture_update> textures;
+};
+
+FrameStorage g_frame;
+
+void CaptureFrame(distimgui_draw_data* out)
+{
+    if (out == nullptr)
+    {
+        return;
+    }
+    const uint32_t requested = out->struct_size != 0 ? out->struct_size : sizeof(*out);
+    g_frame.lists.clear();
+    g_frame.cmds.clear();
+    g_frame.textures.clear();
+
+    ImDrawData* draw_data = ImGui::GetCurrentContext() != nullptr ? ImGui::GetDrawData() : nullptr;
+    if (draw_data != nullptr)
+    {
+        uint32_t total_commands = 0;
+        for (int list_index = 0; list_index < draw_data->CmdLists.Size; list_index++)
+        {
+            total_commands += static_cast<uint32_t>(draw_data->CmdLists[list_index]->CmdBuffer.Size);
+        }
+        g_frame.lists.reserve(static_cast<size_t>(draw_data->CmdLists.Size));
+        g_frame.cmds.reserve(total_commands);
+
+        for (int list_index = 0; list_index < draw_data->CmdLists.Size; list_index++)
+        {
+            const ImDrawList* list = draw_data->CmdLists[list_index];
+            const size_t command_base = g_frame.cmds.size();
+            for (int command_index = 0; command_index < list->CmdBuffer.Size; command_index++)
+            {
+                const ImDrawCmd& source = list->CmdBuffer[command_index];
+                distimgui_draw_cmd command = {};
+                command.elem_count = source.ElemCount;
+                command.vtx_offset = source.VtxOffset;
+                command.idx_offset = source.IdxOffset;
+                command.clip_rect[0] = source.ClipRect.x;
+                command.clip_rect[1] = source.ClipRect.y;
+                command.clip_rect[2] = source.ClipRect.z;
+                command.clip_rect[3] = source.ClipRect.w;
+                command.texture_key = source.TexRef._TexData != nullptr ? static_cast<uint64_t>(reinterpret_cast<uintptr_t>(source.TexRef._TexData))
+                                                                        : static_cast<uint64_t>(source.TexRef._TexID);
+                command.has_callback = source.UserCallback != nullptr ? 1u : 0u;
+                g_frame.cmds.push_back(command);
+            }
+            distimgui_draw_list entry = {};
+            entry.verts = reinterpret_cast<const distimgui_draw_vert*>(list->VtxBuffer.Data);
+            entry.vertex_count = static_cast<uint32_t>(list->VtxBuffer.Size);
+            entry.indices = reinterpret_cast<const uint8_t*>(list->IdxBuffer.Data);
+            entry.index_count = static_cast<uint32_t>(list->IdxBuffer.Size);
+            entry.index_size = static_cast<uint32_t>(sizeof(ImDrawIdx));
+            entry.cmds = g_frame.cmds.empty() ? nullptr : &g_frame.cmds[command_base];
+            entry.cmd_count = static_cast<uint32_t>(list->CmdBuffer.Size);
+            g_frame.lists.push_back(entry);
+        }
+
+        const ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
+        for (int index = 0; index < platform_io.Textures.Size; index++)
+        {
+            ImTextureData* tex = platform_io.Textures[index];
+            if (tex == nullptr || tex->Status == ImTextureStatus_OK)
+            {
+                continue;
+            }
+            distimgui_texture_update update = {};
+            if (tex->Status == ImTextureStatus_WantCreate)
+            {
+                update.status = DISTIMGUI_TEXTURE_WANT_CREATE;
+            }
+            else if (tex->Status == ImTextureStatus_WantUpdates)
+            {
+                update.status = DISTIMGUI_TEXTURE_WANT_UPDATES;
+            }
+            else
+            {
+                update.status = DISTIMGUI_TEXTURE_WANT_DESTROY;
+            }
+            update.format = tex->Format == ImTextureFormat_Alpha8 ? DISTIMGUI_TEXTURE_ALPHA8 : DISTIMGUI_TEXTURE_RGBA32;
+            update.width = static_cast<uint32_t>(tex->Width);
+            update.height = static_cast<uint32_t>(tex->Height);
+            update.key = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(tex));
+            if (update.status != DISTIMGUI_TEXTURE_WANT_DESTROY)
+            {
+                update.pixels = tex->Pixels;
+                update.pixels_size = static_cast<uint32_t>(tex->GetSizeInBytes());
+            }
+            g_frame.textures.push_back(update);
+        }
+    }
+
+    distimgui_draw_data result = {};
+    result.struct_size = sizeof(result);
+    result.lists = g_frame.lists.empty() ? nullptr : g_frame.lists.data();
+    result.list_count = static_cast<uint32_t>(g_frame.lists.size());
+    result.textures = g_frame.textures.empty() ? nullptr : g_frame.textures.data();
+    result.texture_count = static_cast<uint32_t>(g_frame.textures.size());
+    if (draw_data != nullptr)
+    {
+        result.display_pos[0] = draw_data->DisplayPos.x;
+        result.display_pos[1] = draw_data->DisplayPos.y;
+        result.display_size[0] = draw_data->DisplaySize.x;
+        result.display_size[1] = draw_data->DisplaySize.y;
+        result.framebuffer_scale[0] = draw_data->FramebufferScale.x;
+        result.framebuffer_scale[1] = draw_data->FramebufferScale.y;
+    }
+    std::memcpy(out, &result, requested < sizeof(result) ? requested : sizeof(result));
+}
+
 const distimgui_host_services g_services = {
     sizeof(distimgui_host_services),
     DISTIMGUI_HOST_SERVICES_VERSION,
@@ -487,6 +604,16 @@ extern "C" void distimgui_host_services_set_render_caps(const distimgui_render_c
 extern "C" void distimgui_host_services_poll(void)
 {
     ReleasePendingTextures();
+}
+
+extern "C" int distimgui_host_services_capture_frame(distimgui_draw_data* out)
+{
+    if (out == nullptr)
+    {
+        return 1;
+    }
+    CaptureFrame(out);
+    return 0;
 }
 
 extern "C" void distimgui_host_services_reset(void)

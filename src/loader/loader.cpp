@@ -740,8 +740,7 @@ extern "C" distimgui_plugin_handle* distimgui_loader_plugin_open(const char* pat
         return nullptr;
     }
     typedef const distimgui_plugin_export* (*plugin_export_fn)(void);
-    plugin_export_fn export_fn =
-        reinterpret_cast<plugin_export_fn>(SymbolNative(library, DISTIMGUI_PLUGIN_EXPORT_SYMBOL));
+    plugin_export_fn export_fn = reinterpret_cast<plugin_export_fn>(SymbolNative(library, DISTIMGUI_PLUGIN_EXPORT_SYMBOL));
     const distimgui_plugin_export* export_table = export_fn != nullptr ? export_fn() : nullptr;
     if (export_table == nullptr)
     {
@@ -756,13 +755,15 @@ extern "C" distimgui_plugin_handle* distimgui_loader_plugin_open(const char* pat
         CloseNative(library);
         return nullptr;
     }
-    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min ||
-        DISTIMGUI_HOST_SERVICES_VERSION > export_table->services_max)
+    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || DISTIMGUI_HOST_SERVICES_VERSION > export_table->services_max)
     {
-        std::snprintf(g_error, sizeof(g_error),
+        std::snprintf(g_error,
+                      sizeof(g_error),
                       "plugin '%s' needs host services %u..%u, this host provides %u",
                       export_table->module_id != nullptr ? export_table->module_id : path,
-                      export_table->services_min, export_table->services_max, DISTIMGUI_HOST_SERVICES_VERSION);
+                      export_table->services_min,
+                      export_table->services_max,
+                      DISTIMGUI_HOST_SERVICES_VERSION);
         CloseNative(library);
         return nullptr;
     }
@@ -817,8 +818,7 @@ extern "C" const char* distimgui_loader_plugin_manifest(const distimgui_plugin_h
     return manifest != nullptr ? manifest : "";
 }
 
-extern "C" int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin, const distimgui_host_services* host,
-                                                const char** reason)
+extern "C" int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin, const distimgui_host_services* host, const char** reason)
 {
     if (reason != nullptr)
     {
@@ -832,8 +832,8 @@ extern "C" int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin,
         }
         return DISTIMGUI_PLUGIN_ERROR;
     }
-    if (host == nullptr || host->struct_size < sizeof(distimgui_host_services) ||
-        host->version < plugin->export_table->services_min || host->version > plugin->export_table->services_max)
+    if (host == nullptr || host->struct_size < sizeof(distimgui_host_services) || host->version < plugin->export_table->services_min ||
+        host->version > plugin->export_table->services_max)
     {
         plugin->info.state = 2;
         std::snprintf(plugin->reason, sizeof(plugin->reason), "host services table is missing or incompatible");
@@ -859,8 +859,7 @@ extern "C" int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin,
     {
         plugin->state = nullptr;
         plugin->info.state = 2;
-        std::snprintf(plugin->reason, sizeof(plugin->reason), "%s",
-                      plugin_reason != nullptr ? plugin_reason : "plugin refused to start");
+        std::snprintf(plugin->reason, sizeof(plugin->reason), "%s", plugin_reason != nullptr ? plugin_reason : "plugin refused to start");
         plugin->info.last_reason = plugin->reason;
         if (reason != nullptr)
         {
@@ -893,4 +892,138 @@ extern "C" void distimgui_loader_plugin_shutdown(distimgui_plugin_handle* plugin
     plugin->state = nullptr;
     plugin->initialised = false;
     plugin->info.state = 0;
+}
+
+// ---------------------------------------------------------------------------------------------
+// isolated renderer plugins (ADR 0018)
+
+struct distimgui_renderer_plugin_handle
+{
+    void* library;
+    const distimgui_renderer_plugin* export_table;
+    void* state;
+    bool initialised;
+};
+
+extern "C" distimgui_renderer_plugin_handle* distimgui_loader_renderer_plugin_open(const char* path)
+{
+    if (path == nullptr)
+    {
+        SetError("renderer plugin path is null");
+        return nullptr;
+    }
+    void* library = OpenNative(path);
+    if (library == nullptr)
+    {
+        SetErrorF("cannot open renderer plugin: %s", path);
+        return nullptr;
+    }
+    typedef const distimgui_renderer_plugin* (*export_fn)(void);
+    export_fn getter = reinterpret_cast<export_fn>(SymbolNative(library, DISTIMGUI_RENDERER_EXPORT_SYMBOL));
+    const distimgui_renderer_plugin* export_table = getter != nullptr ? getter() : nullptr;
+    if (export_table == nullptr)
+    {
+        SetErrorF("plugin exports no distimgui_renderer_export_v1: %s", path);
+        CloseNative(library);
+        return nullptr;
+    }
+    if (export_table->struct_size < sizeof(distimgui_renderer_plugin) || export_table->isolation != DISTIMGUI_PLUGIN_ISOLATION_C_ABI ||
+        export_table->init == nullptr || export_table->shutdown == nullptr || export_table->render_draw_data == nullptr ||
+        export_table->module_id == nullptr)
+    {
+        SetErrorF("renderer plugin descriptor is not an isolated C-ABI plugin: %s", path);
+        CloseNative(library);
+        return nullptr;
+    }
+    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || DISTIMGUI_HOST_SERVICES_VERSION > export_table->services_max)
+    {
+        std::snprintf(g_error,
+                      sizeof(g_error),
+                      "renderer plugin '%s' needs host services %u..%u, this host provides %u",
+                      export_table->module_id,
+                      export_table->services_min,
+                      export_table->services_max,
+                      DISTIMGUI_HOST_SERVICES_VERSION);
+        CloseNative(library);
+        return nullptr;
+    }
+    distimgui_renderer_plugin_handle* plugin = new distimgui_renderer_plugin_handle();
+    plugin->library = library;
+    plugin->export_table = export_table;
+    plugin->state = nullptr;
+    plugin->initialised = false;
+    return plugin;
+}
+
+extern "C" int32_t distimgui_loader_renderer_plugin_init(distimgui_renderer_plugin_handle* plugin,
+                                                         const distimgui_host_services* host,
+                                                         const void* native_params,
+                                                         const char** reason)
+{
+    if (reason != nullptr)
+    {
+        *reason = "";
+    }
+    if (plugin == nullptr || host == nullptr)
+    {
+        if (reason != nullptr)
+        {
+            *reason = "renderer plugin handle or host services are null";
+        }
+        return DISTIMGUI_PLUGIN_ERROR;
+    }
+    const char* plugin_reason = nullptr;
+    const int32_t code = plugin->export_table->init(host, native_params, &plugin->state, &plugin_reason);
+    if (code != DISTIMGUI_PLUGIN_OK)
+    {
+        plugin->state = nullptr;
+        if (reason != nullptr)
+        {
+            *reason = plugin_reason != nullptr ? plugin_reason : "renderer plugin refused to start";
+        }
+        return code;
+    }
+    plugin->initialised = true;
+    return DISTIMGUI_PLUGIN_OK;
+}
+
+extern "C" void distimgui_loader_renderer_plugin_new_frame(distimgui_renderer_plugin_handle* plugin)
+{
+    if (plugin != nullptr && plugin->initialised && plugin->export_table->new_frame != nullptr)
+    {
+        plugin->export_table->new_frame(plugin->state);
+    }
+}
+
+extern "C" void distimgui_loader_renderer_plugin_render_draw_data(distimgui_renderer_plugin_handle* plugin, const distimgui_draw_data* draw_data)
+{
+    if (plugin != nullptr && plugin->initialised && draw_data != nullptr)
+    {
+        plugin->export_table->render_draw_data(plugin->state, draw_data);
+    }
+}
+
+extern "C" const char* distimgui_loader_renderer_plugin_manifest(const distimgui_renderer_plugin_handle* plugin)
+{
+    if (plugin == nullptr || plugin->export_table->manifest_json == nullptr)
+    {
+        return "";
+    }
+    const char* manifest = plugin->export_table->manifest_json();
+    return manifest != nullptr ? manifest : "";
+}
+
+extern "C" void distimgui_loader_renderer_plugin_close(distimgui_renderer_plugin_handle* plugin)
+{
+    if (plugin == nullptr)
+    {
+        return;
+    }
+    if (plugin->initialised)
+    {
+        plugin->export_table->shutdown(plugin->state);
+        plugin->initialised = false;
+    }
+    CloseNative(plugin->library);
+    delete plugin;
 }

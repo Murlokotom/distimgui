@@ -323,6 +323,7 @@ add_subdirectory(modules/imgui_widgets_tunnel)
 add_subdirectory(modules/imgui_custom_widgets)
 add_subdirectory(src/host_services)
 add_subdirectory(examples/plugin_isolated_gauge)
+add_subdirectory(examples/plugin_isolated_renderer_record)
 
 distimgui_add_manifest()
 
@@ -416,6 +417,7 @@ if(DISTIMGUI_BUILD_TESTS)
     add_subdirectory(tests/module_identities)
     add_subdirectory(tests/header_contract)
     add_subdirectory(tests/isolated_plugin)
+    add_subdirectory(tests/isolated_renderer)
     distimgui_add_vendor_integrity_test()
 
     # Nothing that looks like a credential leaves this repository (agents/secrets.md).

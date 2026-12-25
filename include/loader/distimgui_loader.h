@@ -13,11 +13,12 @@
  * the reason. Other functions return 0 on success and non-zero on failure.
  */
 
-#include <stdint.h>
-
 #include "dist/distimgui_module.h"
 #include "host/distimgui_host.h"
 #include "host/distimgui_plugin.h"
+#include "host/distimgui_renderer_plugin.h"
+
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -103,11 +104,26 @@ extern "C"
      * host cannot run it correctly; *reason says why and the handle stays valid) or
      * DISTIMGUI_PLUGIN_ERROR. The host application decides what to do with an unsupported plugin:
      * normally it logs the reason and keeps running. */
-    int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin, const distimgui_host_services* host,
-                                         const char** reason);
+    int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin, const distimgui_host_services* host, const char** reason);
     /* Calls the optional per-frame callback of an initialised plugin. */
     void distimgui_loader_plugin_frame(distimgui_plugin_handle* plugin);
     void distimgui_loader_plugin_shutdown(distimgui_plugin_handle* plugin);
+
+    /* ------------------------------------------------------------------ isolated renderer plugins */
+
+    typedef struct distimgui_renderer_plugin_handle distimgui_renderer_plugin_handle;
+
+    /* Opens an isolated renderer plugin (distimgui_renderer_export_v1). The loader checks the
+     * service range; the ABI hash is not consulted. NULL on failure. */
+    distimgui_renderer_plugin_handle* distimgui_loader_renderer_plugin_open(const char* path);
+    int32_t distimgui_loader_renderer_plugin_init(distimgui_renderer_plugin_handle* plugin,
+                                                  const distimgui_host_services* host,
+                                                  const void* native_params,
+                                                  const char** reason);
+    void distimgui_loader_renderer_plugin_new_frame(distimgui_renderer_plugin_handle* plugin);
+    void distimgui_loader_renderer_plugin_render_draw_data(distimgui_renderer_plugin_handle* plugin, const distimgui_draw_data* draw_data);
+    const char* distimgui_loader_renderer_plugin_manifest(const distimgui_renderer_plugin_handle* plugin);
+    void distimgui_loader_renderer_plugin_close(distimgui_renderer_plugin_handle* plugin);
 
     /* ------------------------------------------------------------------ fonts */
 
@@ -155,8 +171,8 @@ extern "C"
     int distimgui_loader_platform_enable_viewports(distimgui_platform_handle* platform, int enable);
     void distimgui_loader_platform_new_frame(distimgui_platform_handle* platform);
     void distimgui_loader_platform_update_windows(distimgui_platform_handle* platform);
-    int distimgui_loader_platform_handle_message(distimgui_platform_handle* platform, void* native_window,
-                                                 unsigned int message, uintptr_t wparam, intptr_t lparam);
+    int distimgui_loader_platform_handle_message(
+        distimgui_platform_handle* platform, void* native_window, unsigned int message, uintptr_t wparam, intptr_t lparam);
     int distimgui_loader_platform_window_create(distimgui_platform_handle* platform, void* description);
     void* distimgui_loader_platform_native_handle(distimgui_platform_handle* platform);
     int distimgui_loader_platform_poll_events(distimgui_platform_handle* platform);

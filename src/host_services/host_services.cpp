@@ -696,6 +696,27 @@ void HostTexturesProcessed(void* /*user*/)
     }
 }
 
+void HostInvalidateTextures()
+{
+    if (ImGui::GetCurrentContext() == nullptr)
+    {
+        return;
+    }
+    const ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
+    for (int i = 0; i < platform_io.Textures.Size; i++)
+    {
+        ImTextureData* tex = platform_io.Textures[i];
+        if (tex == nullptr)
+        {
+            continue;
+        }
+        if (tex->Status == ImTextureStatus_OK || tex->Status == ImTextureStatus_WantUpdates)
+        {
+            tex->SetStatus(ImTextureStatus_WantCreate);
+        }
+    }
+}
+
 void HostIoSetFramebufferScale(void* /*user*/, float scale_x, float scale_y)
 {
     if (ImGui::GetCurrentContext() != nullptr && scale_x > 0.0f && scale_y > 0.0f)
@@ -772,6 +793,11 @@ extern "C" void distimgui_host_services_set_render_caps(const distimgui_render_c
 extern "C" void distimgui_host_services_poll(void)
 {
     ReleasePendingTextures();
+}
+
+extern "C" void distimgui_host_services_invalidate_textures(void)
+{
+    HostInvalidateTextures();
 }
 
 extern "C" int distimgui_host_services_capture_frame(distimgui_draw_data* out)

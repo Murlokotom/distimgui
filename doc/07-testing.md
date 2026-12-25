@@ -129,7 +129,8 @@ a key press (frames 40/42) and text input (frame 60). Every event goes through
 | `isolated_display_glfw_gl3` | an isolated display plugin (window + input + GL3 renderer) drives the frame protocol in a host that links neither GLFW nor OpenGL | every commit |
 | `isolated_display_glfw_gl3_no_host_imports` | the display plugin's import table names no host library | every commit |
 | `broker_gauge` | the gauge plugin runs in a separate broker process and draws the same pixels as the host's own gauge (`0a61aa8b`) | every commit (Windows) |
-| `broker_display` | an isolated display plugin runs in the broker process; the host (no GLFW/OpenGL link) gets input and presents frames through shared memory | every commit (Windows) |
+| `broker_display` | an isolated display plugin runs in the broker process; the host (no GLFW/OpenGL link) gets input and presents frames through shared memory; after the broker is killed and restarted the fresh renderer receives every texture again | every commit (Windows) |
+| `broker_crash` | killing the broker makes the pending call return `DISTIMGUI_BROKER_STATUS_DEAD` at once; restart brings up a fresh process that draws the same gauge; an in/out integer argument is written back | every commit (Windows) |
 | `golden_*` | strict hash vs baseline | every commit |
 | `parity` | all variants of one toolchain produce identical hashes | from S6 |
 | `negative` | wrong ABI hash → refusal with a clear error | loaders (V2, V4, V5) |

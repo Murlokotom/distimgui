@@ -147,8 +147,9 @@ that links nothing from the project, with a static `libstdc++`/`libgcc` by defau
 visibility plus one exported entry point on ELF.
 
 The example is `examples/plugin_isolated_gauge` (module `acme.gauge`): a `Gauge` widget whose
-geometry matches the in-tree `example_gauge`, and a `TextureBadge` that creates an 8x8 RGBA32
-texture through the host. Tests (`ctest -R isolated`):
+geometry matches the in-tree `example_gauge`, a `TextureBadge` that creates an 8x8 RGBA32 texture
+through the host, and a `Bump` widget that increments an integer argument in place (in/out
+write-back). Tests (`ctest -R isolated`):
 
 | Test | What it proves |
 |---|---|
@@ -305,9 +306,31 @@ client applies the input through `io_add_*` and, after present, marks textures p
 `tests/broker_display` runs a host that links neither GLFW nor OpenGL: `broker: process 8624 (host
 30948)`, `texture updates: frame 0 = 2, frame 1 = 0; frames presented 6`.
 
-Limits of E-1: widget calls only (renderer/display over IPC is E-2), in/out scalar arguments are not
-written back yet, clip-rect calls are round trips interleaved with buffered commands (the gauge does
-not use them), and the broker is not restarted after a crash.
+**E-3 is implemented** (Windows): crash detection and restart, in/out argument write-back.
+
+- Every wait in the host client watches both the reply event and the broker process handle
+  (`WaitForMultipleObjects`). When the broker dies, the pending call returns at once with
+  `DISTIMGUI_BROKER_STATUS_DEAD` (-3) instead of waiting for the 15 s timeout;
+  `distimgui_broker_alive()` reports the state.
+- `distimgui_broker_restart()` shuts down the old process if it is still alive, releases the shared
+  memory and events, starts a fresh broker with the same plugin, caps and display descriptor and
+  initialises the plugin again. For a display broker the fresh renderer has never seen the host's
+  textures, so the restart calls `distimgui_host_services_invalidate_textures()`: the next captured
+  frame carries every texture as a full create.
+- Scalar and vector arguments are copied back from the response (`out_args`), so in/out parameters
+  such as `Bump`'s integer reach the caller. Strings are copied by value in both directions and are
+  not written back; failed calls do not write anything back.
+- `tests/broker_crash` kills the broker with `TerminateProcess`: `before crash: reference c012b6a9
+  broker c012b6a9`, `after kill: status -3 in 0 ms`, `restarted: process 29624`, `after restart:
+  reference c012b6a9 broker c012b6a9`, `write-back: 41 -> 42 (result 42)`. `tests/broker_display`
+  also kills and restarts its broker: `after restart: texture updates frame 0 = 2, frames presented 3`.
+
+Limits of the broker (E-3): widget and display plugins run over IPC; a standalone renderer plugin
+over IPC is not offered (the display plugin bundles its renderer); in/out string arguments are not
+written back; clip-rect calls are round trips interleaved with buffered commands (the gauge does not
+use them); crash detection uses the process handle rather than a shared-memory heartbeat, which is
+sufficient on Windows; there is no OS sandbox (job objects, AppContainer, seccomp) - the broker
+protects the host from crashes and memory corruption, not from a plugin that is malicious.
 
 ## 10. Status and what remains
 
@@ -317,6 +340,9 @@ plugin example, capability negotiation with textures, C++ SDK, tests, foreign co
 frame mirror, the renderer plugin contract, the record renderer parity test, the isolated GL3
 renderer plugin with pixel parity, and the isolated GLFW+GL3 display plugin with the frame protocol.
 
-Planned:
+Done (0.2, stage E): process isolation in section 9 - broker process, widget calls and display
+plugins over shared memory, crash detection and restart, in/out write-back (`tests/broker_gauge`,
+`tests/broker_display`, `tests/broker_crash`).
 
-- **E** — process isolation: designed in section 9, not started.
+Not planned for 0.2: OS sandboxing (job objects / AppContainer / seccomp), a standalone renderer
+plugin over IPC, in/out string arguments.

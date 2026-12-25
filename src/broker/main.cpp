@@ -673,12 +673,81 @@ bool ConvertArgs(const distimgui_broker_call_request& call, distimgui_arg* args,
     return true;
 }
 
-void ReleaseArgs(uint32_t count, void** storage)
+void ReleaseArgs(const distimgui_arg* args, uint32_t count, void** storage)
 {
     for (uint32_t i = 0; i < count; i++)
     {
-        delete[] static_cast<char*>(storage[i]);
+        if (storage[i] == nullptr)
+        {
+            continue;
+        }
+        switch (args[i].kind)
+        {
+            case DISTIMGUI_ARG_INT:
+            case DISTIMGUI_ARG_BOOL:
+                delete static_cast<int32_t*>(storage[i]);
+                break;
+            case DISTIMGUI_ARG_FLOAT:
+                delete static_cast<float*>(storage[i]);
+                break;
+            case DISTIMGUI_ARG_DOUBLE:
+                delete static_cast<double*>(storage[i]);
+                break;
+            case DISTIMGUI_ARG_STR:
+            case DISTIMGUI_ARG_VEC2:
+            case DISTIMGUI_ARG_VEC4:
+            case DISTIMGUI_ARG_FLOATS:
+                delete[] static_cast<char*>(storage[i]);
+                break;
+            default:
+                break;
+        }
         storage[i] = nullptr;
+    }
+}
+
+/* Copies scalar and vector arguments back after the call (strings are copied by value and not returned). */
+void CollectBackArgs(const distimgui_arg* args, uint32_t count, distimgui_broker_arg* out)
+{
+    for (uint32_t i = 0; i < count; i++)
+    {
+        distimgui_broker_arg& target = out[i];
+        std::memset(&target, 0, sizeof(target));
+        target.kind = args[i].kind;
+        target.count = args[i].count;
+        if (args[i].value == nullptr)
+        {
+            continue;
+        }
+        switch (args[i].kind)
+        {
+            case DISTIMGUI_ARG_INT:
+            case DISTIMGUI_ARG_BOOL:
+                target.u.i = *static_cast<const int32_t*>(args[i].value);
+                break;
+            case DISTIMGUI_ARG_FLOAT:
+                target.u.d = static_cast<double>(*static_cast<const float*>(args[i].value));
+                break;
+            case DISTIMGUI_ARG_DOUBLE:
+                target.u.d = *static_cast<const double*>(args[i].value);
+                break;
+            case DISTIMGUI_ARG_VEC2:
+            case DISTIMGUI_ARG_VEC4:
+            case DISTIMGUI_ARG_FLOATS:
+            {
+                const float* source = static_cast<const float*>(args[i].value);
+                const uint32_t values = args[i].kind == DISTIMGUI_ARG_VEC2 ? 2u
+                                      : args[i].kind == DISTIMGUI_ARG_VEC4 ? 4u
+                                                                           : (args[i].count < 4u ? args[i].count : 4u);
+                for (uint32_t k = 0; k < values; k++)
+                {
+                    target.u.v[k] = source[k];
+                }
+                break;
+            }
+            default:
+                break;
+        }
     }
 }
 }  // namespace
@@ -853,13 +922,18 @@ int main(int argc, char** argv)
             g_command_count = 0;
             int32_t result = 0;
             const int32_t code = distimgui_tunnel_dispatch(call.module, call.function, args, call.arg_count, &result);
-            ReleaseArgs(call.arg_count, storage);
 
             distimgui_broker_response response;
             std::memset(&response, 0, sizeof(response));
             response.status = code;
             response.result = result;
             response.command_count = g_command_count;
+            response.out_arg_count = code == 0 ? call.arg_count : 0;
+            if (code == 0)
+            {
+                CollectBackArgs(args, call.arg_count, response.out_args);
+            }
+            ReleaseArgs(args, call.arg_count, storage);
             for (uint32_t i = 0; i < g_command_count; i++)
             {
                 response.commands[i] = g_commands[i];

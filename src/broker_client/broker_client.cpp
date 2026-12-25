@@ -20,6 +20,15 @@ struct distimgui_broker
     HANDLE process;
     uint32_t process_id;
     uint32_t seq;
+    int32_t dead;
+    char exe[512];
+    char plugin[512];
+    distimgui_render_caps caps;
+    uint32_t mode;
+    int32_t width;
+    int32_t height;
+    int32_t visible;
+    char title[64];
 };
 
 namespace
@@ -112,11 +121,30 @@ void HandleInteract(distimgui_broker* broker)
     SetEvent(broker->req);
 }
 
+DWORD WaitForRep(distimgui_broker* broker)
+{
+    if (broker->dead != 0 || broker->process == nullptr)
+    {
+        return WAIT_FAILED;
+    }
+    HANDLE handles[2] = {broker->rep, broker->process};
+    const DWORD result = WaitForMultipleObjects(2, handles, FALSE, 15000);
+    if (result == WAIT_OBJECT_0)
+    {
+        return WAIT_OBJECT_0;
+    }
+    if (result == WAIT_OBJECT_0 + 1)
+    {
+        broker->dead = 1; /* the broker process exited: answer instead of hanging */
+    }
+    return WAIT_FAILED;
+}
+
 bool WaitResponse(distimgui_broker* broker, distimgui_broker_response* response)
 {
     for (;;)
     {
-        const DWORD result = WaitForSingleObject(broker->rep, 15000);
+        const DWORD result = WaitForRep(broker);
         if (result != WAIT_OBJECT_0)
         {
             return false;
@@ -171,6 +199,48 @@ void ReplayCommands(const distimgui_broker_response& response)
             case DISTIMGUI_BROKER_CMD_IMAGE:
                 services->draw_image(services->user, c.texture, c.f[0], c.f[1], c.f[2], c.f[3], c.f[4], c.f[5], c.f[6], c.f[7], c.col);
                 break;
+            default:
+                break;
+        }
+    }
+}
+
+void WriteBackArgs(const distimgui_arg* args, uint32_t count, const distimgui_broker_response& response)
+{
+    const uint32_t limit = count < response.out_arg_count ? count : response.out_arg_count;
+    for (uint32_t i = 0; i < limit; i++)
+    {
+        if (args[i].value == nullptr || response.out_args[i].kind != args[i].kind)
+        {
+            continue;
+        }
+        const distimgui_broker_arg& source = response.out_args[i];
+        switch (args[i].kind)
+        {
+            case DISTIMGUI_ARG_INT:
+            case DISTIMGUI_ARG_BOOL:
+                *static_cast<int32_t*>(args[i].value) = static_cast<int32_t>(source.u.i);
+                break;
+            case DISTIMGUI_ARG_FLOAT:
+                *static_cast<float*>(args[i].value) = static_cast<float>(source.u.d);
+                break;
+            case DISTIMGUI_ARG_DOUBLE:
+                *static_cast<double*>(args[i].value) = source.u.d;
+                break;
+            case DISTIMGUI_ARG_VEC2:
+            case DISTIMGUI_ARG_VEC4:
+            case DISTIMGUI_ARG_FLOATS:
+            {
+                float* target = static_cast<float*>(args[i].value);
+                const uint32_t values = args[i].kind == DISTIMGUI_ARG_VEC2 ? 2u
+                                      : args[i].kind == DISTIMGUI_ARG_VEC4 ? 4u
+                                                                           : (args[i].count < 4u ? args[i].count : 4u);
+                for (uint32_t k = 0; k < values; k++)
+                {
+                    target[k] = source.u.v[k];
+                }
+                break;
+            }
             default:
                 break;
         }
@@ -305,6 +375,15 @@ static distimgui_broker* StartCommon(const char* broker_exe,
     broker->process = process.hProcess;
     broker->process_id = process.dwProcessId;
     broker->seq = 0;
+    broker->dead = 0;
+    std::snprintf(broker->exe, sizeof(broker->exe), "%s", broker_exe);
+    std::snprintf(broker->plugin, sizeof(broker->plugin), "%s", plugin_path);
+    broker->caps = caps != nullptr ? *caps : distimgui_render_caps();
+    broker->mode = mode;
+    broker->width = width;
+    broker->height = height;
+    broker->visible = visible;
+    std::snprintf(broker->title, sizeof(broker->title), "%s", title != nullptr ? title : "");
     CloseHandle(process.hThread);
 
     if (WaitForSingleObject(rep, 15000) != WAIT_OBJECT_0 || shm->header.type != DISTIMGUI_BROKER_MSG_READY || shm->header.status != 0)
@@ -367,49 +446,63 @@ extern "C" distimgui_broker* distimgui_broker_start_display(const char* broker_e
     return StartCommon(broker_exe, display_plugin, caps, DISTIMGUI_BROKER_MODE_DISPLAY, width, height, title, visible, reason);
 }
 
+static void ReleaseBrokerObjects(distimgui_broker* broker)
+{
+    if (broker->process != nullptr)
+    {
+        if (WaitForSingleObject(broker->process, 2000) != WAIT_OBJECT_0)
+        {
+            TerminateProcess(broker->process, 1);
+            WaitForSingleObject(broker->process, 2000);
+        }
+        CloseHandle(broker->process);
+        broker->process = nullptr;
+    }
+    if (broker->shm != nullptr)
+    {
+        UnmapViewOfFile(broker->shm);
+        broker->shm = nullptr;
+    }
+    if (broker->frame != nullptr)
+    {
+        UnmapViewOfFile(broker->frame);
+        broker->frame = nullptr;
+    }
+    if (broker->mapping != nullptr)
+    {
+        CloseHandle(broker->mapping);
+        broker->mapping = nullptr;
+    }
+    if (broker->frame_mapping != nullptr)
+    {
+        CloseHandle(broker->frame_mapping);
+        broker->frame_mapping = nullptr;
+    }
+    if (broker->req != nullptr)
+    {
+        CloseHandle(broker->req);
+        broker->req = nullptr;
+    }
+    if (broker->rep != nullptr)
+    {
+        CloseHandle(broker->rep);
+        broker->rep = nullptr;
+    }
+    broker->process_id = 0;
+}
+
 extern "C" void distimgui_broker_stop(distimgui_broker* broker)
 {
     if (broker == nullptr)
     {
         return;
     }
-    if (broker->shm != nullptr)
+    if (broker->dead == 0 && broker->shm != nullptr && broker->req != nullptr)
     {
         broker->shm->header.type = DISTIMGUI_BROKER_MSG_QUIT;
         SetEvent(broker->req);
     }
-    if (broker->process != nullptr)
-    {
-        if (WaitForSingleObject(broker->process, 2000) != WAIT_OBJECT_0)
-        {
-            TerminateProcess(broker->process, 1);
-        }
-        CloseHandle(broker->process);
-    }
-    if (broker->shm != nullptr)
-    {
-        UnmapViewOfFile(broker->shm);
-    }
-    if (broker->frame != nullptr)
-    {
-        UnmapViewOfFile(broker->frame);
-    }
-    if (broker->mapping != nullptr)
-    {
-        CloseHandle(broker->mapping);
-    }
-    if (broker->frame_mapping != nullptr)
-    {
-        CloseHandle(broker->frame_mapping);
-    }
-    if (broker->req != nullptr)
-    {
-        CloseHandle(broker->req);
-    }
-    if (broker->rep != nullptr)
-    {
-        CloseHandle(broker->rep);
-    }
+    ReleaseBrokerObjects(broker);
     delete broker;
 }
 
@@ -435,11 +528,12 @@ distimgui_broker_call(distimgui_broker* broker, const char* module, const char* 
     std::memset(&response, 0, sizeof(response));
     if (!WaitResponse(broker, &response))
     {
-        return -2;
+        return broker->dead != 0 ? DISTIMGUI_BROKER_STATUS_DEAD : DISTIMGUI_BROKER_STATUS_TIMEOUT;
     }
     if (response.status == 0)
     {
         ReplayCommands(response);
+        WriteBackArgs(args, count, response);
     }
     if (result != nullptr)
     {
@@ -452,6 +546,61 @@ extern "C" uint32_t distimgui_broker_process_id(const distimgui_broker* broker)
 {
     return broker != nullptr ? broker->process_id : 0;
 }
+
+extern "C" int32_t distimgui_broker_alive(const distimgui_broker* broker)
+{
+    if (broker == nullptr || broker->dead != 0 || broker->process == nullptr)
+    {
+        return 0;
+    }
+    return WaitForSingleObject(broker->process, 0) == WAIT_TIMEOUT ? 1 : 0;
+}
+
+extern "C" int32_t distimgui_broker_restart(distimgui_broker* broker)
+{
+    if (broker == nullptr)
+    {
+        return 1;
+    }
+    if (broker->process != nullptr && broker->dead == 0)
+    {
+        broker->shm->header.type = DISTIMGUI_BROKER_MSG_QUIT;
+        SetEvent(broker->req);
+    }
+    ReleaseBrokerObjects(broker);
+    broker->dead = 1;
+    const char* reason = nullptr;
+    distimgui_broker* fresh =
+        StartCommon(broker->exe, broker->plugin, &broker->caps, broker->mode, broker->width, broker->height, broker->title, broker->visible, &reason);
+    if (fresh == nullptr)
+    {
+        return 1;
+    }
+    broker->mapping = fresh->mapping;
+    broker->shm = fresh->shm;
+    broker->frame_mapping = fresh->frame_mapping;
+    broker->frame = fresh->frame;
+    broker->req = fresh->req;
+    broker->rep = fresh->rep;
+    broker->process = fresh->process;
+    broker->process_id = fresh->process_id;
+    broker->seq = 0;
+    broker->dead = 0;
+    fresh->mapping = nullptr;
+    fresh->shm = nullptr;
+    fresh->frame_mapping = nullptr;
+    fresh->frame = nullptr;
+    fresh->req = nullptr;
+    fresh->rep = nullptr;
+    fresh->process = nullptr;
+    delete fresh;
+    if (broker->mode == DISTIMGUI_BROKER_MODE_DISPLAY)
+    {
+        /* The new display plugin has a fresh renderer: re-send every texture with the next frame. */
+        distimgui_host_services_invalidate_textures();
+    }
+    return 0;
+}
 static uint32_t Align8(uint32_t value)
 {
     return (value + 7u) & ~7u;
@@ -461,7 +610,7 @@ static bool WaitInputs(distimgui_broker* broker, distimgui_broker_inputs* inputs
 {
     for (;;)
     {
-        if (WaitForSingleObject(broker->rep, 15000) != WAIT_OBJECT_0)
+        if (WaitForRep(broker) != WAIT_OBJECT_0)
         {
             return false;
         }

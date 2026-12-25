@@ -266,7 +266,7 @@ int main(int argc, char** argv)
     CHECK(document.services_min == static_cast<int>(DISTIMGUI_HOST_SERVICES_VERSION) &&
               document.services_max == static_cast<int>(DISTIMGUI_HOST_SERVICES_VERSION),
           "manifest services range");
-    CHECK(document.widgets.size() == 2u, "manifest lists two widgets");
+    CHECK(document.widgets.size() == 3u, "manifest lists three widgets");
     const distimgui::manifest::Widget* gauge = document.find("acme", "Gauge");
     CHECK(gauge != nullptr, "manifest lists Gauge");
     if (gauge != nullptr)
@@ -279,6 +279,10 @@ int main(int argc, char** argv)
     }
     const distimgui::manifest::Widget* badge = document.find("acme", "TextureBadge");
     CHECK(badge != nullptr && badge->slots.size() == 3u && badge->min_args == 1 && badge->max_args == 3, "manifest lists TextureBadge");
+    const distimgui::manifest::Widget* bump = document.find("acme", "Bump");
+    CHECK(bump != nullptr && bump->slots.size() == 1u && bump->slots[0] == "int" && bump->min_args == 1 && bump->max_args == 1 &&
+              bump->returns == "int",
+          "manifest lists Bump");
     const std::string* format = document.requirement("texture_format");
     CHECK(format != nullptr && *format == "RGBA32", "manifest states texture requirement");
     const std::string* textures = document.capability("textures");

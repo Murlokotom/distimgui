@@ -203,7 +203,9 @@ extern "C"
         int32_t status; /* 0 = ok, or a DISTIMGUI_CALL_* / plugin status */
         int32_t result;
         uint32_t command_count;
+        uint32_t out_arg_count; /* scalar/vector arguments written back by the call (E-3) */
         char reason[128];
+        distimgui_broker_arg out_args[DISTIMGUI_BROKER_MAX_ARGS];
         distimgui_broker_command commands[DISTIMGUI_BROKER_MAX_COMMANDS];
     } distimgui_broker_response;
 

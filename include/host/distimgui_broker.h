@@ -38,6 +38,28 @@ extern "C"
     /* OS process id of the broker, 0 when not running. */
     uint32_t distimgui_broker_process_id(const distimgui_broker* broker);
 
+    /* Transport-level status returned by distimgui_broker_call when the broker died (or stalled):
+     * the plugin is gone, the host keeps running. */
+#define DISTIMGUI_BROKER_STATUS_DEAD (-3)
+#define DISTIMGUI_BROKER_STATUS_TIMEOUT (-2)
+
+    /* 1 while the broker process is alive, 0 once it exited or was killed. */
+    int32_t distimgui_broker_alive(const distimgui_broker* broker);
+    /* Replaces a dead (or live) broker with a fresh process and initialises the plugin again.
+     * Returns 0 on success; on failure the broker stays dead. */
+    int32_t distimgui_broker_restart(distimgui_broker* broker);
+
+    /* Transport-level status returned by distimgui_broker_call when the broker died (or stalled):
+     * the plugin is gone, the host keeps running. */
+#define DISTIMGUI_BROKER_STATUS_DEAD (-3)
+#define DISTIMGUI_BROKER_STATUS_TIMEOUT (-2)
+
+    /* 1 while the broker process is alive, 0 once it exited or was killed. */
+    int32_t distimgui_broker_alive(const distimgui_broker* broker);
+    /* Replaces a dead (or live) broker with a fresh process and initialises the plugin again.
+     * Returns 0 on success; on failure the broker stays dead. */
+    int32_t distimgui_broker_restart(distimgui_broker* broker);
+
     /* --- E-2: display plugins over IPC --- */
 
     /* Starts a broker that hosts an isolated display plugin (window + input + renderer). */

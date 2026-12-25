@@ -188,12 +188,38 @@ int32_t WidgetTextureBadge(distimgui_arg* args, uint32_t count, int32_t* result)
     return DISTIMGUI_CALL_OK;
 }
 
+// Bump: value (int, in/out) is incremented by one and written back; returns the new value.
+int32_t WidgetBump(distimgui_arg* args, uint32_t count, int32_t* result)
+{
+    if (count < 1u)
+    {
+        return DISTIMGUI_CALL_TOO_FEW_ARGS;
+    }
+    if (count > 1u)
+    {
+        return DISTIMGUI_CALL_TOO_MANY_ARGS;
+    }
+    if (args[0].kind != DISTIMGUI_ARG_INT || args[0].value == nullptr)
+    {
+        return DISTIMGUI_CALL_KIND_MISMATCH;
+    }
+    int32_t value = *static_cast<int32_t*>(args[0].value) + 1;
+    *static_cast<int32_t*>(args[0].value) = value;
+    if (result != nullptr)
+    {
+        *result = value;
+    }
+    return DISTIMGUI_CALL_OK;
+}
+
 const uint32_t kGaugeKinds[] = {DISTIMGUI_ARG_STR, DISTIMGUI_ARG_FLOAT, DISTIMGUI_ARG_VEC2, DISTIMGUI_ARG_VEC4};
 const uint32_t kBadgeKinds[] = {DISTIMGUI_ARG_STR, DISTIMGUI_ARG_VEC2, DISTIMGUI_ARG_VEC4};
+const uint32_t kBumpKinds[] = {DISTIMGUI_ARG_INT};
 
 const distimgui_tunnel_entry kEntries[] = {
     {"Gauge", 1u, 4u, 1u, kGaugeKinds, &WidgetGauge},
     {"TextureBadge", 1u, 3u, 1u, kBadgeKinds, &WidgetTextureBadge},
+    {"Bump", 1u, 1u, 1u, kBumpKinds, &WidgetBump},
 };
 
 /* ------------------------------------------------------------------ lifecycle */
@@ -264,7 +290,7 @@ int32_t PluginInit(const distimgui_host_services* services, void** out_state, co
         return DISTIMGUI_PLUGIN_UNSUPPORTED;
     }
 
-    if (host.raw()->tunnel_register(host.raw()->user, "acme", kEntries, 2u) != 0)
+    if (host.raw()->tunnel_register(host.raw()->user, "acme", kEntries, 3u) != 0)
     {
         host.texture_destroy(state->badge);
         delete state;
@@ -317,7 +343,8 @@ const char* PluginManifest(void)
                     1,
                     3,
                     "int",
-                    "Draws the plugin's own checkerboard texture: label, size (default 48x48), tint");
+                    "Draws the plugin's own checkerboard texture: label, size (default 48x48), tint")
+            .widget("acme", "Bump", "int", 1, 1, "int", "Increments an integer argument in place and writes it back; returns the new value");
         return m.json();
     }();
     return manifest.c_str();

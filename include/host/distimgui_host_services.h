@@ -33,6 +33,11 @@ extern "C"
     /* Releases every host texture and forgets the caps. For tests and orderly shutdown. */
     void distimgui_host_services_reset(void);
 
+    /* Marks every live texture for a full re-upload (WantCreate). A display broker restarted after a
+     * crash has a fresh renderer that has never seen the host's textures, so call this before the
+     * next frame. */
+    void distimgui_host_services_invalidate_textures(void);
+
     /* Fills a C mirror of the last ImGui::Render() output for an isolated renderer plugin. All
      * pointers in `out` are host memory, valid until the next NewFrame. Returns 0 on success. */
     int distimgui_host_services_capture_frame(distimgui_draw_data* out);

@@ -128,6 +128,57 @@ int main(int argc, char** argv)
     CHECK(second_frame_textures == 0u, "the host reported the textures processed after present");
     CHECK(presented == 6, "all frames reached the broker display");
 
+    // E-3: kill the broker process; the host survives, notices, restarts a fresh display and the
+    // fresh renderer receives every texture again.
+    const uint32_t pid = distimgui_broker_process_id(broker);
+    HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid);
+    CHECK(process != nullptr, "open the broker process");
+    if (process != nullptr)
+    {
+        TerminateProcess(process, 9);
+        WaitForSingleObject(process, 5000);
+        CloseHandle(process);
+    }
+    CHECK(distimgui_broker_alive(broker) == 0, "the host notices the dead display broker");
+    CHECK(distimgui_broker_begin_frame(broker) != 0, "a dead display broker asks the host to close");
+    CHECK(distimgui_broker_present(broker) != 0, "present fails while the broker is dead");
+    CHECK(distimgui_broker_restart(broker) == 0, "display broker restart");
+    CHECK(distimgui_broker_alive(broker) == 1, "display broker alive after restart");
+    std::printf("restarted: process %u\n", static_cast<unsigned>(distimgui_broker_process_id(broker)));
+
+    uint32_t restarted_textures = 0;
+    int restarted_presented = 0;
+    for (int frame = 0; frame < 3; frame++)
+    {
+        CHECK(distimgui_broker_begin_frame(broker) == 0, "begin_frame after restart");
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(280.0f, 180.0f), ImGuiCond_Always);
+        ImGui::Begin("broker display");
+        ImGui::TextUnformatted("display plugin in the broker");
+        ImGui::Button("button");
+        services->draw_image(services->user, texture, 140.0f, 90.0f, 240.0f, 150.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0xFFFFFFFFu);
+        ImGui::End();
+        ImGui::Render();
+        distimgui_draw_data mirror = {};
+        mirror.struct_size = sizeof(mirror);
+        CHECK(distimgui_host_services_capture_frame(&mirror) == 0, "capture frame after restart");
+        if (frame == 0)
+        {
+            restarted_textures = mirror.texture_count;
+        }
+        const int32_t status = distimgui_broker_present(broker);
+        CHECK(status == 0, "the restarted broker presented the frame");
+        if (status == 0)
+        {
+            restarted_presented++;
+        }
+        distimgui_host_services_poll();
+    }
+    std::printf("after restart: texture updates frame 0 = %u, frames presented %d\n", restarted_textures, restarted_presented);
+    CHECK(restarted_textures >= 2u, "the fresh renderer receives the textures again");
+    CHECK(restarted_presented == 3, "all frames after restart reached the display");
+
     distimgui_broker_stop(broker);
     distimgui_host_services_reset();
     ImGui::DestroyContext();

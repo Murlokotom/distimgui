@@ -38,6 +38,24 @@ extern "C"
     /* OS process id of the broker, 0 when not running. */
     uint32_t distimgui_broker_process_id(const distimgui_broker* broker);
 
+    /* --- E-2: display plugins over IPC --- */
+
+    /* Starts a broker that hosts an isolated display plugin (window + input + renderer). */
+    distimgui_broker* distimgui_broker_start_display(const char* broker_exe,
+                                                     const char* display_plugin,
+                                                     const distimgui_render_caps* caps,
+                                                     int32_t width,
+                                                     int32_t height,
+                                                     const char* title,
+                                                     int32_t visible,
+                                                     const char** reason);
+    /* Pumps the display's events through the broker, applies the input it collected to the host's
+     * Dear ImGui (mouse, keys, text, display size and scale). Returns 1 when the window should close. */
+    int32_t distimgui_broker_begin_frame(distimgui_broker* broker);
+    /* Serializes the host's current frame (ImGui::Render() output and texture updates) into the
+     * shared block, has the broker present it and marks the textures processed. Returns 0 on success. */
+    int32_t distimgui_broker_present(distimgui_broker* broker);
+
 #ifdef __cplusplus
 }
 #endif

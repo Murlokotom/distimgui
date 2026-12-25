@@ -295,6 +295,16 @@ same hash); E-2 renderer and display over IPC; E-3 crash/restart tests and optio
 - `tests/broker_gauge` — the host draws the gauge directly for 8 frames, then calls the plugin in
   the broker process for 8 frames: `broker: process 21640 (host 28732)`, hashes `0a61aa8b` both.
 
+**E-2 is implemented** (Windows): the broker can host an isolated **display** plugin (window, input,
+GL3 renderer). The protocol gained `FRAME_BEGIN` (the broker calls `display->begin_frame()`, collects
+the input the plugin fed through the shim's `io_*` services and returns it: mouse, buttons, wheel,
+keys, text, display size and scale, close request) and `FRAME_PRESENT` (the host serializes the C
+frame mirror and texture updates into a second 8 MiB shared block with offsets instead of pointers;
+the broker rebuilds `distimgui_draw_data` over the block and calls `display->present`). The host
+client applies the input through `io_add_*` and, after present, marks textures processed.
+`tests/broker_display` runs a host that links neither GLFW nor OpenGL: `broker: process 8624 (host
+30948)`, `texture updates: frame 0 = 2, frame 1 = 0; frames presented 6`.
+
 Limits of E-1: widget calls only (renderer/display over IPC is E-2), in/out scalar arguments are not
 written back yet, clip-rect calls are round trips interleaved with buffered commands (the gauge does
 not use them), and the broker is not restarted after a crash.

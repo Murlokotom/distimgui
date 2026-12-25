@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 namespace
 {
@@ -23,6 +24,11 @@ distimgui_render_caps g_caps = {};
 distimgui_broker_command g_commands[DISTIMGUI_BROKER_MAX_COMMANDS];
 uint32_t g_command_count = 0;
 bool g_shutting_down = false;
+uint8_t* g_frame = nullptr;
+distimgui_broker_inputs g_inputs = {};
+distimgui_display_plugin_handle* g_display = nullptr;
+distimgui_plugin_handle* g_widget = nullptr;
+bool g_display_ready = false;
 
 void Interact(const distimgui_broker_interact& request, distimgui_broker_interact_reply* reply)
 {
@@ -426,6 +432,76 @@ void ShimDrawImage(
     }
 }
 
+void ShimIoAddMousePos(void* /*user*/, float x, float y)
+{
+    g_inputs.mouse_x = x;
+    g_inputs.mouse_y = y;
+    g_inputs.has_mouse = 1;
+}
+
+void ShimIoAddMouseButton(void* /*user*/, int32_t button, int32_t down)
+{
+    if (button >= 0 && button < 3)
+    {
+        g_inputs.mouse_buttons[button] = down;
+    }
+}
+
+void ShimIoAddMouseWheel(void* /*user*/, float wheel_x, float wheel_y)
+{
+    g_inputs.wheel_x = wheel_x;
+    g_inputs.wheel_y = wheel_y;
+}
+
+void ShimIoAddKey(void* /*user*/, int32_t key, int32_t down)
+{
+    if (g_inputs.key_count < DISTIMGUI_BROKER_MAX_KEYS)
+    {
+        g_inputs.keys[g_inputs.key_count].key = key;
+        g_inputs.keys[g_inputs.key_count].down = down;
+        g_inputs.key_count++;
+    }
+}
+
+int32_t ShimKeyFromName(void* /*user*/, const char* name)
+{
+    distimgui_broker_interact request = MakeInteract(DISTIMGUI_BROKER_OP_KEY_FROM_NAME);
+    if (name != nullptr)
+    {
+        std::strncpy(request.text, name, sizeof(request.text) - 1);
+    }
+    distimgui_broker_interact_reply reply;
+    std::memset(&reply, 0, sizeof(reply));
+    Interact(request, &reply);
+    return reply.i[0];
+}
+
+void ShimIoAddInputChars(void* /*user*/, const char* utf8, uint32_t len)
+{
+    if (utf8 == nullptr)
+    {
+        return;
+    }
+    for (uint32_t i = 0; i < len && g_inputs.char_count < DISTIMGUI_BROKER_MAX_CHARS; i++)
+    {
+        g_inputs.chars[g_inputs.char_count++] = utf8[i];
+    }
+}
+
+void ShimIoSetDisplaySize(void* /*user*/, float width, float height)
+{
+    g_inputs.display_size[0] = width;
+    g_inputs.display_size[1] = height;
+}
+
+void ShimIoSetFramebufferScale(void* /*user*/, float scale_x, float scale_y)
+{
+    g_inputs.framebuffer_scale[0] = scale_x;
+    g_inputs.framebuffer_scale[1] = scale_y;
+}
+
+void ShimTexturesProcessed(void* /*user*/) {}
+
 const distimgui_host_services g_services = {
     sizeof(distimgui_host_services),
     DISTIMGUI_HOST_SERVICES_VERSION,
@@ -458,16 +534,74 @@ const distimgui_host_services g_services = {
     &ShimTextureUpdate,
     &ShimTextureDestroy,
     &ShimDrawImage,
-    nullptr, /* io_add_mouse_pos: display plugins are stage E-2 */
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
+    &ShimIoAddMousePos,
+    &ShimIoAddMouseButton,
+    &ShimIoAddMouseWheel,
+    &ShimIoAddKey,
+    &ShimKeyFromName,
+    &ShimIoAddInputChars,
+    &ShimIoSetDisplaySize,
+    &ShimTexturesProcessed,
+    &ShimIoSetFramebufferScale,
 };
+
+/* Rebuild the C frame mirror from the serialized frame block and present it. */
+void PresentFrame()
+{
+    if (g_display == nullptr || g_frame == nullptr)
+    {
+        return;
+    }
+    const distimgui_broker_frame_header* header = reinterpret_cast<const distimgui_broker_frame_header*>(g_frame);
+    if (header->magic != DISTIMGUI_BROKER_FRAME_MAGIC || header->total_size > DISTIMGUI_BROKER_FRAME_BLOCK_SIZE)
+    {
+        return;
+    }
+    static std::vector<distimgui_draw_list> lists;
+    static std::vector<distimgui_texture_update> textures;
+    lists.resize(header->list_count);
+    textures.resize(header->texture_count);
+    const distimgui_broker_frame_list* frame_lists = reinterpret_cast<const distimgui_broker_frame_list*>(g_frame + header->list_offset);
+    for (uint32_t i = 0; i < header->list_count; i++)
+    {
+        distimgui_draw_list& list = lists[i];
+        std::memset(&list, 0, sizeof(list));
+        list.verts = reinterpret_cast<const distimgui_draw_vert*>(g_frame + frame_lists[i].vertex_offset);
+        list.vertex_count = frame_lists[i].vertex_count;
+        list.indices = g_frame + frame_lists[i].index_offset;
+        list.index_count = frame_lists[i].index_count;
+        list.index_size = frame_lists[i].index_size;
+        list.cmds = reinterpret_cast<const distimgui_draw_cmd*>(g_frame + frame_lists[i].cmd_offset);
+        list.cmd_count = frame_lists[i].cmd_count;
+    }
+    const distimgui_broker_frame_texture* frame_textures = reinterpret_cast<const distimgui_broker_frame_texture*>(g_frame + header->texture_offset);
+    for (uint32_t i = 0; i < header->texture_count; i++)
+    {
+        distimgui_texture_update& update = textures[i];
+        update.status = frame_textures[i].status;
+        update.format = frame_textures[i].format;
+        update.width = frame_textures[i].width;
+        update.height = frame_textures[i].height;
+        update.pixels = frame_textures[i].pixels_offset != 0 ? g_frame + frame_textures[i].pixels_offset : nullptr;
+        update.pixels_size = frame_textures[i].pixels_size;
+        update.key = frame_textures[i].key;
+        update.reserved = 0;
+    }
+    distimgui_draw_data mirror;
+    std::memset(&mirror, 0, sizeof(mirror));
+    mirror.struct_size = sizeof(mirror);
+    mirror.lists = lists.empty() ? nullptr : lists.data();
+    mirror.list_count = header->list_count;
+    mirror.textures = textures.empty() ? nullptr : textures.data();
+    mirror.texture_count = header->texture_count;
+    mirror.display_pos[0] = header->display_pos[0];
+    mirror.display_pos[1] = header->display_pos[1];
+    mirror.display_size[0] = header->display_size[0];
+    mirror.display_size[1] = header->display_size[1];
+    mirror.framebuffer_scale[0] = header->framebuffer_scale[0];
+    mirror.framebuffer_scale[1] = header->framebuffer_scale[1];
+    distimgui_loader_display_plugin_present(g_display, &mirror);
+}
 
 /* ------------------------------------------------------------------ argument conversion */
 
@@ -554,6 +688,7 @@ int main(int argc, char** argv)
     const char* map_name = nullptr;
     const char* req_name = nullptr;
     const char* rep_name = nullptr;
+    const char* frame_name = nullptr;
     const char* plugin_path = nullptr;
     for (int i = 1; i + 1 < argc; i++)
     {
@@ -569,119 +704,192 @@ int main(int argc, char** argv)
         {
             rep_name = argv[++i];
         }
+        else if (std::strcmp(argv[i], "--frame") == 0)
+        {
+            frame_name = argv[++i];
+        }
     }
     if (argc >= 2)
     {
         plugin_path = argv[argc - 1];
     }
-    if (map_name == nullptr || req_name == nullptr || rep_name == nullptr || plugin_path == nullptr)
+    if (map_name == nullptr || req_name == nullptr || rep_name == nullptr || frame_name == nullptr || plugin_path == nullptr)
     {
-        std::fprintf(stderr, "usage: distimgui_broker --map <name> --req <event> --rep <event> <plugin>\n");
+        std::fprintf(stderr, "usage: distimgui_broker --map <name> --req <event> --rep <event> --frame <name> <plugin>\n");
         return 2;
     }
 
     HANDLE mapping = OpenFileMappingA(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, map_name);
+    HANDLE frame_mapping = OpenFileMappingA(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, frame_name);
     HANDLE req = OpenEventA(EVENT_MODIFY_STATE | SYNCHRONIZE, FALSE, req_name);
     HANDLE rep = OpenEventA(EVENT_MODIFY_STATE | SYNCHRONIZE, FALSE, rep_name);
-    if (mapping == nullptr || req == nullptr || rep == nullptr)
+    if (mapping == nullptr || frame_mapping == nullptr || req == nullptr || rep == nullptr)
     {
         std::fprintf(stderr, "broker: cannot open the shared objects\n");
         return 3;
     }
     g_shm = static_cast<distimgui_broker_shm*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(distimgui_broker_shm)));
-    if (g_shm == nullptr)
+    g_frame = static_cast<uint8_t*>(MapViewOfFile(frame_mapping, FILE_MAP_ALL_ACCESS, 0, 0, DISTIMGUI_BROKER_FRAME_BLOCK_SIZE));
+    if (g_shm == nullptr || g_frame == nullptr)
     {
         return 4;
     }
     g_req = req;
     g_rep = rep;
 
-    distimgui_plugin_handle* plugin = distimgui_loader_plugin_open(plugin_path);
-    const char* startup_error = plugin == nullptr ? distimgui_loader_error() : "";
     g_shm->header.magic = DISTIMGUI_BROKER_MAGIC;
     g_shm->header.version = DISTIMGUI_BROKER_VERSION;
     g_shm->header.type = DISTIMGUI_BROKER_MSG_READY;
-    g_shm->header.status = plugin != nullptr ? 0 : 1;
-    std::memset(&g_shm->payload.response, 0, sizeof(g_shm->payload.response));
-    std::strncpy(g_shm->payload.response.reason, startup_error, sizeof(g_shm->payload.response.reason) - 1);
+    g_shm->header.status = 0;
     SetEvent(g_rep);
 
-    if (plugin != nullptr)
+    for (;;)
     {
-        for (;;)
+        WaitForSingleObject(g_req, INFINITE);
+        const uint32_t type = g_shm->header.type;
+        if (type == DISTIMGUI_BROKER_MSG_QUIT)
         {
-            WaitForSingleObject(g_req, INFINITE);
-            const uint32_t type = g_shm->header.type;
-            if (type == DISTIMGUI_BROKER_MSG_QUIT)
+            break;
+        }
+        if (type == DISTIMGUI_BROKER_MSG_INIT)
+        {
+            distimgui_broker_init init;
+            std::memcpy(&init, &g_shm->payload.init, sizeof(init));
+            init.title[sizeof(init.title) - 1] = '\0';
+            g_caps = init.caps;
+            const char* reason = nullptr;
+            int32_t code = 0;
+            if (init.mode == DISTIMGUI_BROKER_MODE_DISPLAY)
             {
-                break;
+                g_display = distimgui_loader_display_plugin_open(plugin_path);
+                if (g_display == nullptr)
+                {
+                    code = 10;
+                    reason = distimgui_loader_error();
+                }
+                else
+                {
+                    distimgui_display_plugin_desc desc = {};
+                    desc.struct_size = sizeof(desc);
+                    desc.width = init.width;
+                    desc.height = init.height;
+                    desc.title = init.title;
+                    desc.visible = init.visible;
+                    code = distimgui_loader_display_plugin_init(g_display, &g_services, &desc, &reason);
+                    g_display_ready = code == DISTIMGUI_PLUGIN_OK;
+                }
             }
-            if (type == DISTIMGUI_BROKER_MSG_INIT)
+            else
             {
-                g_caps = g_shm->payload.init.caps;
-                const char* reason = nullptr;
-                const int32_t code = distimgui_loader_plugin_init(plugin, &g_services, &reason);
-                distimgui_broker_response response;
-                std::memset(&response, 0, sizeof(response));
-                response.status = code;
-                if (reason != nullptr)
+                g_widget = distimgui_loader_plugin_open(plugin_path);
+                if (g_widget == nullptr)
                 {
-                    std::strncpy(response.reason, reason, sizeof(response.reason) - 1);
+                    code = 10;
+                    reason = distimgui_loader_error();
                 }
-                g_shm->header.type = DISTIMGUI_BROKER_MSG_RESPONSE;
-                g_shm->header.size = sizeof(response);
-                std::memcpy(&g_shm->payload.response, &response, sizeof(response));
-                SetEvent(g_rep);
-                continue;
+                else
+                {
+                    code = distimgui_loader_plugin_init(g_widget, &g_services, &reason);
+                }
             }
-            if (type == DISTIMGUI_BROKER_MSG_CALL)
-            {
-                distimgui_broker_call_request call;
-                std::memcpy(&call, &g_shm->payload.call, sizeof(call));
-                call.module[sizeof(call.module) - 1] = '\0';
-                call.function[sizeof(call.function) - 1] = '\0';
-                if (call.arg_count > DISTIMGUI_BROKER_MAX_ARGS)
-                {
-                    call.arg_count = DISTIMGUI_BROKER_MAX_ARGS;
-                }
-                distimgui_arg args[DISTIMGUI_BROKER_MAX_ARGS];
-                void* storage[DISTIMGUI_BROKER_MAX_ARGS];
-                std::memset(args, 0, sizeof(args));
-                std::memset(storage, 0, sizeof(storage));
-                ConvertArgs(call, args, storage);
-                g_command_count = 0;
-                int32_t result = 0;
-                const int32_t code = distimgui_tunnel_dispatch(call.module, call.function, args, call.arg_count, &result);
-                ReleaseArgs(call.arg_count, storage);
-
-                distimgui_broker_response response;
-                std::memset(&response, 0, sizeof(response));
-                response.status = code;
-                response.result = result;
-                response.command_count = g_command_count;
-                for (uint32_t i = 0; i < g_command_count; i++)
-                {
-                    response.commands[i] = g_commands[i];
-                }
-                g_shm->header.type = DISTIMGUI_BROKER_MSG_RESPONSE;
-                g_shm->header.size = sizeof(response);
-                std::memcpy(&g_shm->payload.response, &response, sizeof(response));
-                SetEvent(g_rep);
-                continue;
-            }
-            /* Unknown message: answer with an error so the host never hangs. */
             distimgui_broker_response response;
             std::memset(&response, 0, sizeof(response));
-            response.status = -1;
+            response.status = code;
+            if (reason != nullptr)
+            {
+                std::strncpy(response.reason, reason, sizeof(response.reason) - 1);
+            }
             g_shm->header.type = DISTIMGUI_BROKER_MSG_RESPONSE;
+            g_shm->header.size = sizeof(response);
             std::memcpy(&g_shm->payload.response, &response, sizeof(response));
             SetEvent(g_rep);
+            continue;
         }
-        g_shutting_down = true;
-        distimgui_loader_plugin_close(plugin);
+        if (type == DISTIMGUI_BROKER_MSG_FRAME_BEGIN)
+        {
+            std::memset(&g_inputs, 0, sizeof(g_inputs));
+            g_inputs.close_requested = 1;
+            g_inputs.display_size[0] = 1.0f;
+            g_inputs.display_size[1] = 1.0f;
+            g_inputs.framebuffer_scale[0] = 1.0f;
+            g_inputs.framebuffer_scale[1] = 1.0f;
+            if (g_display != nullptr && g_display_ready)
+            {
+                g_inputs.close_requested = distimgui_loader_display_plugin_begin_frame(g_display) != 0 ? 1 : 0;
+            }
+            g_shm->header.type = DISTIMGUI_BROKER_MSG_RESPONSE;
+            g_shm->header.size = sizeof(g_inputs);
+            std::memcpy(&g_shm->payload.inputs, &g_inputs, sizeof(g_inputs));
+            SetEvent(g_rep);
+            continue;
+        }
+        if (type == DISTIMGUI_BROKER_MSG_FRAME_PRESENT)
+        {
+            PresentFrame();
+            distimgui_broker_response response;
+            std::memset(&response, 0, sizeof(response));
+            response.status = g_display_ready ? 0 : 1;
+            g_shm->header.type = DISTIMGUI_BROKER_MSG_RESPONSE;
+            g_shm->header.size = sizeof(response);
+            std::memcpy(&g_shm->payload.response, &response, sizeof(response));
+            SetEvent(g_rep);
+            continue;
+        }
+        if (type == DISTIMGUI_BROKER_MSG_CALL)
+        {
+            distimgui_broker_call_request call;
+            std::memcpy(&call, &g_shm->payload.call, sizeof(call));
+            call.module[sizeof(call.module) - 1] = '\0';
+            call.function[sizeof(call.function) - 1] = '\0';
+            if (call.arg_count > DISTIMGUI_BROKER_MAX_ARGS)
+            {
+                call.arg_count = DISTIMGUI_BROKER_MAX_ARGS;
+            }
+            distimgui_arg args[DISTIMGUI_BROKER_MAX_ARGS];
+            void* storage[DISTIMGUI_BROKER_MAX_ARGS];
+            std::memset(args, 0, sizeof(args));
+            std::memset(storage, 0, sizeof(storage));
+            ConvertArgs(call, args, storage);
+            g_command_count = 0;
+            int32_t result = 0;
+            const int32_t code = distimgui_tunnel_dispatch(call.module, call.function, args, call.arg_count, &result);
+            ReleaseArgs(call.arg_count, storage);
+
+            distimgui_broker_response response;
+            std::memset(&response, 0, sizeof(response));
+            response.status = code;
+            response.result = result;
+            response.command_count = g_command_count;
+            for (uint32_t i = 0; i < g_command_count; i++)
+            {
+                response.commands[i] = g_commands[i];
+            }
+            g_shm->header.type = DISTIMGUI_BROKER_MSG_RESPONSE;
+            g_shm->header.size = sizeof(response);
+            std::memcpy(&g_shm->payload.response, &response, sizeof(response));
+            SetEvent(g_rep);
+            continue;
+        }
+        distimgui_broker_response response;
+        std::memset(&response, 0, sizeof(response));
+        response.status = -1;
+        g_shm->header.type = DISTIMGUI_BROKER_MSG_RESPONSE;
+        std::memcpy(&g_shm->payload.response, &response, sizeof(response));
+        SetEvent(g_rep);
     }
 
+    g_shutting_down = true;
+    if (g_display != nullptr)
+    {
+        distimgui_loader_display_plugin_close(g_display);
+    }
+    if (g_widget != nullptr)
+    {
+        distimgui_loader_plugin_close(g_widget);
+    }
+    UnmapViewOfFile(g_frame);
     UnmapViewOfFile(g_shm);
+    CloseHandle(frame_mapping);
     CloseHandle(mapping);
     CloseHandle(req);
     CloseHandle(rep);

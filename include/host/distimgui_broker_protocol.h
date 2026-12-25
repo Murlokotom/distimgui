@@ -11,6 +11,7 @@
  */
 
 #include "dist/distimgui_render_caps.h"
+#include "host/distimgui_draw_data.h"
 
 #include <stdint.h>
 
@@ -30,6 +31,79 @@ extern "C"
 #define DISTIMGUI_BROKER_MSG_RESPONSE 5u
 #define DISTIMGUI_BROKER_MSG_QUIT 6u
 #define DISTIMGUI_BROKER_MSG_READY 7u
+#define DISTIMGUI_BROKER_MSG_FRAME_BEGIN 8u
+#define DISTIMGUI_BROKER_MSG_FRAME_PRESENT 9u
+
+/* Mode of the broker: a widget plugin (E-1) or a display plugin (E-2). */
+#define DISTIMGUI_BROKER_MODE_WIDGET 0u
+#define DISTIMGUI_BROKER_MODE_DISPLAY 1u
+
+/* Second shared block: one serialized frame (host -> broker), offsets instead of pointers. */
+#define DISTIMGUI_BROKER_FRAME_BLOCK_SIZE (8u * 1024u * 1024u)
+#define DISTIMGUI_BROKER_FRAME_MAGIC 0x44494652u /* "DIFR" */
+
+    typedef struct distimgui_broker_frame_header
+    {
+        uint32_t magic;
+        uint32_t version;
+        uint32_t list_count;
+        uint32_t list_offset;
+        uint32_t texture_count;
+        uint32_t texture_offset;
+        uint32_t total_size;
+        float display_pos[2];
+        float display_size[2];
+        float framebuffer_scale[2];
+    } distimgui_broker_frame_header;
+
+    typedef struct distimgui_broker_frame_list
+    {
+        uint32_t vertex_count;
+        uint32_t vertex_offset;
+        uint32_t index_count;
+        uint32_t index_offset;
+        uint32_t index_size;
+        uint32_t cmd_count;
+        uint32_t cmd_offset;
+    } distimgui_broker_frame_list;
+
+    typedef struct distimgui_broker_frame_texture
+    {
+        uint32_t status;
+        uint32_t format;
+        uint32_t width;
+        uint32_t height;
+        uint32_t pixels_size;
+        uint32_t pixels_offset;
+        uint64_t key;
+    } distimgui_broker_frame_texture;
+
+    /* Input collected by the display plugin during begin_frame, returned to the host. */
+    typedef struct distimgui_broker_key_event
+    {
+        int32_t key;
+        int32_t down;
+    } distimgui_broker_key_event;
+
+#define DISTIMGUI_BROKER_MAX_KEYS 16u
+#define DISTIMGUI_BROKER_MAX_CHARS 128u
+
+    typedef struct distimgui_broker_inputs
+    {
+        int32_t close_requested;
+        float display_size[2];
+        float framebuffer_scale[2];
+        float mouse_x;
+        float mouse_y;
+        int32_t has_mouse;
+        int32_t mouse_buttons[3];
+        float wheel_x;
+        float wheel_y;
+        uint32_t char_count;
+        char chars[DISTIMGUI_BROKER_MAX_CHARS];
+        uint32_t key_count;
+        distimgui_broker_key_event keys[DISTIMGUI_BROKER_MAX_KEYS];
+    } distimgui_broker_inputs;
 
     typedef struct distimgui_broker_header
     {
@@ -80,6 +154,7 @@ extern "C"
 #define DISTIMGUI_BROKER_OP_PUSH_CLIP_RECT 12u
 #define DISTIMGUI_BROKER_OP_POP_CLIP_RECT 13u
 #define DISTIMGUI_BROKER_OP_TEXTURE_UPDATE 14u
+#define DISTIMGUI_BROKER_OP_KEY_FROM_NAME 15u
 
     typedef struct distimgui_broker_interact
     {
@@ -135,6 +210,11 @@ extern "C"
     typedef struct distimgui_broker_init
     {
         distimgui_render_caps caps;
+        uint32_t mode; /* DISTIMGUI_BROKER_MODE_* */
+        int32_t width;
+        int32_t height;
+        int32_t visible;
+        char title[64];
     } distimgui_broker_init;
 
     typedef struct distimgui_broker_shm
@@ -148,6 +228,7 @@ extern "C"
             distimgui_broker_interact interact;
             distimgui_broker_interact_reply reply;
             distimgui_broker_response response;
+            distimgui_broker_inputs inputs;
         } payload;
     } distimgui_broker_shm;
 

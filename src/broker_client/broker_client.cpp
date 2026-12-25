@@ -13,6 +13,8 @@ struct distimgui_broker
 {
     HANDLE mapping;
     distimgui_broker_shm* shm;
+    HANDLE frame_mapping;
+    uint8_t* frame;
     HANDLE req;
     HANDLE rep;
     HANDLE process;
@@ -96,6 +98,9 @@ void HandleInteract(distimgui_broker* broker)
             break;
         case DISTIMGUI_BROKER_OP_TEXTURE_DESTROY:
             services->texture_destroy(services->user, request.u);
+            break;
+        case DISTIMGUI_BROKER_OP_KEY_FROM_NAME:
+            reply.i[0] = services->key_from_name(services->user, request.text);
             break;
         default:
             reply.i[0] = -1;
@@ -223,8 +228,15 @@ void SerializeArgs(const distimgui_arg* args, uint32_t count, distimgui_broker_c
 }
 }  // namespace
 
-extern "C" distimgui_broker*
-distimgui_broker_start(const char* broker_exe, const char* plugin_path, const distimgui_render_caps* caps, const char** reason)
+static distimgui_broker* StartCommon(const char* broker_exe,
+                                     const char* plugin_path,
+                                     const distimgui_render_caps* caps,
+                                     uint32_t mode,
+                                     int32_t width,
+                                     int32_t height,
+                                     const char* title,
+                                     int32_t visible,
+                                     const char** reason)
 {
     if (reason != nullptr)
     {
@@ -243,17 +255,23 @@ distimgui_broker_start(const char* broker_exe, const char* plugin_path, const di
     char map_name[96];
     char req_name[96];
     char rep_name[96];
+    char frame_name[96];
     std::snprintf(map_name, sizeof(map_name), "Local\\distimgui_broker_shm_%lu_%u", static_cast<unsigned long>(GetCurrentProcessId()), counter);
     std::snprintf(req_name, sizeof(req_name), "Local\\distimgui_broker_req_%lu_%u", static_cast<unsigned long>(GetCurrentProcessId()), counter);
     std::snprintf(rep_name, sizeof(rep_name), "Local\\distimgui_broker_rep_%lu_%u", static_cast<unsigned long>(GetCurrentProcessId()), counter);
+    std::snprintf(frame_name, sizeof(frame_name), "Local\\distimgui_broker_frame_%lu_%u", static_cast<unsigned long>(GetCurrentProcessId()), counter);
 
     HANDLE mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(distimgui_broker_shm), map_name);
+    HANDLE frame_mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, DISTIMGUI_BROKER_FRAME_BLOCK_SIZE, frame_name);
     HANDLE req = CreateEventA(nullptr, FALSE, FALSE, req_name);
     HANDLE rep = CreateEventA(nullptr, FALSE, FALSE, rep_name);
     distimgui_broker_shm* shm =
         mapping != nullptr ? static_cast<distimgui_broker_shm*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(distimgui_broker_shm)))
                            : nullptr;
-    if (mapping == nullptr || req == nullptr || rep == nullptr || shm == nullptr)
+    uint8_t* frame = frame_mapping != nullptr
+                       ? static_cast<uint8_t*>(MapViewOfFile(frame_mapping, FILE_MAP_ALL_ACCESS, 0, 0, DISTIMGUI_BROKER_FRAME_BLOCK_SIZE))
+                       : nullptr;
+    if (mapping == nullptr || frame_mapping == nullptr || req == nullptr || rep == nullptr || shm == nullptr || frame == nullptr)
     {
         if (reason != nullptr)
         {
@@ -264,7 +282,7 @@ distimgui_broker_start(const char* broker_exe, const char* plugin_path, const di
     std::memset(shm, 0, sizeof(distimgui_broker_shm));
 
     std::string command_line = std::string("\"") + broker_exe + "\" --map \"" + map_name + "\" --req \"" + req_name + "\" --rep \"" + rep_name +
-                               "\" \"" + plugin_path + "\"";
+                               "\" --frame \"" + frame_name + "\" \"" + plugin_path + "\"";
     STARTUPINFOA startup = {};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process = {};
@@ -280,6 +298,8 @@ distimgui_broker_start(const char* broker_exe, const char* plugin_path, const di
     distimgui_broker* broker = new distimgui_broker();
     broker->mapping = mapping;
     broker->shm = shm;
+    broker->frame_mapping = frame_mapping;
+    broker->frame = frame;
     broker->req = req;
     broker->rep = rep;
     broker->process = process.hProcess;
@@ -287,23 +307,29 @@ distimgui_broker_start(const char* broker_exe, const char* plugin_path, const di
     broker->seq = 0;
     CloseHandle(process.hThread);
 
-    // READY
     if (WaitForSingleObject(rep, 15000) != WAIT_OBJECT_0 || shm->header.type != DISTIMGUI_BROKER_MSG_READY || shm->header.status != 0)
     {
         if (reason != nullptr)
         {
-            *reason = shm->payload.response.reason[0] != '\0' ? shm->payload.response.reason : "broker did not report ready";
+            *reason = "broker did not report ready";
         }
         distimgui_broker_stop(broker);
         return nullptr;
     }
 
-    // INIT with the host capabilities
     distimgui_broker_init init;
     std::memset(&init, 0, sizeof(init));
     if (caps != nullptr)
     {
         init.caps = *caps;
+    }
+    init.mode = mode;
+    init.width = width;
+    init.height = height;
+    init.visible = visible;
+    if (title != nullptr)
+    {
+        std::strncpy(init.title, title, sizeof(init.title) - 1);
     }
     shm->header.type = DISTIMGUI_BROKER_MSG_INIT;
     shm->header.seq = NextSequence(broker);
@@ -321,6 +347,24 @@ distimgui_broker_start(const char* broker_exe, const char* plugin_path, const di
         return nullptr;
     }
     return broker;
+}
+
+extern "C" distimgui_broker*
+distimgui_broker_start(const char* broker_exe, const char* plugin_path, const distimgui_render_caps* caps, const char** reason)
+{
+    return StartCommon(broker_exe, plugin_path, caps, DISTIMGUI_BROKER_MODE_WIDGET, 0, 0, nullptr, 0, reason);
+}
+
+extern "C" distimgui_broker* distimgui_broker_start_display(const char* broker_exe,
+                                                            const char* display_plugin,
+                                                            const distimgui_render_caps* caps,
+                                                            int32_t width,
+                                                            int32_t height,
+                                                            const char* title,
+                                                            int32_t visible,
+                                                            const char** reason)
+{
+    return StartCommon(broker_exe, display_plugin, caps, DISTIMGUI_BROKER_MODE_DISPLAY, width, height, title, visible, reason);
 }
 
 extern "C" void distimgui_broker_stop(distimgui_broker* broker)
@@ -346,9 +390,17 @@ extern "C" void distimgui_broker_stop(distimgui_broker* broker)
     {
         UnmapViewOfFile(broker->shm);
     }
+    if (broker->frame != nullptr)
+    {
+        UnmapViewOfFile(broker->frame);
+    }
     if (broker->mapping != nullptr)
     {
         CloseHandle(broker->mapping);
+    }
+    if (broker->frame_mapping != nullptr)
+    {
+        CloseHandle(broker->frame_mapping);
     }
     if (broker->req != nullptr)
     {
@@ -399,4 +451,196 @@ distimgui_broker_call(distimgui_broker* broker, const char* module, const char* 
 extern "C" uint32_t distimgui_broker_process_id(const distimgui_broker* broker)
 {
     return broker != nullptr ? broker->process_id : 0;
+}
+static uint32_t Align8(uint32_t value)
+{
+    return (value + 7u) & ~7u;
+}
+
+static bool WaitInputs(distimgui_broker* broker, distimgui_broker_inputs* inputs)
+{
+    for (;;)
+    {
+        if (WaitForSingleObject(broker->rep, 15000) != WAIT_OBJECT_0)
+        {
+            return false;
+        }
+        const uint32_t type = broker->shm->header.type;
+        if (type == DISTIMGUI_BROKER_MSG_INTERACT)
+        {
+            HandleInteract(broker);
+            continue;
+        }
+        if (type == DISTIMGUI_BROKER_MSG_RESPONSE)
+        {
+            std::memcpy(inputs, &broker->shm->payload.inputs, sizeof(*inputs));
+            return true;
+        }
+        return false;
+    }
+}
+
+extern "C" int32_t distimgui_broker_begin_frame(distimgui_broker* broker)
+{
+    if (broker == nullptr)
+    {
+        return 1;
+    }
+    broker->shm->header.type = DISTIMGUI_BROKER_MSG_FRAME_BEGIN;
+    broker->shm->header.seq = NextSequence(broker);
+    SetEvent(broker->req);
+    distimgui_broker_inputs inputs;
+    std::memset(&inputs, 0, sizeof(inputs));
+    if (!WaitInputs(broker, &inputs))
+    {
+        return 1;
+    }
+    const distimgui_host_services* services = distimgui_host_services_instance();
+    if (inputs.display_size[0] > 0.0f && inputs.display_size[1] > 0.0f)
+    {
+        services->io_set_display_size(services->user, inputs.display_size[0], inputs.display_size[1]);
+    }
+    if (services->io_set_framebuffer_scale != nullptr && inputs.framebuffer_scale[0] > 0.0f && inputs.framebuffer_scale[1] > 0.0f)
+    {
+        services->io_set_framebuffer_scale(services->user, inputs.framebuffer_scale[0], inputs.framebuffer_scale[1]);
+    }
+    if (inputs.has_mouse != 0)
+    {
+        services->io_add_mouse_pos(services->user, inputs.mouse_x, inputs.mouse_y);
+    }
+    for (int button = 0; button < 3; button++)
+    {
+        services->io_add_mouse_button(services->user, button, inputs.mouse_buttons[button]);
+    }
+    if (inputs.wheel_x != 0.0f || inputs.wheel_y != 0.0f)
+    {
+        services->io_add_mouse_wheel(services->user, inputs.wheel_x, inputs.wheel_y);
+    }
+    if (inputs.char_count != 0)
+    {
+        services->io_add_input_chars(services->user, inputs.chars, inputs.char_count);
+    }
+    for (uint32_t i = 0; i < inputs.key_count; i++)
+    {
+        services->io_add_key(services->user, inputs.keys[i].key, inputs.keys[i].down);
+    }
+    return inputs.close_requested != 0 ? 1 : 0;
+}
+
+extern "C" int32_t distimgui_broker_present(distimgui_broker* broker)
+{
+    if (broker == nullptr || broker->frame == nullptr)
+    {
+        return 1;
+    }
+    distimgui_draw_data mirror;
+    std::memset(&mirror, 0, sizeof(mirror));
+    mirror.struct_size = sizeof(mirror);
+    if (distimgui_host_services_capture_frame(&mirror) != 0)
+    {
+        return 1;
+    }
+    uint8_t* block = broker->frame;
+    distimgui_broker_frame_header* header = reinterpret_cast<distimgui_broker_frame_header*>(block);
+    std::memset(header, 0, sizeof(*header));
+    header->magic = DISTIMGUI_BROKER_FRAME_MAGIC;
+    header->version = DISTIMGUI_BROKER_VERSION;
+    header->list_count = mirror.list_count;
+    header->texture_count = mirror.texture_count;
+    for (int i = 0; i < 2; i++)
+    {
+        header->display_pos[i] = mirror.display_pos[i];
+        header->display_size[i] = mirror.display_size[i];
+        header->framebuffer_scale[i] = mirror.framebuffer_scale[i];
+    }
+    uint32_t cursor = Align8(static_cast<uint32_t>(sizeof(*header)));
+    header->list_offset = cursor;
+    cursor = Align8(cursor + mirror.list_count * static_cast<uint32_t>(sizeof(distimgui_broker_frame_list)));
+    header->texture_offset = cursor;
+    cursor = Align8(cursor + mirror.texture_count * static_cast<uint32_t>(sizeof(distimgui_broker_frame_texture)));
+
+    distimgui_broker_frame_list* frame_lists = reinterpret_cast<distimgui_broker_frame_list*>(block + header->list_offset);
+    for (uint32_t i = 0; i < mirror.list_count; i++)
+    {
+        const distimgui_draw_list& source = mirror.lists[i];
+        distimgui_broker_frame_list& target = frame_lists[i];
+        std::memset(&target, 0, sizeof(target));
+        target.vertex_count = source.vertex_count;
+        target.index_count = source.index_count;
+        target.index_size = source.index_size;
+        target.cmd_count = source.cmd_count;
+        target.vertex_offset = cursor;
+        if (source.vertex_count != 0 && source.verts != nullptr)
+        {
+            const uint32_t bytes = source.vertex_count * static_cast<uint32_t>(sizeof(distimgui_draw_vert));
+            if (cursor + bytes > DISTIMGUI_BROKER_FRAME_BLOCK_SIZE)
+            {
+                return 2;
+            }
+            std::memcpy(block + cursor, source.verts, bytes);
+            cursor = Align8(cursor + bytes);
+        }
+        target.index_offset = cursor;
+        if (source.index_count != 0 && source.indices != nullptr)
+        {
+            const uint32_t bytes = source.index_count * source.index_size;
+            if (cursor + bytes > DISTIMGUI_BROKER_FRAME_BLOCK_SIZE)
+            {
+                return 2;
+            }
+            std::memcpy(block + cursor, source.indices, bytes);
+            cursor = Align8(cursor + bytes);
+        }
+        target.cmd_offset = cursor;
+        if (source.cmd_count != 0 && source.cmds != nullptr)
+        {
+            const uint32_t bytes = source.cmd_count * static_cast<uint32_t>(sizeof(distimgui_draw_cmd));
+            if (cursor + bytes > DISTIMGUI_BROKER_FRAME_BLOCK_SIZE)
+            {
+                return 2;
+            }
+            std::memcpy(block + cursor, source.cmds, bytes);
+            cursor = Align8(cursor + bytes);
+        }
+    }
+    distimgui_broker_frame_texture* frame_textures = reinterpret_cast<distimgui_broker_frame_texture*>(block + header->texture_offset);
+    for (uint32_t i = 0; i < mirror.texture_count; i++)
+    {
+        const distimgui_texture_update& source = mirror.textures[i];
+        distimgui_broker_frame_texture& target = frame_textures[i];
+        std::memset(&target, 0, sizeof(target));
+        target.status = source.status;
+        target.format = source.format;
+        target.width = source.width;
+        target.height = source.height;
+        target.pixels_size = source.pixels_size;
+        target.key = source.key;
+        if (source.pixels != nullptr && source.pixels_size != 0)
+        {
+            if (cursor + source.pixels_size > DISTIMGUI_BROKER_FRAME_BLOCK_SIZE)
+            {
+                return 2;
+            }
+            target.pixels_offset = cursor;
+            std::memcpy(block + cursor, source.pixels, source.pixels_size);
+            cursor = Align8(cursor + source.pixels_size);
+        }
+    }
+    header->total_size = cursor;
+
+    broker->shm->header.type = DISTIMGUI_BROKER_MSG_FRAME_PRESENT;
+    broker->shm->header.seq = NextSequence(broker);
+    SetEvent(broker->req);
+    distimgui_broker_response response;
+    std::memset(&response, 0, sizeof(response));
+    if (!WaitResponse(broker, &response))
+    {
+        return 3;
+    }
+    if (response.status == 0)
+    {
+        const distimgui_host_services* services = distimgui_host_services_instance();
+        services->textures_processed(services->user);
+    }
+    return response.status;
 }

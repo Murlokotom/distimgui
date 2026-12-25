@@ -193,7 +193,8 @@ WSL2 distribution.
 | 0.2-C-2 | isolated GL3 renderer plugin (no ImGui header, own GL loader/shader, GCC and Clang builds): pixel parity with the in-tree renderer (`59e7389a`) | done |
 | 0.2-D | isolated display plugin: input services (v2) and the frame protocol `begin_frame`/`present`; GLFW+GL3 display plugin; host without GLFW/OpenGL drives it | done |
 | 0.2-E-1 | broker process + widget calls over shared memory: gauge drawn through IPC hashes identically (`0a61aa8b`), `tests/broker_gauge` | done |
-| 0.2-E-2 | renderer and display over IPC, crash/restart heartbeat, optional sandboxing | planned |
+| 0.2-E-2 | display plugin over IPC: FRAME_BEGIN input collection and FRAME_PRESENT frame block (8 MiB shared memory), `tests/broker_display` | done |
+| 0.2-E-3 | crash/restart heartbeat, in/out argument write-back, optional sandboxing | planned |
 | 0.2-F | manifest JSON reader (`sdk/distimgui_manifest.hpp`), `distimgui_renderer_caps()` in every renderer module, services v3 `io_set_framebuffer_scale` | done |
 
 ## Open decisions

@@ -40,6 +40,11 @@ uint32_t NextSequence(distimgui_broker* broker)
     return ++broker->seq;
 }
 
+uint32_t InteractAlign8(uint32_t value)
+{
+    return (value + 7u) & ~7u;
+}
+
 void HandleInteract(distimgui_broker* broker)
 {
     distimgui_broker_interact request;
@@ -47,6 +52,11 @@ void HandleInteract(distimgui_broker* broker)
     distimgui_broker_interact_reply reply;
     std::memset(&reply, 0, sizeof(reply));
     const distimgui_host_services* services = distimgui_host_services_instance();
+    const uint32_t blob_offset = InteractAlign8(static_cast<uint32_t>(sizeof(distimgui_broker_interact)));
+    const uint32_t blob_capacity = blob_offset < static_cast<uint32_t>(sizeof(broker->shm->payload.raw))
+                                     ? static_cast<uint32_t>(sizeof(broker->shm->payload.raw)) - blob_offset
+                                     : 0u;
+    const uint8_t* blob = broker->shm->payload.raw + blob_offset;
     switch (request.op)
     {
         case DISTIMGUI_BROKER_OP_CURSOR_POS:
@@ -97,16 +107,46 @@ void HandleInteract(distimgui_broker* broker)
             desc.format = static_cast<uint32_t>(request.i[0]);
             desc.width = static_cast<uint32_t>(request.i[1]);
             desc.height = static_cast<uint32_t>(request.i[2]);
-            desc.pixels = request.data;
             desc.pixels_size = request.data_size;
+            if (request.data_size <= sizeof(request.data))
+            {
+                desc.pixels = request.data;
+            }
+            else if (request.data_size <= blob_capacity)
+            {
+                desc.pixels = blob;
+            }
+            else
+            {
+                desc.pixels = nullptr;
+            }
+            if (desc.pixels_size != 0u && desc.pixels == nullptr)
+            {
+                reply.i[0] = 1;
+                reply.u = 0;
+                break;
+            }
             distimgui_texture_id id = 0;
             reply.i[0] = services->texture_create(services->user, &desc, &id);
             reply.u = id;
             break;
         }
         case DISTIMGUI_BROKER_OP_TEXTURE_UPDATE:
-            reply.i[0] = services->texture_update(services->user, request.u, request.data, static_cast<uint32_t>(request.i[0]));
+        {
+            const uint32_t pixels_size = static_cast<uint32_t>(request.i[0]);
+            const void* pixels = request.data;
+            if (pixels_size > sizeof(request.data))
+            {
+                pixels = pixels_size <= blob_capacity ? blob : nullptr;
+            }
+            if (pixels_size != 0u && pixels == nullptr)
+            {
+                reply.i[0] = 1;
+                break;
+            }
+            reply.i[0] = services->texture_update(services->user, request.u, pixels, pixels_size);
             break;
+        }
         case DISTIMGUI_BROKER_OP_TEXTURE_DESTROY:
             services->texture_destroy(services->user, request.u);
             break;

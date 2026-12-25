@@ -31,8 +31,60 @@ distimgui_display_plugin_handle* g_display = nullptr;
 distimgui_plugin_handle* g_widget = nullptr;
 bool g_display_ready = false;
 
+uint32_t Align8(uint32_t value)
+{
+    return (value + 7u) & ~7u;
+}
+
+// Sends an INTERACT request; a payload larger than the inline data[1024] field is copied into the
+// shared block right after the request struct (aligned to 8 bytes).
+void InteractWithData(const distimgui_broker_interact& request, const void* data, uint32_t data_size, distimgui_broker_interact_reply* reply)
+{
+    if (reply != nullptr)
+    {
+        std::memset(reply, 0, sizeof(*reply));
+    }
+    if (g_shutting_down)
+    {
+        return;
+    }
+    uint8_t* raw = g_shm->payload.raw;
+    const uint32_t offset = Align8(static_cast<uint32_t>(sizeof(distimgui_broker_interact)));
+    if (data_size != 0u && (data == nullptr || offset + data_size > static_cast<uint32_t>(sizeof(g_shm->payload.raw))))
+    {
+        if (reply != nullptr)
+        {
+            reply->i[0] = 1;
+        }
+        return;
+    }
+    g_shm->header.type = DISTIMGUI_BROKER_MSG_INTERACT;
+    g_shm->header.size = data_size;
+    std::memcpy(raw, &request, sizeof(request));
+    if (data_size != 0u)
+    {
+        std::memcpy(raw + offset, data, data_size);
+    }
+    SetEvent(g_rep);
+    WaitForSingleObject(g_req, 10000);
+    if (reply != nullptr)
+    {
+        std::memcpy(reply, &g_shm->payload.reply, sizeof(*reply));
+    }
+}
+
 void Interact(const distimgui_broker_interact& request, distimgui_broker_interact_reply* reply)
 {
+    if (request.data_size > sizeof(request.data))
+    {
+        // Large payloads must go through InteractWithData with the bytes.
+        if (reply != nullptr)
+        {
+            std::memset(reply, 0, sizeof(*reply));
+            reply->i[0] = 1;
+        }
+        return;
+    }
     if (g_shutting_down)
     {
         if (reply != nullptr)
@@ -228,7 +280,7 @@ void ShimDummy(void* /*user*/, float width, float height)
 
 int32_t ShimTextureCreate(void* /*user*/, const distimgui_texture_desc* desc, distimgui_texture_id* out_id)
 {
-    if (desc == nullptr || out_id == nullptr || desc->pixels_size > sizeof(distimgui_broker_interact::data))
+    if (desc == nullptr || out_id == nullptr || (desc->pixels_size != 0 && desc->pixels == nullptr))
     {
         return 1;
     }
@@ -237,33 +289,48 @@ int32_t ShimTextureCreate(void* /*user*/, const distimgui_texture_desc* desc, di
     request.i[1] = static_cast<int32_t>(desc->width);
     request.i[2] = static_cast<int32_t>(desc->height);
     request.data_size = desc->pixels_size;
-    if (desc->pixels != nullptr && desc->pixels_size != 0)
-    {
-        std::memcpy(request.data, desc->pixels, desc->pixels_size);
-    }
     distimgui_broker_interact_reply reply;
     std::memset(&reply, 0, sizeof(reply));
-    Interact(request, &reply);
+    if (desc->pixels_size <= sizeof(request.data))
+    {
+        if (desc->pixels != nullptr && desc->pixels_size != 0)
+        {
+            std::memcpy(request.data, desc->pixels, desc->pixels_size);
+        }
+        Interact(request, &reply);
+    }
+    else
+    {
+        InteractWithData(request, desc->pixels, desc->pixels_size, &reply);
+    }
     *out_id = reply.u;
     return reply.i[0];
 }
 
 int32_t ShimTextureUpdate(void* /*user*/, distimgui_texture_id texture, const void* pixels, uint32_t pixels_size)
 {
-    if (pixels_size > sizeof(distimgui_broker_interact::data))
+    if (pixels_size != 0 && pixels == nullptr)
     {
         return 1;
     }
     distimgui_broker_interact request = MakeInteract(DISTIMGUI_BROKER_OP_TEXTURE_UPDATE);
     request.u = texture;
     request.i[0] = static_cast<int32_t>(pixels_size);
-    if (pixels != nullptr && pixels_size != 0)
-    {
-        std::memcpy(request.data, pixels, pixels_size);
-    }
+    request.data_size = pixels_size;
     distimgui_broker_interact_reply reply;
     std::memset(&reply, 0, sizeof(reply));
-    Interact(request, &reply);
+    if (pixels_size <= sizeof(request.data))
+    {
+        if (pixels != nullptr && pixels_size != 0)
+        {
+            std::memcpy(request.data, pixels, pixels_size);
+        }
+        Interact(request, &reply);
+    }
+    else
+    {
+        InteractWithData(request, pixels, pixels_size, &reply);
+    }
     return reply.i[0];
 }
 

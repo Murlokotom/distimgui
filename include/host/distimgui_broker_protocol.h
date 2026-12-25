@@ -21,8 +21,8 @@ extern "C"
 #endif
 
 #define DISTIMGUI_BROKER_MAGIC 0x44494250u /* "DIBP" */
-#define DISTIMGUI_BROKER_VERSION 2u
-#define DISTIMGUI_BROKER_SHM_SIZE (1024u * 1024u)
+#define DISTIMGUI_BROKER_VERSION 3u
+#define DISTIMGUI_BROKER_SHM_SIZE (8u * 1024u * 1024u)
 
 #define DISTIMGUI_BROKER_MSG_INIT 1u
 #define DISTIMGUI_BROKER_MSG_CALL 2u
@@ -168,7 +168,7 @@ extern "C"
         uint64_t u;
         uint32_t data_size;
         char text[128];
-        uint8_t data[1024]; /* texture pixels for TEXTURE_CREATE */
+        uint8_t data[1024]; /* small inline payload; larger texture pixels follow the struct (aligned) in the shared block */
     } distimgui_broker_interact;
 
     typedef struct distimgui_broker_interact_reply

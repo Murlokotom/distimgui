@@ -338,14 +338,16 @@ protects the host from crashes and memory corruption, not from a plugin that is 
 
 **UI tunnel over the broker** (0.3): the broker now serves `host->ui` from its own table
 (`src/broker/ui_shim.cpp`, generated from the UI tunnel signature list): every UI call is a
-`UI_CALL` / `UI_REPLY` exchange over the broker shared memory (enlarged to 1 MiB for fonts, styles
-and polyline blobs) and is executed by the host in `src/broker_client/ui_dispatch.cpp` on the host's
-Dear ImGui context. Clipboard uses two new INTERACT operations (`GET_CLIPBOARD`, `SET_CLIPBOARD`).
+`UI_CALL` / `UI_REPLY` exchange over the broker shared memory (enlarged to 8 MiB for fonts, styles,
+polyline and texture blobs; broker protocol version 3) and is executed by the host in
+`src/broker_client/ui_dispatch.cpp` on the host's Dear ImGui context. Texture pixels larger than the
+1024-byte inline interact buffer follow the interact struct in the shared block, so markdown images
+and LaTeX formula bitmaps upload to host textures through the broker as well. Clipboard uses two new INTERACT operations (`GET_CLIPBOARD`, `SET_CLIPBOARD`).
 `DistVisualNodeSystem` runs in the broker process end to end: its UI-tunnel calls, font
 registration, icon textures, standard nodes, events and data-driven menus work over IPC
 (`tests/broker_area` in that repository: hash `1a55981a`, 160562 vertices). `DistImGuiRichMd` renders
-markdown in the broker as well (`tests/richmd_broker` in that repository: hash `b6dd9263`, 494
-vertices). The bridge covers all 195 UI-tunnel calls of version 4 (added for imgui_rich_md: font
+markdown, including LaTeX formulas (MicroTeX + FreeType), in the broker as well
+(`tests/richmd_broker` in that repository). The bridge covers all 195 UI-tunnel calls of version 4 (added for imgui_rich_md: font
 metrics, state storage, tables, tabs, combos, polygons/ellipses, text with an explicit font).
 Each call is one synchronous round trip (about 0.5 s per frame in the debug build for the node
 editor); batching the draw commands is the next optimisation.

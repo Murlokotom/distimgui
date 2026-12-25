@@ -197,6 +197,15 @@ WSL2 distribution.
 | 0.2-E-3 | crash detection via the process handle, broker restart (display textures re-sent), in/out argument write-back, `tests/broker_crash` | done |
 | 0.2-F | manifest JSON reader (`sdk/distimgui_manifest.hpp`), `distimgui_renderer_caps()` in every renderer module, services v3 `io_set_framebuffer_scale` | done |
 
+## Version 0.3 (in progress)
+
+| Step | Deliverable | Status |
+|---|---|---|
+| 0.3-A | host services v4: input snapshot (`io_get_state`), clipboard (`io_get_clipboard`/`io_set_clipboard`), mesh drawing (`draw_mesh`); append-only loader compatibility; `tests/host_services_v4` | done |
+| 0.3-B | CMake build organisation rework (module/target structure, presets, install layout) | planned |
+| 0.3-C | build documentation: a maximally detailed reference of the CMake organisation, targets, presets, variants and install layout | planned |
+| 0.3-D | out-of-tree `DistImGuiColorTextEdit` plugin in its own repository (first real test of isolated plugins with a complex third-party widget) | in progress (outside this repository) |
+
 ## Open decisions
 
 | Topic | Needed by | Status |

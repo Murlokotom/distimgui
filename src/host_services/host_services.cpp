@@ -1,4 +1,4 @@
-#include "imgui.h"
+﻿#include "imgui.h"
 #include "imgui_internal.h"
 
 #include "host/distimgui_draw_data.h"
@@ -717,6 +717,185 @@ void HostInvalidateTextures()
     }
 }
 
+/* ------------------------------------------------------------------ services version 4 */
+
+uint32_t AppendUtf8(char* out, uint32_t capacity, uint32_t at, uint32_t codepoint)
+{
+    char bytes[4];
+    uint32_t length = 0;
+    if (codepoint < 0x80u)
+    {
+        bytes[length++] = static_cast<char>(codepoint);
+    }
+    else if (codepoint < 0x800u)
+    {
+        bytes[length++] = static_cast<char>(0xC0u | (codepoint >> 6));
+        bytes[length++] = static_cast<char>(0x80u | (codepoint & 0x3Fu));
+    }
+    else if (codepoint < 0x10000u)
+    {
+        bytes[length++] = static_cast<char>(0xE0u | (codepoint >> 12));
+        bytes[length++] = static_cast<char>(0x80u | ((codepoint >> 6) & 0x3Fu));
+        bytes[length++] = static_cast<char>(0x80u | (codepoint & 0x3Fu));
+    }
+    else
+    {
+        bytes[length++] = static_cast<char>(0xF0u | (codepoint >> 18));
+        bytes[length++] = static_cast<char>(0x80u | ((codepoint >> 12) & 0x3Fu));
+        bytes[length++] = static_cast<char>(0x80u | ((codepoint >> 6) & 0x3Fu));
+        bytes[length++] = static_cast<char>(0x80u | (codepoint & 0x3Fu));
+    }
+    for (uint32_t i = 0; i < length && at + 1u < capacity; i++)
+    {
+        out[at++] = bytes[i];
+    }
+    return at;
+}
+
+void HostIoGetState(void* /*user*/, distimgui_input_state* out)
+{
+    if (out == nullptr)
+    {
+        return;
+    }
+    std::memset(out, 0, sizeof(*out));
+    out->struct_size = sizeof(*out);
+    if (ImGui::GetCurrentContext() == nullptr)
+    {
+        return;
+    }
+    const ImGuiIO& io = ImGui::GetIO();
+    out->focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) ? 1 : 0;
+    out->config_macosx_behaviors = io.ConfigMacOSXBehaviors ? 1 : 0;
+    out->display_size[0] = io.DisplaySize.x;
+    out->display_size[1] = io.DisplaySize.y;
+    out->framebuffer_scale[0] = io.DisplayFramebufferScale.x;
+    out->framebuffer_scale[1] = io.DisplayFramebufferScale.y;
+    out->delta_time = io.DeltaTime;
+    out->time = static_cast<float>(ImGui::GetTime());
+    out->has_mouse = ImGui::IsMousePosValid(&io.MousePos) ? 1 : 0;
+    out->mouse_x = io.MousePos.x;
+    out->mouse_y = io.MousePos.y;
+    for (int button = 0; button < 3; button++)
+    {
+        out->mouse_down[button] = io.MouseDown[button] ? 1 : 0;
+    }
+    out->mouse_wheel = io.MouseWheel;
+    out->mouse_wheel_h = io.MouseWheelH;
+    const int named_count = ImGuiKey_NamedKey_END - ImGuiKey_NamedKey_BEGIN;
+    for (uint32_t i = 0; i < DISTIMGUI_INPUT_KEY_COUNT && static_cast<int>(i) < named_count; i++)
+    {
+        const ImGuiKey key = static_cast<ImGuiKey>(ImGuiKey_NamedKey_BEGIN + static_cast<int>(i));
+        if (key >= ImGuiKey_NamedKey_BEGIN && key < ImGuiKey_NamedKey_END)
+        {
+            out->key_down[i] = ImGui::IsKeyDown(key) ? 1 : 0;
+        }
+    }
+    uint32_t at = 0;
+    for (int i = 0; i < io.InputQueueCharacters.Size; i++)
+    {
+        at = AppendUtf8(out->text, sizeof(out->text), at, static_cast<uint32_t>(io.InputQueueCharacters[i]));
+    }
+    out->text_length = at;
+    out->text[at] = '\0';
+}
+
+uint32_t HostIoGetClipboard(void* /*user*/, char* buffer, uint32_t capacity)
+{
+    const char* text = ImGui::GetCurrentContext() != nullptr ? ImGui::GetClipboardText() : nullptr;
+    if (text == nullptr)
+    {
+        text = "";
+    }
+    const uint32_t length = static_cast<uint32_t>(std::strlen(text));
+    if (buffer != nullptr && capacity > 0u)
+    {
+        const uint32_t copy = length < capacity - 1u ? length : capacity - 1u;
+        std::memcpy(buffer, text, copy);
+        buffer[copy] = '\0';
+    }
+    return length;
+}
+
+void HostIoSetClipboard(void* /*user*/, const char* text)
+{
+    if (ImGui::GetCurrentContext() != nullptr)
+    {
+        ImGui::SetClipboardText(text != nullptr ? text : "");
+    }
+}
+
+int32_t HostDrawMesh(void* /*user*/,
+                     const distimgui_mesh_vertex* verts,
+                     uint32_t vertex_count,
+                     const uint32_t* indices,
+                     uint32_t index_count,
+                     distimgui_texture_id texture,
+                     const float clip_rect[4])
+{
+    ImDrawList* draw = DrawList();
+    ImTextureData* tex = TextureFromId(texture);
+    if (draw == nullptr || tex == nullptr || verts == nullptr || indices == nullptr || vertex_count == 0u || index_count == 0u)
+    {
+        return 1;
+    }
+    if ((index_count % 3u) != 0u)
+    {
+        return 2;
+    }
+    const uint32_t relative_base = static_cast<uint32_t>(draw->VtxBuffer.Size) - draw->_CmdHeader.VtxOffset;
+    if (relative_base + vertex_count >= 65536u)
+    {
+        return 3; /* the host draw list is 16-bit indexed and has no room left for this mesh */
+    }
+    for (uint32_t i = 0; i < index_count; i++)
+    {
+        if (indices[i] >= vertex_count)
+        {
+            return 4;
+        }
+    }
+    // Give whatever the host was drawing its own command, then append the mesh as one command.
+    if (draw->CmdBuffer.Size == 0 || draw->CmdBuffer[draw->CmdBuffer.Size - 1].ElemCount != 0u)
+    {
+        draw->AddDrawCmd();
+    }
+    const uint32_t vtx_base = static_cast<uint32_t>(draw->VtxBuffer.Size);
+    const uint32_t idx_base = static_cast<uint32_t>(draw->IdxBuffer.Size);
+    for (uint32_t i = 0; i < vertex_count; i++)
+    {
+        ImDrawVert vertex;
+        vertex.pos = ImVec2(verts[i].pos[0], verts[i].pos[1]);
+        vertex.uv = ImVec2(verts[i].uv[0], verts[i].uv[1]);
+        vertex.col = verts[i].color;
+        draw->VtxBuffer.push_back(vertex);
+    }
+    for (uint32_t i = 0; i < index_count; i++)
+    {
+        draw->IdxBuffer.push_back(static_cast<ImDrawIdx>(relative_base + indices[i]));
+    }
+    draw->_VtxWritePtr = draw->VtxBuffer.Data + draw->VtxBuffer.Size;
+    draw->_IdxWritePtr = draw->IdxBuffer.Data + draw->IdxBuffer.Size;
+
+    ImDrawCmd cmd;
+    cmd.ClipRect = draw->_CmdHeader.ClipRect;
+    if (clip_rect != nullptr && clip_rect[0] <= clip_rect[2] && clip_rect[1] <= clip_rect[3])
+    {
+        cmd.ClipRect = ImVec4(clip_rect[0], clip_rect[1], clip_rect[2], clip_rect[3]);
+    }
+    cmd.TexRef = tex->GetTexRef();
+    cmd.VtxOffset = draw->_CmdHeader.VtxOffset;
+    cmd.IdxOffset = idx_base;
+    cmd.ElemCount = index_count;
+    cmd.UserCallback = nullptr;
+    cmd.UserCallbackData = nullptr;
+    draw->CmdBuffer.push_back(cmd);
+    draw->AddDrawCmd();
+    draw->_VtxCurrentIdx += vertex_count;
+    (void)vtx_base;
+    return 0;
+}
+
 void HostIoSetFramebufferScale(void* /*user*/, float scale_x, float scale_y)
 {
     if (ImGui::GetCurrentContext() != nullptr && scale_x > 0.0f && scale_y > 0.0f)
@@ -766,6 +945,10 @@ const distimgui_host_services g_services = {
     &HostIoSetDisplaySize,
     &HostTexturesProcessed,
     &HostIoSetFramebufferScale,
+    &HostIoGetState,
+    &HostIoGetClipboard,
+    &HostIoSetClipboard,
+    &HostDrawMesh,
 };
 }  // namespace
 

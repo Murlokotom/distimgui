@@ -755,7 +755,7 @@ extern "C" distimgui_plugin_handle* distimgui_loader_plugin_open(const char* pat
         CloseNative(library);
         return nullptr;
     }
-    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || DISTIMGUI_HOST_SERVICES_VERSION > export_table->services_max)
+    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || export_table->services_max < export_table->services_min)
     {
         std::snprintf(g_error,
                       sizeof(g_error),
@@ -832,8 +832,7 @@ extern "C" int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin,
         }
         return DISTIMGUI_PLUGIN_ERROR;
     }
-    if (host == nullptr || host->struct_size < sizeof(distimgui_host_services) || host->version < plugin->export_table->services_min ||
-        host->version > plugin->export_table->services_max)
+    if (host == nullptr || host->struct_size < sizeof(distimgui_host_services) || host->version < plugin->export_table->services_min)
     {
         plugin->info.state = 2;
         std::snprintf(plugin->reason, sizeof(plugin->reason), "host services table is missing or incompatible");
@@ -935,7 +934,7 @@ extern "C" distimgui_renderer_plugin_handle* distimgui_loader_renderer_plugin_op
         CloseNative(library);
         return nullptr;
     }
-    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || DISTIMGUI_HOST_SERVICES_VERSION > export_table->services_max)
+    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || export_table->services_max < export_table->services_min)
     {
         std::snprintf(g_error,
                       sizeof(g_error),
@@ -1069,7 +1068,7 @@ extern "C" distimgui_display_plugin_handle* distimgui_loader_display_plugin_open
         CloseNative(library);
         return nullptr;
     }
-    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || DISTIMGUI_HOST_SERVICES_VERSION > export_table->services_max)
+    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || export_table->services_max < export_table->services_min)
     {
         std::snprintf(g_error,
                       sizeof(g_error),

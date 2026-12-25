@@ -543,6 +543,10 @@ const distimgui_host_services g_services = {
     &ShimIoSetDisplaySize,
     &ShimTexturesProcessed,
     &ShimIoSetFramebufferScale,
+    nullptr, /* io_get_state: widgets over IPC gain services v4 in a later stage */
+    nullptr,
+    nullptr,
+    nullptr,
 };
 
 /* Rebuild the C frame mirror from the serialized frame block and present it. */

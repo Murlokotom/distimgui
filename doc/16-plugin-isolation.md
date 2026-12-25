@@ -41,6 +41,7 @@ Normative decision: [ADR 0018](decisions/0018-isolated-plugins.md).
 | textures | `texture_create`, `texture_update`, `texture_destroy` |
 | input (v2) | `io_add_mouse_pos`, `io_add_mouse_button`, `io_add_mouse_wheel`, `io_add_key`, `key_from_name`, `io_add_input_chars`, `io_set_display_size`, `textures_processed` |
 | frame scale (v3) | `io_set_framebuffer_scale` — logical `DisplaySize` times the scale gives the framebuffer size (fractional DPI) |
+| own-UI plugins (v4) | `io_get_state` (snapshot: focus, display size and scale, time, mouse, buttons, wheel, 256 key-down flags from `ImGuiKey_NamedKey_BEGIN`, queued UTF-8 text), `io_get_clipboard`, `io_set_clipboard`, `draw_mesh` (appends a triangle mesh with a host texture and clip rect to the current host draw list; 16-bit-indexed hosts have room for 65535 relative vertices) |
 
 The host side lives in `src/host_services` (`dist_imgui_host_services`): it wraps Dear ImGui and the
 tunnel registry. The capabilities record itself is declared in `include/dist/distimgui_render_caps.h`;
@@ -65,9 +66,11 @@ It carries `module_id`, `display_name`, `module_version`, `compiler`, `isolation
 and `manifest_json()`.
 
 The loader (`distimgui_loader_plugin_open` / `_init` / `_frame` / `_shutdown` / `_close`) reads the
-descriptor, refuses a plugin whose service range does not cover the host's table, and reports the
-plugin's state. The ABI hash is **not** compared for isolated plugins: they do not use the host's
-headers.
+descriptor, refuses a plugin whose `services_min` is newer than the host's table, and reports the
+plugin's state. The table is append-only (`struct_size` covers the new fields), so an older plugin
+whose `services_max` is below the host's version still loads: a v3 plugin works with a v4 host, a v4
+plugin is refused by a v3 host. The ABI hash is **not** compared for isolated plugins: they do not use
+the host's headers.
 
 `manifest_json()` returns a static UTF-8 JSON document (`"schema": "distimgui.plugin/1"`) that lists
 the widgets, their slot kinds, arity and description, plus capabilities and requirements:
@@ -343,6 +346,12 @@ renderer plugin with pixel parity, and the isolated GLFW+GL3 display plugin with
 Done (0.2, stage E): process isolation in section 9 - broker process, widget calls and display
 plugins over shared memory, crash detection and restart, in/out write-back (`tests/broker_gauge`,
 `tests/broker_display`, `tests/broker_crash`).
+
+Done (0.3 groundwork): host services version 4 - input snapshot, clipboard and mesh drawing
+(`tests/host_services_v4`). They were added for the out-of-tree `DistImGuiColorTextEdit` plugin
+(separate repository), which compiles a private hidden copy of Dear ImGui and the unmodified
+ImGuiColorTextEdit sources into an isolated plugin and draws through `draw_mesh`. That plugin is the
+first exercise of the isolated contract with a third-party widget that needs a real ImGui context.
 
 Not planned for 0.2: OS sandboxing (job objects / AppContainer / seccomp), a standalone renderer
 plugin over IPC, in/out string arguments.

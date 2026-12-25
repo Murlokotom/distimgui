@@ -33,7 +33,7 @@ extern "C"
 
 /* Version of the table below. Bump on any change to an existing field's meaning or signature; new
  * fields are appended and covered by struct_size. */
-#define DISTIMGUI_HOST_SERVICES_VERSION 3u
+#define DISTIMGUI_HOST_SERVICES_VERSION 4u
 
     typedef struct distimgui_texture_desc
     {
@@ -47,6 +47,41 @@ extern "C"
 
     /* Opaque handle to a texture created through the host. 0 is never a valid texture. */
     typedef uint64_t distimgui_texture_id;
+
+    /* A vertex for draw_mesh: the same 20-byte layout as distimgui_draw_vert / ImDrawVert. */
+    typedef struct distimgui_mesh_vertex
+    {
+        float pos[2];
+        float uv[2];
+        uint32_t color; /* RGBA8, alpha in the top byte */
+    } distimgui_mesh_vertex;
+
+    /* Input snapshot for widget plugins that run their own UI logic (added in services version 4).
+     * Keys are indexed from DISTIMGUI_INPUT_KEY_BASE (the Dear ImGui ImGuiKey_NamedKey_BEGIN value);
+     * the plugin and the host are built against the same Dear ImGui version, so key values match. */
+#define DISTIMGUI_INPUT_KEY_BASE 512u
+#define DISTIMGUI_INPUT_KEY_COUNT 256u
+#define DISTIMGUI_INPUT_TEXT_MAX 256u
+
+    typedef struct distimgui_input_state
+    {
+        uint32_t struct_size;
+        int32_t focused;
+        int32_t config_macosx_behaviors;
+        float display_size[2];
+        float framebuffer_scale[2];
+        float delta_time;
+        float time;
+        int32_t has_mouse;
+        float mouse_x;
+        float mouse_y;
+        int32_t mouse_down[3];
+        float mouse_wheel;
+        float mouse_wheel_h;
+        int32_t key_down[DISTIMGUI_INPUT_KEY_COUNT];
+        uint32_t text_length;
+        char text[DISTIMGUI_INPUT_TEXT_MAX]; /* UTF-8 characters queued this frame */
+    } distimgui_input_state;
 
     /* Levels for the log service: 0 = debug, 1 = info, 2 = warning, 3 = error. */
     typedef void (*distimgui_host_log_fn)(void* user, int32_t level, const char* text, uint32_t len);
@@ -145,6 +180,27 @@ extern "C"
         /* Logical size (io_set_display_size) times this scale gives the framebuffer size. Added in
          * services version 3; a plugin checks host->version before calling it. */
         void (*io_set_framebuffer_scale)(void* user, float scale_x, float scale_y);
+
+        /* ------------------------------------------------------------------ services version 4 */
+
+        /* Snapshot of the host's input and display state for the current frame. Added in services
+         * version 4; a plugin checks host->version >= 4 before calling it. */
+        void (*io_get_state)(void* user, distimgui_input_state* out);
+        /* Clipboard as UTF-8: get copies up to capacity bytes and returns the full length, set
+         * replaces the host's clipboard text. */
+        uint32_t (*io_get_clipboard)(void* user, char* buffer, uint32_t capacity);
+        void (*io_set_clipboard)(void* user, const char* text);
+        /* Appends a triangle mesh to the host's current window draw list using a texture created by
+         * texture_create. Positions are in the host's screen coordinates, indices are 32-bit and
+         * local to the mesh, clip_rect is x0,y0,x1,y1 (null keeps the current clip). Returns 0 on
+         * success. Added in services version 4. */
+        int32_t (*draw_mesh)(void* user,
+                             const distimgui_mesh_vertex* verts,
+                             uint32_t vertex_count,
+                             const uint32_t* indices,
+                             uint32_t index_count,
+                             distimgui_texture_id texture,
+                             const float clip_rect[4]);
     } distimgui_host_services;
 
 #ifdef __cplusplus

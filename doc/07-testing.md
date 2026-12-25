@@ -130,7 +130,7 @@ a key press (frames 40/42) and text input (frame 60). Every event goes through
 | `isolated_display_glfw_gl3_no_host_imports` | the display plugin's import table names no host library | every commit |
 | `broker_gauge` | the gauge plugin runs in a separate broker process and draws the same pixels as the host's own gauge (`0a61aa8b`) | every commit (Windows) |
 | `broker_display` | an isolated display plugin runs in the broker process; the host (no GLFW/OpenGL link) gets input and presents frames through shared memory; after the broker is killed and restarted the fresh renderer receives every texture again | every commit (Windows) |
-| `host_services_v5` | input snapshot (`io_get_state`), clipboard round-trip, `draw_mesh` appending a textured quad, and the UI tunnel table attached at services version 5 (added for DistImGuiColorTextEdit) | every commit |
+| `host_services_v5` | input snapshot (`io_get_state`), clipboard round-trip, `draw_mesh` appending a textured quad, and the UI tunnel table (version 4) attached at services version 5 (added for the out-of-tree widget plugins) | every commit |
 | `broker_crash` | killing the broker makes the pending call return `DISTIMGUI_BROKER_STATUS_DEAD` at once; restart brings up a fresh process that draws the same gauge; an in/out integer argument is written back | every commit (Windows) |
 | `golden_*` | strict hash vs baseline | every commit |
 | `parity` | all variants of one toolchain produce identical hashes | from S6 |

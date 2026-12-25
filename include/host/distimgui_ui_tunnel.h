@@ -25,7 +25,7 @@ extern "C"
 {
 #endif
 
-#define DISTIMGUI_UI_TUNNEL_VERSION 3u
+#define DISTIMGUI_UI_TUNNEL_VERSION 4u
 
     /* RGBA colour passed by value through the UI tunnel (ColorPicker4). */
     typedef struct distimgui_color_rgba
@@ -54,6 +54,13 @@ extern "C"
         float value[4];
         int32_t changed;
     } distimgui_float4_result;
+
+    typedef struct distimgui_text_size
+    {
+        float width;
+        float height;
+        int32_t remaining_offset; /* offset into the measured text, -1 when out_remaining was null */
+    } distimgui_text_size;
 
     /* Mirror of the host's current frame state that Dear ImGui widgets read directly from ImGuiIO,
      * ImGuiStyle, ImFont, ImGuiWindow and ImGuiContext. Filled by get_frame_state(). */
@@ -106,6 +113,16 @@ extern "C"
         uint32_t hovered_window_id;
         float window_pos[2];
         float window_size[2];
+        /* added in UI tunnel version 4 */
+        uint32_t config_flags;
+        uint32_t backend_flags;
+        int32_t key_shift;
+        float window_deco_inner_y1;
+        float window_deco_outer_y1;
+        float window_scroll[2];
+        float window_scroll_max[2];
+        float window_work_rect[4];
+        uint32_t active_id;
     } distimgui_ui_frame_state;
 
     typedef struct distimgui_ui_tunnel
@@ -288,6 +305,93 @@ extern "C"
                                                 float max_value,
                                                 const char* format,
                                                 int32_t flags);
+
+        /* --- added in UI tunnel version 4: rich markdown widgets, fonts, state storage, paths --- */
+        distimgui_color_rgba (*get_style_color_vec4)(void* user, int32_t idx);
+        float (*get_font_baked_ascent)(void* user);
+        uint64_t (*get_font_atlas_texture)(void* user);
+        distimgui_text_size (*font_calc_text_size)(
+            void* user, uint64_t font_id, float size, float max_width, float wrap_width, const char* text, int32_t text_length);
+        int32_t (*font_calc_word_wrap_position)(void* user, uint64_t font_id, float size, const char* text, int32_t text_length, float wrap_width);
+        int32_t (*state_get_int)(void* user, uint32_t key, int32_t default_value);
+        void (*state_set_int)(void* user, uint32_t key, int32_t value);
+        int32_t (*state_get_bool)(void* user, uint32_t key, int32_t default_value);
+        void (*state_set_bool)(void* user, uint32_t key, int32_t value);
+        float (*state_get_float)(void* user, uint32_t key, float default_value);
+        void (*state_set_float)(void* user, uint32_t key, float value);
+        void (*get_cursor_pos)(void* user, float* x, float* y);
+        float (*get_cursor_pos_x)(void* user);
+        float (*get_cursor_pos_y)(void* user);
+        void (*get_item_rect_min)(void* user, float* x, float* y);
+        void (*get_item_rect_max)(void* user, float* x, float* y);
+        void (*get_item_rect_size)(void* user, float* width, float* height);
+        uint32_t (*get_item_id)(void* user);
+        int32_t (*get_frame_count)(void* user);
+        int32_t (*get_mouse_clicked_count)(void* user, int32_t button);
+        int32_t (*is_any_item_hovered)(void* user);
+        int32_t (*is_item_active)(void* user);
+        int32_t (*is_mouse_pos_valid)(void* user, float x, float y);
+        int32_t (*is_rect_visible)(void* user, float x0, float y0, float x1, float y1);
+        int32_t (*is_mouse_drag_past_threshold)(void* user, int32_t button, float threshold);
+        int32_t (*is_key_chord_pressed_ex)(void* user, int32_t key_chord, int32_t flags, uint32_t owner_id);
+        float (*get_text_line_height)(void* user);
+        float (*get_window_height)(void* user);
+        /* returns bit 0 pressed, bit 1 hovered, bit 2 held */
+        int32_t (*button_behavior)(void* user, float x0, float y0, float x1, float y1, uint32_t id, int32_t flags);
+        int32_t (*item_add)(void* user, float x0, float y0, float x1, float y1, uint32_t id, int32_t extra_flags);
+        void (*set_active_id)(void* user, uint32_t id);
+        void (*clear_active_id)(void* user);
+        void (*keep_alive_id)(void* user, uint32_t id);
+        void (*focus_current_window)(void* user, int32_t flags);
+        void (*error_log)(void* user, const char* text);
+        void (*render_arrow)(void* user, float x, float y, uint32_t col, int32_t dir, float scale);
+        int32_t (*begin_combo)(void* user, const char* label, const char* preview, int32_t flags);
+        void (*end_combo)(void* user);
+        int32_t (*begin_tab_bar)(void* user, const char* str_id, int32_t flags);
+        void (*end_tab_bar)(void* user);
+        /* returns bit 0 open, bit 1 p_open value after the call */
+        int32_t (*begin_tab_item)(void* user, const char* label, int32_t p_open_value, int32_t has_p_open, int32_t flags);
+        void (*end_tab_item)(void* user);
+        int32_t (*tab_item_button)(void* user, const char* label, int32_t flags);
+        int32_t (*begin_table)(void* user, const char* str_id, int32_t columns, int32_t flags, float outer_w, float outer_h, float inner_width);
+        void (*end_table)(void* user);
+        void (*table_next_row)(void* user, int32_t flags, float min_row_height);
+        int32_t (*table_next_column)(void* user);
+        int32_t (*collapsing_header)(void* user, const char* label, int32_t flags);
+        void (*set_next_item_open)(void* user, int32_t is_open, int32_t cond);
+        int32_t (*selectable)(void* user, const char* label, int32_t selected, int32_t flags, float width, float height);
+        int32_t (*small_button)(void* user, const char* label);
+        int32_t (*arrow_button)(void* user, const char* str_id, int32_t dir);
+        void (*bullet)(void* user);
+        void (*new_line)(void* user);
+        void (*begin_group)(void* user);
+        void (*end_group)(void* user);
+        void (*indent)(void* user, float width);
+        void (*unindent)(void* user, float width);
+        void (*align_text_to_frame_padding)(void* user);
+        void (*set_cursor_pos)(void* user, float x, float y);
+        void (*set_cursor_pos_y)(void* user, float y);
+        void (*set_tooltip)(void* user, const char* text);
+        void (*text_disabled)(void* user, const char* text);
+        void (*text_wrapped)(void* user, const char* text);
+        int32_t (*text_link)(void* user, const char* label);
+        int32_t (*input_text_with_hint)(void* user, const char* label, const char* hint, const char* initial_text, int32_t flags);
+        void (*draw_convex_poly_filled)(void* user, const float* xy, int32_t count, uint32_t col, int32_t flags);
+        void (*draw_concave_poly_filled)(void* user, const float* xy, int32_t count, uint32_t col);
+        void (*draw_ellipse)(
+            void* user, float cx, float cy, float rx, float ry, uint32_t col, float rot, int32_t segments, float thickness, int32_t flags);
+        void (*draw_ellipse_filled)(void* user, float cx, float cy, float rx, float ry, uint32_t col, float rot, int32_t segments);
+        void (*draw_triangle_filled)(void* user, float x1, float y1, float x2, float y2, float x3, float y3, uint32_t col);
+        void (*draw_text_font)(void* user,
+                               uint64_t font_id,
+                               float size,
+                               float x,
+                               float y,
+                               uint32_t col,
+                               const char* text,
+                               int32_t text_length,
+                               float wrap_width,
+                               const float* clip_rect);
     } distimgui_ui_tunnel;
 
     /* The single UI tunnel table. Valid for the lifetime of the process. */

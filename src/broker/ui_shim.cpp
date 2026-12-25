@@ -1,6 +1,6 @@
 // Broker-side UI tunnel: every call is forwarded to the host process through the shared-memory
 // request/reply channel (DISTIMGUI_BROKER_MSG_UI_CALL / UI_REPLY). Generated from the UI tunnel
-// signature list; keep tools/gen_ui_bridge.py in sync when the tunnel changes.
+// signature list; keep in sync with include/host/distimgui_ui_tunnel.h when the tunnel changes.
 
 #include "host/distimgui_broker_protocol.h"
 #include "host/distimgui_broker_ui_ops.h"
@@ -1205,6 +1205,680 @@ distimgui_float4_result Ui_drag_float_n(void* /*user*/,
     return result;
 }
 
+distimgui_color_rgba Ui_get_style_color_vec4(void* /*user*/, int32_t idx)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_style_color_vec4);
+    g_request.i[0] = idx;
+    Call();
+    distimgui_color_rgba result;
+    result.r = g_reply.f[0];
+    result.g = g_reply.f[1];
+    result.b = g_reply.f[2];
+    result.a = g_reply.f[3];
+    return result;
+}
+
+float Ui_get_font_baked_ascent(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_font_baked_ascent);
+    Call();
+    return g_reply.f[0];
+}
+
+uint64_t Ui_get_font_atlas_texture(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_font_atlas_texture);
+    Call();
+    return g_reply.u64[0];
+}
+
+distimgui_text_size
+Ui_font_calc_text_size(void* /*user*/, uint64_t font_id, float size, float max_width, float wrap_width, const char* text, int32_t text_length)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_font_calc_text_size);
+    g_request.u64[0] = font_id;
+    g_request.f[0] = size;
+    g_request.f[1] = max_width;
+    g_request.f[2] = wrap_width;
+    g_request.i[0] = text_length;
+    const uint32_t length = text != nullptr ? (text_length >= 0 ? static_cast<uint32_t>(text_length) : static_cast<uint32_t>(std::strlen(text))) : 0u;
+    g_request.data_size = length;
+    Call(text, length);
+    distimgui_text_size result;
+    result.width = g_reply.f[0];
+    result.height = g_reply.f[1];
+    result.remaining_offset = g_reply.i[0];
+    return result;
+}
+
+int32_t Ui_font_calc_word_wrap_position(void* /*user*/, uint64_t font_id, float size, const char* text, int32_t text_length, float wrap_width)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_font_calc_word_wrap_position);
+    g_request.u64[0] = font_id;
+    g_request.f[0] = size;
+    g_request.f[1] = wrap_width;
+    g_request.i[0] = text_length;
+    const uint32_t length = text != nullptr ? (text_length >= 0 ? static_cast<uint32_t>(text_length) : static_cast<uint32_t>(std::strlen(text))) : 0u;
+    g_request.data_size = length;
+    Call(text, length);
+    return g_reply.i[0];
+}
+
+int32_t Ui_state_get_int(void* /*user*/, uint32_t key, int32_t default_value)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_state_get_int);
+    g_request.u[0] = key;
+    g_request.i[0] = default_value;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_state_set_int(void* /*user*/, uint32_t key, int32_t value)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_state_set_int);
+    g_request.u[0] = key;
+    g_request.i[0] = value;
+    Call();
+}
+
+int32_t Ui_state_get_bool(void* /*user*/, uint32_t key, int32_t default_value)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_state_get_bool);
+    g_request.u[0] = key;
+    g_request.i[0] = default_value;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_state_set_bool(void* /*user*/, uint32_t key, int32_t value)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_state_set_bool);
+    g_request.u[0] = key;
+    g_request.i[0] = value;
+    Call();
+}
+
+float Ui_state_get_float(void* /*user*/, uint32_t key, float default_value)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_state_get_float);
+    g_request.u[0] = key;
+    g_request.f[0] = default_value;
+    Call();
+    return g_reply.f[0];
+}
+
+void Ui_state_set_float(void* /*user*/, uint32_t key, float value)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_state_set_float);
+    g_request.u[0] = key;
+    g_request.f[0] = value;
+    Call();
+}
+
+void Ui_get_cursor_pos(void* /*user*/, float* x, float* y)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_cursor_pos);
+    Call();
+    if (x != nullptr)
+    {
+        *x = g_reply.f[0];
+    }
+    if (y != nullptr)
+    {
+        *y = g_reply.f[1];
+    }
+}
+
+float Ui_get_cursor_pos_x(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_cursor_pos_x);
+    Call();
+    return g_reply.f[0];
+}
+
+float Ui_get_cursor_pos_y(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_cursor_pos_y);
+    Call();
+    return g_reply.f[0];
+}
+
+void Ui_get_item_rect_min(void* /*user*/, float* x, float* y)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_item_rect_min);
+    Call();
+    if (x != nullptr)
+    {
+        *x = g_reply.f[0];
+    }
+    if (y != nullptr)
+    {
+        *y = g_reply.f[1];
+    }
+}
+
+void Ui_get_item_rect_max(void* /*user*/, float* x, float* y)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_item_rect_max);
+    Call();
+    if (x != nullptr)
+    {
+        *x = g_reply.f[0];
+    }
+    if (y != nullptr)
+    {
+        *y = g_reply.f[1];
+    }
+}
+
+void Ui_get_item_rect_size(void* /*user*/, float* width, float* height)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_item_rect_size);
+    Call();
+    if (width != nullptr)
+    {
+        *width = g_reply.f[0];
+    }
+    if (height != nullptr)
+    {
+        *height = g_reply.f[1];
+    }
+}
+
+uint32_t Ui_get_item_id(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_item_id);
+    Call();
+    return g_reply.u[0];
+}
+
+int32_t Ui_get_frame_count(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_frame_count);
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_get_mouse_clicked_count(void* /*user*/, int32_t button)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_mouse_clicked_count);
+    g_request.i[0] = button;
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_is_any_item_hovered(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_is_any_item_hovered);
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_is_item_active(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_is_item_active);
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_is_mouse_pos_valid(void* /*user*/, float x, float y)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_is_mouse_pos_valid);
+    g_request.f[0] = x;
+    g_request.f[1] = y;
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_is_rect_visible(void* /*user*/, float x0, float y0, float x1, float y1)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_is_rect_visible);
+    g_request.f[0] = x0;
+    g_request.f[1] = y0;
+    g_request.f[2] = x1;
+    g_request.f[3] = y1;
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_is_mouse_drag_past_threshold(void* /*user*/, int32_t button, float threshold)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_is_mouse_drag_past_threshold);
+    g_request.i[0] = button;
+    g_request.f[0] = threshold;
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_is_key_chord_pressed_ex(void* /*user*/, int32_t key_chord, int32_t flags, uint32_t owner_id)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_is_key_chord_pressed_ex);
+    g_request.i[0] = key_chord;
+    g_request.i[1] = flags;
+    g_request.u[0] = owner_id;
+    Call();
+    return g_reply.i[0];
+}
+
+float Ui_get_text_line_height(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_text_line_height);
+    Call();
+    return g_reply.f[0];
+}
+
+float Ui_get_window_height(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_get_window_height);
+    Call();
+    return g_reply.f[0];
+}
+
+int32_t Ui_button_behavior(void* /*user*/, float x0, float y0, float x1, float y1, uint32_t id, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_button_behavior);
+    g_request.f[0] = x0;
+    g_request.f[1] = y0;
+    g_request.f[2] = x1;
+    g_request.f[3] = y1;
+    g_request.u[0] = id;
+    g_request.i[0] = flags;
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_item_add(void* /*user*/, float x0, float y0, float x1, float y1, uint32_t id, int32_t extra_flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_item_add);
+    g_request.f[0] = x0;
+    g_request.f[1] = y0;
+    g_request.f[2] = x1;
+    g_request.f[3] = y1;
+    g_request.u[0] = id;
+    g_request.i[0] = extra_flags;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_set_active_id(void* /*user*/, uint32_t id)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_set_active_id);
+    g_request.u[0] = id;
+    Call();
+}
+
+void Ui_clear_active_id(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_clear_active_id);
+    Call();
+}
+
+void Ui_keep_alive_id(void* /*user*/, uint32_t id)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_keep_alive_id);
+    g_request.u[0] = id;
+    Call();
+}
+
+void Ui_focus_current_window(void* /*user*/, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_focus_current_window);
+    g_request.i[0] = flags;
+    Call();
+}
+
+void Ui_error_log(void* /*user*/, const char* text)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_error_log);
+    const uint32_t length = text != nullptr ? static_cast<uint32_t>(std::strlen(text)) : 0u;
+    g_request.data_size = length;
+    Call(text, length);
+}
+
+void Ui_render_arrow(void* /*user*/, float x, float y, uint32_t col, int32_t dir, float scale)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_render_arrow);
+    g_request.f[0] = x;
+    g_request.f[1] = y;
+    g_request.u[0] = col;
+    g_request.i[0] = dir;
+    g_request.f[2] = scale;
+    Call();
+}
+
+int32_t Ui_begin_combo(void* /*user*/, const char* label, const char* preview, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_begin_combo);
+    SetText(g_request.text, sizeof(g_request.text), label);
+    SetText(g_request.text2, sizeof(g_request.text2), preview);
+    g_request.i[0] = flags;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_end_combo(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_end_combo);
+    Call();
+}
+
+int32_t Ui_begin_tab_bar(void* /*user*/, const char* str_id, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_begin_tab_bar);
+    SetText(g_request.text, sizeof(g_request.text), str_id);
+    g_request.i[0] = flags;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_end_tab_bar(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_end_tab_bar);
+    Call();
+}
+
+int32_t Ui_begin_tab_item(void* /*user*/, const char* label, int32_t p_open_value, int32_t has_p_open, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_begin_tab_item);
+    SetText(g_request.text, sizeof(g_request.text), label);
+    g_request.i[0] = p_open_value;
+    g_request.i[1] = has_p_open;
+    g_request.i[2] = flags;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_end_tab_item(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_end_tab_item);
+    Call();
+}
+
+int32_t Ui_tab_item_button(void* /*user*/, const char* label, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_tab_item_button);
+    SetText(g_request.text, sizeof(g_request.text), label);
+    g_request.i[0] = flags;
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_begin_table(void* /*user*/, const char* str_id, int32_t columns, int32_t flags, float outer_w, float outer_h, float inner_width)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_begin_table);
+    SetText(g_request.text, sizeof(g_request.text), str_id);
+    g_request.i[0] = columns;
+    g_request.i[1] = flags;
+    g_request.f[0] = outer_w;
+    g_request.f[1] = outer_h;
+    g_request.f[2] = inner_width;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_end_table(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_end_table);
+    Call();
+}
+
+void Ui_table_next_row(void* /*user*/, int32_t flags, float min_row_height)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_table_next_row);
+    g_request.i[0] = flags;
+    g_request.f[0] = min_row_height;
+    Call();
+}
+
+int32_t Ui_table_next_column(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_table_next_column);
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_collapsing_header(void* /*user*/, const char* label, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_collapsing_header);
+    SetText(g_request.text, sizeof(g_request.text), label);
+    g_request.i[0] = flags;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_set_next_item_open(void* /*user*/, int32_t is_open, int32_t cond)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_set_next_item_open);
+    g_request.i[0] = is_open;
+    g_request.i[1] = cond;
+    Call();
+}
+
+int32_t Ui_selectable(void* /*user*/, const char* label, int32_t selected, int32_t flags, float width, float height)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_selectable);
+    SetText(g_request.text, sizeof(g_request.text), label);
+    g_request.i[0] = selected;
+    g_request.i[1] = flags;
+    g_request.f[0] = width;
+    g_request.f[1] = height;
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_small_button(void* /*user*/, const char* label)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_small_button);
+    SetText(g_request.text, sizeof(g_request.text), label);
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_arrow_button(void* /*user*/, const char* str_id, int32_t dir)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_arrow_button);
+    SetText(g_request.text, sizeof(g_request.text), str_id);
+    g_request.i[0] = dir;
+    Call();
+    return g_reply.i[0];
+}
+
+void Ui_bullet(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_bullet);
+    Call();
+}
+
+void Ui_new_line(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_new_line);
+    Call();
+}
+
+void Ui_begin_group(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_begin_group);
+    Call();
+}
+
+void Ui_end_group(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_end_group);
+    Call();
+}
+
+void Ui_indent(void* /*user*/, float width)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_indent);
+    g_request.f[0] = width;
+    Call();
+}
+
+void Ui_unindent(void* /*user*/, float width)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_unindent);
+    g_request.f[0] = width;
+    Call();
+}
+
+void Ui_align_text_to_frame_padding(void* /*user*/)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_align_text_to_frame_padding);
+    Call();
+}
+
+void Ui_set_cursor_pos(void* /*user*/, float x, float y)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_set_cursor_pos);
+    g_request.f[0] = x;
+    g_request.f[1] = y;
+    Call();
+}
+
+void Ui_set_cursor_pos_y(void* /*user*/, float y)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_set_cursor_pos_y);
+    g_request.f[0] = y;
+    Call();
+}
+
+void Ui_set_tooltip(void* /*user*/, const char* text)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_set_tooltip);
+    const uint32_t length = text != nullptr ? static_cast<uint32_t>(std::strlen(text)) : 0u;
+    g_request.data_size = length;
+    Call(text, length);
+}
+
+void Ui_text_disabled(void* /*user*/, const char* text)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_text_disabled);
+    const uint32_t length = text != nullptr ? static_cast<uint32_t>(std::strlen(text)) : 0u;
+    g_request.data_size = length;
+    Call(text, length);
+}
+
+void Ui_text_wrapped(void* /*user*/, const char* text)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_text_wrapped);
+    const uint32_t length = text != nullptr ? static_cast<uint32_t>(std::strlen(text)) : 0u;
+    g_request.data_size = length;
+    Call(text, length);
+}
+
+int32_t Ui_text_link(void* /*user*/, const char* label)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_text_link);
+    SetText(g_request.text, sizeof(g_request.text), label);
+    Call();
+    return g_reply.i[0];
+}
+
+int32_t Ui_input_text_with_hint(void* /*user*/, const char* label, const char* hint, const char* initial_text, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_input_text_with_hint);
+    SetText(g_request.text, sizeof(g_request.text), label);
+    SetText(g_request.text2, sizeof(g_request.text2), hint);
+    g_request.i[0] = flags;
+    const uint32_t length = initial_text != nullptr ? static_cast<uint32_t>(std::strlen(initial_text)) : 0u;
+    g_request.data_size = length;
+    Call(initial_text, length);
+    return g_reply.i[0];
+}
+
+void Ui_draw_convex_poly_filled(void* /*user*/, const float* xy, int32_t count, uint32_t col, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_draw_convex_poly_filled);
+    g_request.i[0] = count;
+    g_request.u[0] = col;
+    g_request.i[1] = flags;
+    g_request.data_size = static_cast<uint32_t>(count) * 2u * 4u;
+    Call(xy, g_request.data_size);
+}
+
+void Ui_draw_concave_poly_filled(void* /*user*/, const float* xy, int32_t count, uint32_t col)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_draw_concave_poly_filled);
+    g_request.i[0] = count;
+    g_request.u[0] = col;
+    g_request.data_size = static_cast<uint32_t>(count) * 2u * 4u;
+    Call(xy, g_request.data_size);
+}
+
+void Ui_draw_ellipse(
+    void* /*user*/, float cx, float cy, float rx, float ry, uint32_t col, float rot, int32_t segments, float thickness, int32_t flags)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_draw_ellipse);
+    g_request.f[0] = cx;
+    g_request.f[1] = cy;
+    g_request.f[2] = rx;
+    g_request.f[3] = ry;
+    g_request.u[0] = col;
+    g_request.f[4] = rot;
+    g_request.i[0] = segments;
+    g_request.f[5] = thickness;
+    g_request.i[1] = flags;
+    Call();
+}
+
+void Ui_draw_ellipse_filled(void* /*user*/, float cx, float cy, float rx, float ry, uint32_t col, float rot, int32_t segments)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_draw_ellipse_filled);
+    g_request.f[0] = cx;
+    g_request.f[1] = cy;
+    g_request.f[2] = rx;
+    g_request.f[3] = ry;
+    g_request.u[0] = col;
+    g_request.f[4] = rot;
+    g_request.i[0] = segments;
+    Call();
+}
+
+void Ui_draw_triangle_filled(void* /*user*/, float x1, float y1, float x2, float y2, float x3, float y3, uint32_t col)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_draw_triangle_filled);
+    g_request.f[0] = x1;
+    g_request.f[1] = y1;
+    g_request.f[2] = x2;
+    g_request.f[3] = y2;
+    g_request.f[4] = x3;
+    g_request.f[5] = y3;
+    g_request.u[0] = col;
+    Call();
+}
+
+void Ui_draw_text_font(void* /*user*/,
+                       uint64_t font_id,
+                       float size,
+                       float x,
+                       float y,
+                       uint32_t col,
+                       const char* text,
+                       int32_t text_length,
+                       float wrap_width,
+                       const float* clip_rect)
+{
+    Reset(DISTIMGUI_BROKER_UI_OP_draw_text_font);
+    g_request.u64[0] = font_id;
+    g_request.f[0] = size;
+    g_request.f[1] = x;
+    g_request.f[2] = y;
+    g_request.f[3] = wrap_width;
+    g_request.u[0] = col;
+    g_request.i[0] = clip_rect != nullptr ? 1 : 0;
+    g_request.i[1] = text_length;
+    if (clip_rect != nullptr)
+    {
+        g_request.f[4] = clip_rect[0];
+        g_request.f[5] = clip_rect[1];
+        g_request.f[6] = clip_rect[2];
+        g_request.f[7] = clip_rect[3];
+    }
+    const uint32_t length = text != nullptr ? (text_length >= 0 ? static_cast<uint32_t>(text_length) : static_cast<uint32_t>(std::strlen(text))) : 0u;
+    g_request.data_size = length;
+    Call(text, length);
+}
+
 const distimgui_ui_tunnel g_tunnel = {
     sizeof(distimgui_ui_tunnel),
     DISTIMGUI_UI_TUNNEL_VERSION,
@@ -1331,6 +2005,78 @@ const distimgui_ui_tunnel g_tunnel = {
     &Ui_input_int,
     &Ui_drag_int,
     &Ui_drag_float_n,
+    &Ui_get_style_color_vec4,
+    &Ui_get_font_baked_ascent,
+    &Ui_get_font_atlas_texture,
+    &Ui_font_calc_text_size,
+    &Ui_font_calc_word_wrap_position,
+    &Ui_state_get_int,
+    &Ui_state_set_int,
+    &Ui_state_get_bool,
+    &Ui_state_set_bool,
+    &Ui_state_get_float,
+    &Ui_state_set_float,
+    &Ui_get_cursor_pos,
+    &Ui_get_cursor_pos_x,
+    &Ui_get_cursor_pos_y,
+    &Ui_get_item_rect_min,
+    &Ui_get_item_rect_max,
+    &Ui_get_item_rect_size,
+    &Ui_get_item_id,
+    &Ui_get_frame_count,
+    &Ui_get_mouse_clicked_count,
+    &Ui_is_any_item_hovered,
+    &Ui_is_item_active,
+    &Ui_is_mouse_pos_valid,
+    &Ui_is_rect_visible,
+    &Ui_is_mouse_drag_past_threshold,
+    &Ui_is_key_chord_pressed_ex,
+    &Ui_get_text_line_height,
+    &Ui_get_window_height,
+    &Ui_button_behavior,
+    &Ui_item_add,
+    &Ui_set_active_id,
+    &Ui_clear_active_id,
+    &Ui_keep_alive_id,
+    &Ui_focus_current_window,
+    &Ui_error_log,
+    &Ui_render_arrow,
+    &Ui_begin_combo,
+    &Ui_end_combo,
+    &Ui_begin_tab_bar,
+    &Ui_end_tab_bar,
+    &Ui_begin_tab_item,
+    &Ui_end_tab_item,
+    &Ui_tab_item_button,
+    &Ui_begin_table,
+    &Ui_end_table,
+    &Ui_table_next_row,
+    &Ui_table_next_column,
+    &Ui_collapsing_header,
+    &Ui_set_next_item_open,
+    &Ui_selectable,
+    &Ui_small_button,
+    &Ui_arrow_button,
+    &Ui_bullet,
+    &Ui_new_line,
+    &Ui_begin_group,
+    &Ui_end_group,
+    &Ui_indent,
+    &Ui_unindent,
+    &Ui_align_text_to_frame_padding,
+    &Ui_set_cursor_pos,
+    &Ui_set_cursor_pos_y,
+    &Ui_set_tooltip,
+    &Ui_text_disabled,
+    &Ui_text_wrapped,
+    &Ui_text_link,
+    &Ui_input_text_with_hint,
+    &Ui_draw_convex_poly_filled,
+    &Ui_draw_concave_poly_filled,
+    &Ui_draw_ellipse,
+    &Ui_draw_ellipse_filled,
+    &Ui_draw_triangle_filled,
+    &Ui_draw_text_font,
 };
 }  // namespace
 

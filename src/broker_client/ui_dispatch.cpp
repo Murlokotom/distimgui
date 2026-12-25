@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace
@@ -21,6 +22,11 @@ namespace
 inline uint32_t Align8(uint32_t value)
 {
     return (value + 7u) & ~7u;
+}
+
+inline std::string BlobString(const std::vector<uint8_t>& blob)
+{
+    return blob.empty() ? std::string() : std::string(reinterpret_cast<const char*>(blob.data()), blob.size());
 }
 }  // namespace
 
@@ -756,6 +762,407 @@ void BrokerUiDispatch(distimgui_broker_shm* shm, HANDLE req_event)
                 rep.f[k] = result.value[k];
             }
             rep.i[0] = result.changed;
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_style_color_vec4:
+        {
+            const distimgui_color_rgba color = ui->get_style_color_vec4(user, req.i[0]);
+            rep.f[0] = color.r;
+            rep.f[1] = color.g;
+            rep.f[2] = color.b;
+            rep.f[3] = color.a;
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_font_baked_ascent:
+        {
+            rep.f[0] = ui->get_font_baked_ascent(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_font_atlas_texture:
+        {
+            rep.u64[0] = ui->get_font_atlas_texture(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_font_calc_text_size:
+        {
+            const std::string text = BlobString(req_blob);
+            const distimgui_text_size result = ui->font_calc_text_size(user, req.u64[0], req.f[0], req.f[1], req.f[2], text.c_str(), req.i[0]);
+            rep.f[0] = result.width;
+            rep.f[1] = result.height;
+            rep.i[0] = result.remaining_offset;
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_font_calc_word_wrap_position:
+        {
+            const std::string text = BlobString(req_blob);
+            rep.i[0] = ui->font_calc_word_wrap_position(user, req.u64[0], req.f[0], text.c_str(), req.i[0], req.f[1]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_state_get_int:
+        {
+            rep.i[0] = ui->state_get_int(user, req.u[0], req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_state_set_int:
+        {
+            ui->state_set_int(user, req.u[0], req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_state_get_bool:
+        {
+            rep.i[0] = ui->state_get_bool(user, req.u[0], req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_state_set_bool:
+        {
+            ui->state_set_bool(user, req.u[0], req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_state_get_float:
+        {
+            rep.f[0] = ui->state_get_float(user, req.u[0], req.f[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_state_set_float:
+        {
+            ui->state_set_float(user, req.u[0], req.f[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_cursor_pos:
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            ui->get_cursor_pos(user, &x, &y);
+            rep.f[0] = x;
+            rep.f[1] = y;
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_cursor_pos_x:
+        {
+            rep.f[0] = ui->get_cursor_pos_x(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_cursor_pos_y:
+        {
+            rep.f[0] = ui->get_cursor_pos_y(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_item_rect_min:
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            ui->get_item_rect_min(user, &x, &y);
+            rep.f[0] = x;
+            rep.f[1] = y;
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_item_rect_max:
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            ui->get_item_rect_max(user, &x, &y);
+            rep.f[0] = x;
+            rep.f[1] = y;
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_item_rect_size:
+        {
+            float width = 0.0f;
+            float height = 0.0f;
+            ui->get_item_rect_size(user, &width, &height);
+            rep.f[0] = width;
+            rep.f[1] = height;
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_item_id:
+        {
+            rep.u[0] = ui->get_item_id(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_frame_count:
+        {
+            rep.i[0] = ui->get_frame_count(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_mouse_clicked_count:
+        {
+            rep.i[0] = ui->get_mouse_clicked_count(user, req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_is_any_item_hovered:
+        {
+            rep.i[0] = ui->is_any_item_hovered(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_is_item_active:
+        {
+            rep.i[0] = ui->is_item_active(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_is_mouse_pos_valid:
+        {
+            rep.i[0] = ui->is_mouse_pos_valid(user, req.f[0], req.f[1]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_is_rect_visible:
+        {
+            rep.i[0] = ui->is_rect_visible(user, req.f[0], req.f[1], req.f[2], req.f[3]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_is_mouse_drag_past_threshold:
+        {
+            rep.i[0] = ui->is_mouse_drag_past_threshold(user, req.i[0], req.f[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_is_key_chord_pressed_ex:
+        {
+            rep.i[0] = ui->is_key_chord_pressed_ex(user, req.i[0], req.i[1], req.u[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_text_line_height:
+        {
+            rep.f[0] = ui->get_text_line_height(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_get_window_height:
+        {
+            rep.f[0] = ui->get_window_height(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_button_behavior:
+        {
+            rep.i[0] = ui->button_behavior(user, req.f[0], req.f[1], req.f[2], req.f[3], req.u[0], req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_item_add:
+        {
+            rep.i[0] = ui->item_add(user, req.f[0], req.f[1], req.f[2], req.f[3], req.u[0], req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_set_active_id:
+        {
+            ui->set_active_id(user, req.u[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_clear_active_id:
+        {
+            ui->clear_active_id(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_keep_alive_id:
+        {
+            ui->keep_alive_id(user, req.u[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_focus_current_window:
+        {
+            ui->focus_current_window(user, req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_error_log:
+        {
+            const std::string text = BlobString(req_blob);
+            ui->error_log(user, text.c_str());
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_render_arrow:
+        {
+            ui->render_arrow(user, req.f[0], req.f[1], req.u[0], req.i[0], req.f[2]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_begin_combo:
+        {
+            rep.i[0] = ui->begin_combo(user, req.text, req.text2, req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_end_combo:
+        {
+            ui->end_combo(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_begin_tab_bar:
+        {
+            rep.i[0] = ui->begin_tab_bar(user, req.text, req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_end_tab_bar:
+        {
+            ui->end_tab_bar(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_begin_tab_item:
+        {
+            rep.i[0] = ui->begin_tab_item(user, req.text, req.i[0], req.i[1], req.i[2]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_end_tab_item:
+        {
+            ui->end_tab_item(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_tab_item_button:
+        {
+            rep.i[0] = ui->tab_item_button(user, req.text, req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_begin_table:
+        {
+            rep.i[0] = ui->begin_table(user, req.text, req.i[0], req.i[1], req.f[0], req.f[1], req.f[2]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_end_table:
+        {
+            ui->end_table(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_table_next_row:
+        {
+            ui->table_next_row(user, req.i[0], req.f[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_table_next_column:
+        {
+            rep.i[0] = ui->table_next_column(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_collapsing_header:
+        {
+            rep.i[0] = ui->collapsing_header(user, req.text, req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_set_next_item_open:
+        {
+            ui->set_next_item_open(user, req.i[0], req.i[1]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_selectable:
+        {
+            rep.i[0] = ui->selectable(user, req.text, req.i[0], req.i[1], req.f[0], req.f[1]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_small_button:
+        {
+            rep.i[0] = ui->small_button(user, req.text);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_arrow_button:
+        {
+            rep.i[0] = ui->arrow_button(user, req.text, req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_bullet:
+        {
+            ui->bullet(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_new_line:
+        {
+            ui->new_line(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_begin_group:
+        {
+            ui->begin_group(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_end_group:
+        {
+            ui->end_group(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_indent:
+        {
+            ui->indent(user, req.f[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_unindent:
+        {
+            ui->unindent(user, req.f[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_align_text_to_frame_padding:
+        {
+            ui->align_text_to_frame_padding(user);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_set_cursor_pos:
+        {
+            ui->set_cursor_pos(user, req.f[0], req.f[1]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_set_cursor_pos_y:
+        {
+            ui->set_cursor_pos_y(user, req.f[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_set_tooltip:
+        {
+            const std::string text = BlobString(req_blob);
+            ui->set_tooltip(user, text.c_str());
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_text_disabled:
+        {
+            const std::string text = BlobString(req_blob);
+            ui->text_disabled(user, text.c_str());
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_text_wrapped:
+        {
+            const std::string text = BlobString(req_blob);
+            ui->text_wrapped(user, text.c_str());
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_text_link:
+        {
+            rep.i[0] = ui->text_link(user, req.text);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_input_text_with_hint:
+        {
+            const std::string initial = BlobString(req_blob);
+            rep.i[0] = ui->input_text_with_hint(user, req.text, req.text2, initial.c_str(), req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_draw_convex_poly_filled:
+        {
+            const uint32_t bytes = static_cast<uint32_t>(req.i[0]) * 2u * 4u;
+            if (bytes <= req_blob.size())
+            {
+                ui->draw_convex_poly_filled(user, reinterpret_cast<const float*>(req_blob.data()), req.i[0], req.u[0], req.i[1]);
+            }
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_draw_concave_poly_filled:
+        {
+            const uint32_t bytes = static_cast<uint32_t>(req.i[0]) * 2u * 4u;
+            if (bytes <= req_blob.size())
+            {
+                ui->draw_concave_poly_filled(user, reinterpret_cast<const float*>(req_blob.data()), req.i[0], req.u[0]);
+            }
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_draw_ellipse:
+        {
+            ui->draw_ellipse(user, req.f[0], req.f[1], req.f[2], req.f[3], req.u[0], req.f[4], req.i[0], req.f[5], req.i[1]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_draw_ellipse_filled:
+        {
+            ui->draw_ellipse_filled(user, req.f[0], req.f[1], req.f[2], req.f[3], req.u[0], req.f[4], req.i[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_draw_triangle_filled:
+        {
+            ui->draw_triangle_filled(user, req.f[0], req.f[1], req.f[2], req.f[3], req.f[4], req.f[5], req.u[0]);
+            break;
+        }
+        case DISTIMGUI_BROKER_UI_OP_draw_text_font:
+        {
+            const std::string text = BlobString(req_blob);
+            float clip_rect[4] = {req.f[4], req.f[5], req.f[6], req.f[7]};
+            ui->draw_text_font(
+                user, req.u64[0], req.f[0], req.f[1], req.f[2], req.u[0], text.c_str(), req.i[1], req.f[3], req.i[0] != 0 ? clip_rect : nullptr);
             break;
         }
         default:

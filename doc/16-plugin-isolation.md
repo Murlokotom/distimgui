@@ -42,7 +42,7 @@ Normative decision: [ADR 0018](decisions/0018-isolated-plugins.md).
 | input (v2) | `io_add_mouse_pos`, `io_add_mouse_button`, `io_add_mouse_wheel`, `io_add_key`, `key_from_name`, `io_add_input_chars`, `io_set_display_size`, `textures_processed` |
 | frame scale (v3) | `io_set_framebuffer_scale` — logical `DisplaySize` times the scale gives the framebuffer size (fractional DPI) |
 | own-UI plugins (v4) | `io_get_state` (snapshot: focus, display size and scale, time, mouse, buttons, wheel, 256 key-down flags from `ImGuiKey_NamedKey_BEGIN`, queued UTF-8 text), `io_get_clipboard`, `io_set_clipboard`, `draw_mesh` (appends a triangle mesh with a host texture and clip rect to the current host draw list; 16-bit-indexed hosts have room for 65535 relative vertices) |
-| UI tunnel (v5) | `host->ui` points to `distimgui_ui_tunnel` (`include/host/distimgui_ui_tunnel.h`, version 3): frame-state snapshot for widgets that read `ImGuiIO`/`ImGuiStyle`/`ImFont`/`ImGuiWindow` fields, child windows, popups, menus, `Begin`/`End` windows, buttons, text widgets, layout/window setup, input queries, draw-list primitives (polylines, channels), font registration (`font_add_from_memory`, `push_font_id`), a full `ImGuiStyle` copy, and value-based input widgets (`checkbox`, `input_float`, `input_int`, `drag_int`, `drag_float_n`, `color_picker4`, `menu_item`, host-owned `input_text`/`input_text_result`). Every call runs on the host's own Dear ImGui context during the host's frame. A third-party widget plugin compiles the unmodified widget source against Dear ImGui headers for types and enums only and implements its `ImGui::` calls through this table; no Dear ImGui source is compiled into the plugin |
+| UI tunnel (v5) | `host->ui` points to `distimgui_ui_tunnel` (`include/host/distimgui_ui_tunnel.h`, version 4, 195 calls): frame-state snapshot for widgets that read `ImGuiIO`/`ImGuiStyle`/`ImFont`/`ImGuiWindow` fields (version 4 adds config/backend flags, key shift, active id, window scroll/work rect/decoration sizes), child windows, popups, menus, `Begin`/`End` windows, buttons, text widgets, layout/window setup, input queries, draw-list primitives (polylines, channels, convex/concave polygons, ellipses, filled triangles, text with an explicit font), font registration (`font_add_from_memory`, `push_font_id`), font metrics (`font_calc_text_size`, `font_calc_word_wrap_position`, `get_font_baked_ascent`, `get_font_atlas_texture`), host window state storage (`state_get_*`/`state_set_*`), combos, tab bars/items, tables, collapsing headers, selectables, groups/indent, tooltips, links, `input_text_with_hint`, item interaction (`button_behavior`, `item_add`, active-id helpers), `render_arrow`, `error_log`, a full `ImGuiStyle` copy, and value-based input widgets (`checkbox`, `input_float`, `input_int`, `drag_int`, `drag_float_n`, `color_picker4`, `menu_item`, host-owned `input_text`/`input_text_result`). Every call runs on the host's own Dear ImGui context during the host's frame. A third-party widget plugin compiles the unmodified widget source against Dear ImGui headers for types and enums only and implements its `ImGui::` calls through this table; no Dear ImGui source is compiled into the plugin |
 
 The host side lives in `src/host_services` (`dist_imgui_host_services`): it wraps Dear ImGui and the
 tunnel registry. The capabilities record itself is declared in `include/dist/distimgui_render_caps.h`;
@@ -341,11 +341,14 @@ protects the host from crashes and memory corruption, not from a plugin that is 
 `UI_CALL` / `UI_REPLY` exchange over the broker shared memory (enlarged to 1 MiB for fonts, styles
 and polyline blobs) and is executed by the host in `src/broker_client/ui_dispatch.cpp` on the host's
 Dear ImGui context. Clipboard uses two new INTERACT operations (`GET_CLIPBOARD`, `SET_CLIPBOARD`).
-`DistVisualNodeSystem` runs in the broker process end to end: its 123 UI-tunnel calls, font
+`DistVisualNodeSystem` runs in the broker process end to end: its UI-tunnel calls, font
 registration, icon textures, standard nodes, events and data-driven menus work over IPC
-(`tests/broker_area` in that repository: hash `1a55981a`, 160562 vertices). Each call is one
-synchronous round trip (about 0.5 s per frame in the debug build); batching the draw commands is
-the next optimisation.
+(`tests/broker_area` in that repository: hash `1a55981a`, 160562 vertices). `DistImGuiRichMd` renders
+markdown in the broker as well (`tests/richmd_broker` in that repository: hash `b6dd9263`, 494
+vertices). The bridge covers all 195 UI-tunnel calls of version 4 (added for imgui_rich_md: font
+metrics, state storage, tables, tabs, combos, polygons/ellipses, text with an explicit font).
+Each call is one synchronous round trip (about 0.5 s per frame in the debug build for the node
+editor); batching the draw commands is the next optimisation.
 
 ## 10. Status and what remains
 
@@ -360,15 +363,17 @@ plugins over shared memory, crash detection and restart, in/out write-back (`tes
 `tests/broker_display`, `tests/broker_crash`).
 
 Done (0.3 groundwork): host services version 4 - input snapshot, clipboard and mesh drawing - and
-version 5 - the UI tunnel (`host->ui`, `distimgui_ui_tunnel`, version 2), tested by
+version 5 - the UI tunnel (`host->ui`, `distimgui_ui_tunnel`, currently version 4), tested by
 `tests/host_services_v5`. They were added for out-of-tree widget plugins (separate repositories):
-`DistImGuiColorTextEdit` and `DistVisualNodeSystem` compile their unmodified third-party sources
-against the host's Dear ImGui headers for types only and implement the `ImGui::` calls they use
-through the UI tunnel: no Dear ImGui source is compiled into the plugin, and all drawing, input,
-popups, menus and layout execute on the host's own Dear ImGui context. UI tunnel version 2 appends
-the Dear ImGui calls VisualNodeSystem needs (mouse/window snapshot details, Begin/End, menus,
-popups, Image/ImageButton, ColorPicker4, font size stack, full style copy, polylines, draw
-channels).
+`DistImGuiColorTextEdit`, `DistVisualNodeSystem` and `DistImGuiRichMd` compile their unmodified
+third-party sources against the host's Dear ImGui headers for types only and implement the
+`ImGui::` calls they use through the UI tunnel: no Dear ImGui source is compiled into the plugin,
+and all drawing, input, popups, menus and layout execute on the host's own Dear ImGui context.
+Version 2 appended the calls VisualNodeSystem needs (mouse/window snapshot details, Begin/End,
+menus, popups, Image/ImageButton, ColorPicker4, font size stack, full style copy, polylines, draw
+channels); version 3 made the widgets value-based and host-buffer owned; version 4 appended the
+calls imgui_rich_md needs (font metrics, state storage, tables, tabs, combos, polygons and
+ellipses, text with an explicit font). The UI tunnel is also served over the broker process.
 
 Not planned for 0.2: OS sandboxing (job objects / AppContainer / seccomp), a standalone renderer
 plugin over IPC, in/out string arguments.

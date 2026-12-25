@@ -539,6 +539,35 @@ function(distimgui_add_module_info target suffix module_name)
     set_property(GLOBAL APPEND PROPERTY DISTIMGUI_MODULE_INFO_TARGETS "${target}")
 endfunction()
 
+# Builds an isolated plugin (ADR 0018): a shared library that must not link or import anything from
+# the host. It links no import library, no dist_imgui_abi and no Dear ImGui; on PE every symbol must
+# resolve inside the plugin or in system DLLs (--no-undefined), on ELF the same is enforced with
+# -z defs and hidden visibility plus one explicitly exported entry point. By default the C++ runtime
+# is linked statically so the plugin does not depend on the host's libstdc++/libgcc.
+function(distimgui_add_isolated_plugin target)
+    cmake_parse_arguments(P "" "STATIC_RUNTIME" "SOURCES;INCLUDE_DIRS;DEFINES" ${ARGN})
+    add_library(${target} SHARED ${P_SOURCES})
+    target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/include" ${P_INCLUDE_DIRS})
+    target_compile_features(${target} PRIVATE cxx_std_11)
+    set_target_properties(${target} PROPERTIES
+        CXX_STANDARD ${DISTIMGUI_CXX_STANDARD}
+        CXX_STANDARD_REQUIRED ON
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(${target} PRIVATE ${P_DEFINES})
+    if(WIN32)
+        target_link_options(${target} PRIVATE -Wl,--no-undefined -Wl,--export-all-symbols
+            -Wl,--enable-runtime-pseudo-reloc)
+    else()
+        target_link_options(${target} PRIVATE -Wl,-z,defs)
+    endif()
+    if(NOT P_STATIC_RUNTIME STREQUAL "OFF")
+        target_link_options(${target} PRIVATE -static-libgcc -static-libstdc++)
+    endif()
+    set_property(GLOBAL APPEND PROPERTY DISTIMGUI_ISOLATED_PLUGIN_TARGETS ${target})
+endfunction()
+
 # Identity for a plugin built against the host's runtime (V5/V6/S8-3): the module imports
 # distimgui_abi_* from the executable, so it can build a full info structure and the well-known
 # identity symbol without a static link to the project.
@@ -717,9 +746,23 @@ function(distimgui_add_shared_crt_test name)
         set(_objdump objdump)
     endif()
 
+    # Isolated plugins are exempt: they use their own C++ runtime by design (ADR 0018).
+    get_property(_isolated GLOBAL PROPERTY DISTIMGUI_ISOLATED_PLUGIN_TARGETS)
+    set(_exempt "")
+    foreach(_plugin IN LISTS _isolated)
+        if(TARGET ${_plugin})
+            if(_exempt STREQUAL "")
+                set(_exempt "$<TARGET_FILE:${_plugin}>")
+            else()
+                set(_exempt "${_exempt}|$<TARGET_FILE:${_plugin}>")
+            endif()
+        endif()
+    endforeach()
+
     add_test(NAME ${name}
         COMMAND ${CMAKE_COMMAND}
             "-DOBJDUMP=${_objdump}"
             "-DBINARY_DIR=${CMAKE_BINARY_DIR}"
+            "-DEXEMPT=${_exempt}"
             -P "${PROJECT_SOURCE_DIR}/cmake/check_shared_crt.cmake")
 endfunction()

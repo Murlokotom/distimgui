@@ -53,3 +53,4 @@ What else was considered and why it was rejected.
 | [0015](0015-cpp-standard-matrix.md) | C++11 is the contract, C++20 is the default build | accepted |
 | [0016](0016-vulkan-renderer-and-display.md) | Vulkan is a renderer module and a display module | accepted |
 | [0017](0017-sources-are-downloaded.md) | Sources are downloaded, not committed | accepted |
+| [0018](0018-isolated-plugins.md) | Isolated plugins share a C ABI and nothing else | accepted |

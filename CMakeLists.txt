@@ -321,6 +321,8 @@ endif()
 
 add_subdirectory(modules/imgui_widgets_tunnel)
 add_subdirectory(modules/imgui_custom_widgets)
+add_subdirectory(src/host_services)
+add_subdirectory(examples/plugin_isolated_gauge)
 
 distimgui_add_manifest()
 
@@ -407,15 +409,16 @@ add_custom_target(variants
 enable_testing()
 
 if(DISTIMGUI_BUILD_TESTS)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
     add_subdirectory(tests/host)
     add_subdirectory(tests/tunnel_parity)
     add_subdirectory(tests/tunnel_custom)
     add_subdirectory(tests/module_identities)
     add_subdirectory(tests/header_contract)
+    add_subdirectory(tests/isolated_plugin)
     distimgui_add_vendor_integrity_test()
 
     # Nothing that looks like a credential leaves this repository (agents/secrets.md).
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
     add_test(NAME no_secrets
         COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/scan_secrets.py"
                 --root "${PROJECT_SOURCE_DIR}")

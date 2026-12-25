@@ -183,6 +183,16 @@ WSL2 distribution.
 | S11-3 | `doc/15-installation.md` and a package check of the template in CI | done |
 | S11-4 | fix the package config that skipped `find_dependency` (the exported targets referenced OpenGL without it) | done |
 
+## Version 0.2 — isolated plugins
+
+| Step | Deliverable | Status |
+|---|---|---|
+| 0.2-A | host services table (`include/host/distimgui_host.h`), implementation `dist_imgui_host_services` | done |
+| 0.2-B | isolated plugin descriptor, JSON manifest, loader support, `distimgui_add_isolated_plugin`, example `acme.gauge` (gauge + texture badge), capability refusal, GCC-host + Clang-plugin check | done |
+| 0.2-C | C mirror of the frame (`distimgui_draw_data`) and an isolated renderer plugin | planned |
+| 0.2-D | isolated display plugin: input services and the frame protocol | planned |
+| 0.2-E | process isolation for untrusted plugins | planned |
+
 ## Open decisions
 
 | Topic | Needed by | Status |

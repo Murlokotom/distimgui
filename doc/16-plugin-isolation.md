@@ -1,0 +1,166 @@
+# 16. Isolated plugins
+
+An **isolated plugin** is a shared library loaded with `LoadLibrary`/`dlopen` that shares nothing
+with the host but a C ABI: it may be compiled by another compiler, link its own C++ runtime, use its
+own allocator and include no Dear ImGui header. It draws through a table of host services and
+publishes what it offers in a static JSON manifest.
+
+Normative decision: [ADR 0018](decisions/0018-isolated-plugins.md).
+
+## 1. The four rules
+
+1. **No imports from the host.** The plugin's import table contains only system libraries and its
+   own runtime — never the host executable, a distimgui module or Dear ImGui. On PE the build enforces
+   `-Wl,--no-undefined`, on ELF `-Wl,-z,defs`; a test reads the import table of the built plugin.
+2. **C ABI only.** `extern "C"`, fixed-width integers, no `bool`/enum/bitfields in structs, structs
+   passed by pointer, `struct_size` + version in every extensible type, no floating-point return
+   values, `static_assert` on sizes and offsets in both host and plugin headers.
+3. **No C++ across the boundary.** No `std::string`/`std::vector`, no exceptions, no RTTI, no
+   `FILE*`/`errno`/locale. The plugin catches its own errors and returns a status code.
+4. **No ownership transfer.** Whoever allocated frees. A plugin allocates in its own heap (any
+   allocator); the host allocates in its own. Strings and buffers passed into the plugin are
+   borrowed for the duration of the call.
+
+| Level | Links against host | Compiler | Dear ImGui |
+|---|---|---|---|
+| `linked` (V5/V6/ext plugins today) | import library, shared CRT | the same | host's context, direct `ImGui::*` calls |
+| **`isolated`** (this document) | nothing | any | host's context, through host services |
+| `process` (future) | nothing | any | host's context, through shared memory |
+
+## 2. Host services
+
+`include/host/distimgui_host.h` declares one versioned table (`DISTIMGUI_HOST_SERVICES_VERSION`):
+
+| Group | Functions |
+|---|---|
+| memory of the host | `alloc`, `free`, `log` |
+| tunnel | `tunnel_register` — publishes the plugin's widget table into the host registry |
+| capabilities | `get_render_caps` |
+| widget host | `invisible_button`, `is_item_hovered`, `is_item_active`, `get_cursor_screen_pos`, `get_content_region_avail`, `calc_text_size`, `get_frame_height`, `color_u32`, `dummy` |
+| drawing | `draw_rect_filled`, `draw_rect_filled_multi_color`, `draw_rect`, `draw_line`, `draw_circle_filled`, `draw_text`, `draw_path_arc_to`, `draw_path_stroke`, `push_clip_rect`, `pop_clip_rect`, `draw_image` |
+| textures | `texture_create`, `texture_update`, `texture_destroy` |
+
+The host side lives in `src/host_services` (`dist_imgui_host_services`): it wraps Dear ImGui and the
+tunnel registry. The application calls `distimgui_host_services_set_render_caps()` once it knows its
+renderer and `distimgui_host_services_poll()` after each frame (releases textures the renderer has
+destroyed).
+
+## 3. Plugin export and manifest
+
+`include/host/distimgui_plugin.h`: a plugin exports one symbol, `distimgui_plugin_export_v1`,
+returning a static `distimgui_plugin_export`:
+
+```c
+const distimgui_plugin_export* distimgui_plugin_export_v1(void);
+```
+
+It carries `module_id`, `display_name`, `module_version`, `compiler`, `isolation`, the accepted
+`services_min..services_max`, `init(host, &state, &reason)`, `shutdown(state)`, optional `frame(state)`
+and `manifest_json()`.
+
+The loader (`distimgui_loader_plugin_open` / `_init` / `_frame` / `_shutdown` / `_close`) reads the
+descriptor, refuses a plugin whose service range does not cover the host's table, and reports the
+plugin's state. The ABI hash is **not** compared for isolated plugins: they do not use the host's
+headers.
+
+`manifest_json()` returns a static UTF-8 JSON document (`"schema": "distimgui.plugin/1"`) that lists
+the widgets, their slot kinds, arity and description, plus capabilities and requirements:
+
+```json
+{
+  "schema": "distimgui.plugin/1",
+  "module_id": "acme.gauge", "compiler": "clang 23.1.5", "isolation": "c-abi",
+  "services": {"min": 1, "max": 1},
+  "requirements": {"texture_format": "RGBA32"},
+  "widgets": [
+    {"module": "acme", "name": "Gauge", "slots": ["str", "float", "vec2", "vec4"],
+     "min_args": 1, "max_args": 4, "returns": "int", "description": "..."}
+  ]
+}
+```
+
+A host without the plugin's headers reads this to show what the plugin offers; the tunnel's binary
+table is the callable form of the same information (`distimgui_call_describe`).
+
+## 4. Textures and capabilities
+
+A widget plugin never sees OpenGL, Direct3D or Vulkan handles. Two separate things are involved:
+
+| Layer | Who knows it | What crosses the boundary |
+|---|---|---|
+| **pixel format** (RGBA32, Alpha8) | the host's texture system | `DISTIMGUI_TEXTURE_*` bitmask in `distimgui_render_caps.pixel_formats` |
+| **native handle** (GLuint, ID3D11ShaderResourceView*, VkDescriptorSet) | only the renderer module | nothing; the plugin receives an opaque `distimgui_texture_id` |
+
+The flow:
+
+1. The renderer module knows what it can upload. The application publishes it with
+   `distimgui_host_services_set_render_caps()`: backend name, pixel formats, maximum size, native
+   handle kind, flags.
+2. A plugin that draws its own images creates them from pixels through `host->texture_create()`.
+   The host wraps the pixels in an `ImTextureData`, registers it with Dear ImGui's texture system
+   (1.92+), and the renderer uploads it in whatever native format the backend needs. `draw_image()`
+   takes the opaque id.
+3. A plugin that already owns a GPU texture must check `caps.native_texture_kind` against what it
+   can produce; if the host's renderer is a different backend, it cannot use that texture.
+
+A **string is enough to name the backend** (`caps.backend` = `"opengl3"`, `"d3d11"`, `"vulkan"`,
+`"null"`), but not to describe what it can do. That is why capabilities are a structured record,
+not a string.
+
+### When the host cannot run the plugin
+
+`init()` checks `get_render_caps()` **before registering anything** and returns
+`DISTIMGUI_PLUGIN_UNSUPPORTED` with a static reason:
+
+```
+refused as expected: RGBA32 textures are not supported by this host's renderer
+```
+
+The loader marks the plugin disabled (`info->state == 2`, `info->last_reason`), the host logs it and
+keeps rendering its own UI. The plugin's widgets are not registered, so a call to them returns
+`DISTIMGUI_CALL_UNKNOWN_FUNCTION`. Nothing crashes. If the host later gains the capability (for
+example after switching renderers) it may call `init()` again.
+
+## 5. C++ helpers
+
+- `include/sdk/distimgui_sdk.hpp` — plugin side, header-only, C++11: `distimgui::sdk::Host` wraps
+  the services table (`host.rect_filled(...)`, `host.text(...)`, `host.texture_create_rgba(...)`),
+  `distimgui::sdk::Manifest` builds the JSON with escaping and slot lists.
+- `include/sdk/distimgui_client.hpp` — host side, header-only, C++11: `distimgui::client::Call`
+  builds and executes a tunnel call (`call.str("gauge").f(&v).v2(size).v4(color); call.exec(&clicked)`).
+
+Neither helper is required; they only make the C ABI pleasant to use.
+
+## 6. Build and verification
+
+`distimgui_add_isolated_plugin(target SOURCES ...)` in `cmake/DistImguiModule.cmake` builds a plugin
+that links nothing from the project, with a static `libstdc++`/`libgcc` by default and hidden
+visibility plus one exported entry point on ELF.
+
+The example is `examples/plugin_isolated_gauge` (module `acme.gauge`): a `Gauge` widget whose
+geometry matches the in-tree `example_gauge`, and a `TextureBadge` that creates an 8x8 RGBA32
+texture through the host. Tests (`ctest -R isolated`):
+
+| Test | What it proves |
+|---|---|
+| `isolated_plugin` | the plugin opens, reports its identity and manifest; a host without RGBA32 is refused with a reason and keeps rendering; the tunnelled gauge hashes **identically** to the host's direct gauge (`f012db32`); the plugin's texture appears in the frame's texture list |
+| `isolated_plugin_no_host_imports` | the plugin's import table has no `imgui`, `dist_imgui` or host executable entry |
+| foreign compiler (`tools/check_foreign_plugin.cmake`, run by CI) | the same source compiled by **clang++** with static libstdc++ loads into the **gcc**-built host, passes the same checks and produces the same hash |
+
+Measured: GCC 16.2 host + Clang 23.1 plugin, same `f012db32`; plugin imports only `KERNEL32.dll`,
+`api-ms-win-crt-*.dll` and `libwinpthread-1.dll`.
+
+## 7. Status and what remains
+
+Done (0.2, stage A+B): host services table, plugin descriptor and JSON manifest, loader support,
+isolated widget plugin example, capability negotiation with textures, C++ SDK, tests, foreign
+compiler check.
+
+Planned:
+
+- **C** — isolated renderer: a C mirror of the frame (`distimgui_draw_data`: vertices, indices,
+  commands, texture update notifications) so a GL3/DX11/Vulkan renderer can be an isolated plugin
+  that includes no `imgui.h`.
+- **D** — isolated display: input services in the table and a frame protocol
+  (`begin_frame`/`present`) so a window+context plugin needs no Dear ImGui either.
+- **E** — process isolation, if an untrusted plugin is ever required.

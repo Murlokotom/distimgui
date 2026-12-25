@@ -30,6 +30,7 @@ Status legend: `planned` — scheduled, `draft` — being written, `review` — 
 | [13-cpp-standards.md](13-cpp-standards.md) | C++11 contract floor, C++20 default, measured matrix | draft (S10) |
 | [14-compatibility-matrix.md](14-compatibility-matrix.md) | Dear ImGui versions the sources are proven against | draft (S10) |
 | [15-installation.md](15-installation.md) | Five ways to install and consume distimgui, plus the module template | draft (S11) |
+| [16-plugin-isolation.md](16-plugin-isolation.md) | Isolated plugins: host services, textures, capabilities, JSON manifest, C++ SDK | draft (0.2) |
 | [04-variants/v3-monolithic-static.md](04-variants/v3-monolithic-static.md) | Monolithic static archives (implemented) | draft (S2) |
 | [06-modules/](06-modules/) | One file per functional module | draft (S2) |
 | [decisions/README.md](decisions/README.md) | Architecture Decision Records: rules and template | accepted |

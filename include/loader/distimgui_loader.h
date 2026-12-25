@@ -16,6 +16,8 @@
 #include <stdint.h>
 
 #include "dist/distimgui_module.h"
+#include "host/distimgui_host.h"
+#include "host/distimgui_plugin.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -68,6 +70,44 @@ extern "C"
      * `directory` (the current directory when NULL). The file name is not part of the contract:
      * "distimgui.renderer.gl3" finds libimgui_renderer_gl3.dll. */
     distimgui_module* distimgui_loader_open_by_id(const char* directory, const char* module_id);
+
+    /* ------------------------------------------------------------------ isolated plugins */
+
+    typedef struct distimgui_plugin_handle distimgui_plugin_handle;
+
+    /* Identity and state of an isolated plugin (ADR 0018). */
+    typedef struct distimgui_plugin_info
+    {
+        uint32_t struct_size;
+        const char* module_id;
+        const char* display_name;
+        const char* module_version;
+        const char* compiler;
+        uint32_t isolation;
+        uint32_t services_min;
+        uint32_t services_max;
+        uint32_t state; /* 0 = opened, 1 = initialised, 2 = refused (unsupported or error) */
+        const char* last_reason;
+    } distimgui_plugin_info;
+
+    /* Opens an isolated plugin: loads the library, reads distimgui_plugin_export_v1 and checks that
+     * its service range covers DISTIMGUI_HOST_SERVICES_VERSION. The ABI hash is not consulted: an
+     * isolated plugin does not use the host's headers. NULL on failure; distimgui_loader_error()
+     * explains why. */
+    distimgui_plugin_handle* distimgui_loader_plugin_open(const char* path);
+    void distimgui_loader_plugin_close(distimgui_plugin_handle* plugin);
+    const distimgui_plugin_info* distimgui_loader_plugin_info(const distimgui_plugin_handle* plugin);
+    /* The plugin's static JSON manifest: what it offers and how it is called. Never NULL. */
+    const char* distimgui_loader_plugin_manifest(const distimgui_plugin_handle* plugin);
+    /* Calls the plugin's init(). Returns DISTIMGUI_PLUGIN_OK, DISTIMGUI_PLUGIN_UNSUPPORTED (the
+     * host cannot run it correctly; *reason says why and the handle stays valid) or
+     * DISTIMGUI_PLUGIN_ERROR. The host application decides what to do with an unsupported plugin:
+     * normally it logs the reason and keeps running. */
+    int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin, const distimgui_host_services* host,
+                                         const char** reason);
+    /* Calls the optional per-frame callback of an initialised plugin. */
+    void distimgui_loader_plugin_frame(distimgui_plugin_handle* plugin);
+    void distimgui_loader_plugin_shutdown(distimgui_plugin_handle* plugin);
 
     /* ------------------------------------------------------------------ fonts */
 

@@ -62,6 +62,7 @@ What is verified for this module specifically.
 | `dist_imgui_widget_tunnel` | Client half of the widget tunnel: calls by name, reflection (ADR 0012) | — | implemented (S8) |
 | `imgui_widgets_tunnel` | Generated Dear ImGui table of the tunnel: 284 adapters + signatures | `imgui_widgets` | implemented (S8) |
 | `imgui_custom_widgets` | Example custom widget (`GradientButton`) with its own tunnel table | `imgui_widgets` | example (S8) |
+| `dist_imgui_host_services` | Host side of the isolated plugin contract: C services table over ImGui and the tunnel registry (ADR 0018) | `imgui_core`, `imgui_widgets`, `dist_imgui_widget_tunnel` | implemented (0.2) |
 | `imgui_renderer_vulkan` | Vulkan draw-data backend (ADR 0016) | `imgui_core`, Vulkan loader | implemented (S10) |
 | `imgui_display_glfw_vulkan` | Display module: GLFW window + Vulkan instance/device/swap chain + platform + renderer | `imgui_platform_glfw` (bundled), `imgui_renderer_vulkan` (bundled) | implemented (S10) |
 

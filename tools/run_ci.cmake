@@ -168,6 +168,30 @@ if(NOT SKIP_PACKAGE)
 endif()
 
 # ---------------------------------------------------------------------------------------------
+# The isolated plugin is also built by a second compiler (clang) and loaded by the GCC host: the
+# proof that the C ABI boundary is all the two share (ADR 0018).
+find_program(DISTIMGUI_CLANG NAMES clang++ clang++.exe HINTS "C:/msys64/ucrt64/bin")
+if(DISTIMGUI_CLANG)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}"
+            "-DSOURCE_DIR=${SOURCE_DIR}"
+            "-DBUILD_DIR=${SOURCE_DIR}/build/ci-foreign"
+            "-DCXX=${DISTIMGUI_CLANG}"
+            "-DHOST_TEST=${SOURCE_DIR}/build/mingw-debug/tests/isolated_plugin/isolated_plugin_test.exe"
+            "-DPYTHON=${DISTIMGUI_PYTHON}"
+            -P "${SOURCE_DIR}/tools/check_foreign_plugin.cmake"
+        RESULT_VARIABLE result)
+    if(result EQUAL 0)
+        message(STATUS "==> foreign compiler plugin: ok")
+    else()
+        message(STATUS "==> foreign compiler plugin: FAILED (${result})")
+        set_property(GLOBAL APPEND PROPERTY DISTIMGUI_CI_FAILURES "foreign plugin")
+    endif()
+else()
+    message(STATUS "==> foreign compiler plugin: skipped (no clang++)")
+endif()
+
+# ---------------------------------------------------------------------------------------------
 # The template is a separate project: it is installed a package, then built against that prefix only.
 if(NOT SKIP_TEMPLATE)
     execute_process(

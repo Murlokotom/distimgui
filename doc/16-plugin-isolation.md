@@ -40,9 +40,14 @@ Normative decision: [ADR 0018](decisions/0018-isolated-plugins.md).
 | drawing | `draw_rect_filled`, `draw_rect_filled_multi_color`, `draw_rect`, `draw_line`, `draw_circle_filled`, `draw_text`, `draw_path_arc_to`, `draw_path_stroke`, `push_clip_rect`, `pop_clip_rect`, `draw_image` |
 | textures | `texture_create`, `texture_update`, `texture_destroy` |
 | input (v2) | `io_add_mouse_pos`, `io_add_mouse_button`, `io_add_mouse_wheel`, `io_add_key`, `key_from_name`, `io_add_input_chars`, `io_set_display_size`, `textures_processed` |
+| frame scale (v3) | `io_set_framebuffer_scale` — logical `DisplaySize` times the scale gives the framebuffer size (fractional DPI) |
 
 The host side lives in `src/host_services` (`dist_imgui_host_services`): it wraps Dear ImGui and the
-tunnel registry. The application calls `distimgui_host_services_set_render_caps()` once it knows its
+tunnel registry. The capabilities record itself is declared in `include/dist/distimgui_render_caps.h`;
+every linked renderer module exports `int distimgui_renderer_caps(distimgui_render_caps*)` (declared in
+`include/renderer/distimgui_renderer_caps.h`, outside `dist/` so the facade does not forward it), and an
+application publishes it with one call: `distimgui_renderer_caps(&caps);
+distimgui_host_services_set_render_caps(&caps);`. The application calls `distimgui_host_services_set_render_caps()` once it knows its
 renderer and `distimgui_host_services_poll()` after each frame (releases textures the renderer has
 destroyed).
 
@@ -82,6 +87,9 @@ the widgets, their slot kinds, arity and description, plus capabilities and requ
 
 A host without the plugin's headers reads this to show what the plugin offers; the tunnel's binary
 table is the callable form of the same information (`distimgui_call_describe`).
+`include/sdk/distimgui_manifest.hpp` is a small header-only JSON reader (C++11) that turns the manifest
+into `distimgui::manifest::Document` (widgets with slot lists and arity, capabilities, requirements);
+the isolated-plugin tests use it instead of string matching.
 
 ## 4. Textures and capabilities
 

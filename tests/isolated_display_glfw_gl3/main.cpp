@@ -13,6 +13,7 @@
 #include "host/distimgui_host.h"
 #include "host/distimgui_host_services.h"
 #include "loader/distimgui_loader.h"
+#include "sdk/distimgui_manifest.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -81,8 +82,14 @@ int main(int argc, char** argv)
         return 1;
     }
     const char* manifest = distimgui_loader_display_plugin_manifest(display);
-    CHECK(manifest != nullptr && std::strstr(manifest, "acme.display.glfw.gl3") != nullptr, "manifest");
-    CHECK(manifest != nullptr && std::strstr(manifest, "keyboard") != nullptr, "manifest lists input");
+    distimgui::manifest::Document document;
+    std::string parse_error;
+    CHECK(distimgui::manifest::parse(manifest, document, &parse_error), parse_error.c_str());
+    CHECK(document.module_id == "acme.display.glfw.gl3", "manifest module id");
+    CHECK(document.isolation == "c-abi", "manifest isolation");
+    CHECK(document.services_min == 2 && document.services_max == 3, "manifest service range");
+    const std::string* input = document.capability("input");
+    CHECK(input != nullptr && input->find("keyboard") != std::string::npos, "manifest lists input");
 
     distimgui_display_plugin_desc desc = {};
     desc.struct_size = sizeof(desc);
@@ -118,6 +125,8 @@ int main(int argc, char** argv)
         }
         CHECK(std::fabs(io.DisplaySize.x - 320.0f) < 0.5f && std::fabs(io.DisplaySize.y - 240.0f) < 0.5f,
               "the plugin set DisplaySize through io_set_display_size");
+        CHECK(std::fabs(io.DisplayFramebufferScale.x - 1.0f) < 0.01f && std::fabs(io.DisplayFramebufferScale.y - 1.0f) < 0.01f,
+              "the plugin set DisplayFramebufferScale through io_set_framebuffer_scale");
         if (frame == 0)
         {
             // Input services: the host receives what a display plugin feeds.

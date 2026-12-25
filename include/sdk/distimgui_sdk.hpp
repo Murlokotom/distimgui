@@ -303,7 +303,17 @@ public:
         , widgets_("")
         , capabilities_("")
         , requirements_("")
+        , services_min_(static_cast<int>(DISTIMGUI_HOST_SERVICES_VERSION))
+        , services_max_(static_cast<int>(DISTIMGUI_HOST_SERVICES_VERSION))
     {
+    }
+
+    /* The service range the plugin accepts; defaults to the version it was compiled against. */
+    Manifest& services(int min_version, int max_version)
+    {
+        services_min_ = min_version;
+        services_max_ = max_version;
+        return *this;
     }
 
     /* slots: comma separated kind names, e.g. "str,float,vec2,vec4". returns: "void" | "int" | "bool". */
@@ -353,9 +363,9 @@ public:
         out += "\",\n  \"compiler\": \"";
         out += Escape(compiler_);
         out += "\",\n  \"isolation\": \"c-abi\",\n  \"services\": {\"min\": ";
-        out += Number(static_cast<int>(DISTIMGUI_HOST_SERVICES_VERSION));
+        out += Number(services_min_);
         out += ", \"max\": ";
-        out += Number(static_cast<int>(DISTIMGUI_HOST_SERVICES_VERSION));
+        out += Number(services_max_);
         out += "},\n  \"capabilities\": {";
         out += capabilities_;
         out += "},\n  \"requirements\": {";
@@ -473,6 +483,8 @@ private:
     std::string widgets_;
     std::string capabilities_;
     std::string requirements_;
+    int services_min_;
+    int services_max_;
 };
 }  // namespace sdk
 }  // namespace distimgui

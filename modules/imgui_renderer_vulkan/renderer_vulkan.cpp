@@ -2,6 +2,7 @@
 
 #include "backends/imgui_impl_vulkan.h"
 #include "dist/distimgui_renderer.h"
+#include "renderer/distimgui_renderer_caps.h"
 #include "vulkan/distimgui_vulkan.h"
 
 #include <cstdio>
@@ -86,3 +87,22 @@ extern "C" void distimgui_vulkan_set_min_image_count(uint32_t min_image_count)
 {
     ImGui_ImplVulkan_SetMinImageCount(min_image_count);
 }
+
+#if !defined(DISTIMGUI_NO_RENDERER_CAPS)
+extern "C" int distimgui_renderer_caps(distimgui_render_caps* out)
+{
+    if (out == nullptr)
+    {
+        return 1;
+    }
+    distimgui_render_caps caps = {};
+    caps.struct_size = sizeof(caps);
+    std::snprintf(caps.backend, sizeof(caps.backend), "%s", "vulkan");
+    caps.pixel_formats = DISTIMGUI_TEXTURE_RGBA32 | DISTIMGUI_TEXTURE_ALPHA8;
+    caps.max_texture_size = 16384u;
+    caps.native_texture_kind = DISTIMGUI_NATIVE_TEXTURE_VK_DESCRIPTOR;
+    caps.flags = DISTIMGUI_RENDER_FLAG_TEXTURE_UPDATES;
+    *out = caps;
+    return 0;
+}
+#endif

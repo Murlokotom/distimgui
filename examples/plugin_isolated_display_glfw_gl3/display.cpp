@@ -233,10 +233,23 @@ int32_t DisplayInit(const distimgui_host_services* host, const distimgui_display
     glfwSetKeyCallback(window, &OnKey);
     glfwSetCharCallback(window, &OnChar);
     glfwSetScrollCallback(window, &OnScroll);
+    int window_width = 0;
+    int window_height = 0;
     int fb_width = 0;
     int fb_height = 0;
+    glfwGetWindowSize(window, &window_width, &window_height);
     glfwGetFramebufferSize(window, &fb_width, &fb_height);
-    host->io_set_display_size(host->user, static_cast<float>(fb_width), static_cast<float>(fb_height));
+    if (host->version >= 3u && window_width > 0 && window_height > 0)
+    {
+        host->io_set_display_size(host->user, static_cast<float>(window_width), static_cast<float>(window_height));
+        host->io_set_framebuffer_scale(host->user,
+                                       static_cast<float>(fb_width) / static_cast<float>(window_width),
+                                       static_cast<float>(fb_height) / static_cast<float>(window_height));
+    }
+    else
+    {
+        host->io_set_display_size(host->user, static_cast<float>(fb_width), static_cast<float>(fb_height));
+    }
     *out_state = state;
     return DISTIMGUI_PLUGIN_OK;
 }
@@ -275,11 +288,22 @@ int32_t DisplayBeginFrame(void* state_ptr)
     }
     glfwMakeContextCurrent(state->window);
 
+    int window_width = 0;
+    int window_height = 0;
     int fb_width = 0;
     int fb_height = 0;
+    glfwGetWindowSize(state->window, &window_width, &window_height);
     glfwGetFramebufferSize(state->window, &fb_width, &fb_height);
-    if (fb_width > 0 && fb_height > 0)
+    if (state->host->version >= 3u && window_width > 0 && window_height > 0 && fb_width > 0 && fb_height > 0)
     {
+        state->host->io_set_display_size(state->host->user, static_cast<float>(window_width), static_cast<float>(window_height));
+        state->host->io_set_framebuffer_scale(state->host->user,
+                                              static_cast<float>(fb_width) / static_cast<float>(window_width),
+                                              static_cast<float>(fb_height) / static_cast<float>(window_height));
+    }
+    else if (fb_width > 0 && fb_height > 0)
+    {
+        // Services version 2 has no framebuffer scale: display size is the framebuffer size.
         state->host->io_set_display_size(state->host->user, static_cast<float>(fb_width), static_cast<float>(fb_height));
     }
     double cursor_x = 0.0;
@@ -330,7 +354,8 @@ const char* DisplayManifest(void)
     static const std::string manifest = []()
     {
         distimgui::sdk::Manifest m("acme.display.glfw.gl3", "Isolated GLFW + OpenGL 3 display", "0.1.0", "isolated");
-        m.capability("window.system", "glfw")
+        m.services(2, 3)
+            .capability("window.system", "glfw")
             .capability("renderer", "opengl3")
             .capability("input", "mouse,keyboard,text")
             .requirement("services_min", "2");
@@ -343,7 +368,7 @@ const distimgui_display_plugin kExport = {
     sizeof(distimgui_display_plugin),
     DISTIMGUI_PLUGIN_ISOLATION_C_ABI,
     2u,
-    2u,
+    3u,
     "acme.display.glfw.gl3",
     "Isolated GLFW + OpenGL 3 display",
     "0.1.0",

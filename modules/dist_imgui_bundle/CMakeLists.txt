@@ -51,6 +51,12 @@ if(DISTIMGUI_V2)
     list(APPEND _sources "${DISTIMGUI_FACADE_DIR}/distimgui_api_table.cpp")
 endif()
 
+# The bundle contains several renderers; only the GL3 one exports distimgui_renderer_caps.
+set_source_files_properties(
+    "${CMAKE_CURRENT_SOURCE_DIR}/../imgui_renderer_null/renderer_null.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../imgui_renderer_dx11/renderer_dx11.cpp"
+    PROPERTIES COMPILE_DEFINITIONS "DISTIMGUI_NO_RENDERER_CAPS")
+
 distimgui_add_module(dist_imgui
     NAME dist_imgui
     TYPE SHARED

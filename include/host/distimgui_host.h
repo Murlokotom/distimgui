@@ -21,6 +21,7 @@
  * (`services_min`..`services_max` in its export descriptor); the loader refuses a mismatch.
  */
 
+#include "dist/distimgui_render_caps.h"
 #include "tunnel/distimgui_tunnel.h"
 
 #include <stdint.h>
@@ -32,35 +33,7 @@ extern "C"
 
 /* Version of the table below. Bump on any change to an existing field's meaning or signature; new
  * fields are appended and covered by struct_size. */
-#define DISTIMGUI_HOST_SERVICES_VERSION 2u
-
-/* Pixel formats accepted by texture_create / texture_update (bitmask). */
-#define DISTIMGUI_TEXTURE_RGBA32 1u /* 4 bytes per pixel, R,G,B,A */
-#define DISTIMGUI_TEXTURE_ALPHA8 2u /* 1 byte per pixel, coverage */
-
-/* Native texture kinds. A plugin never needs this to draw: draw_image() takes the host's opaque
- * texture handle. It is reported so a plugin that brings its own GPU texture can tell whether the
- * host's renderer could accept a native handle. */
-#define DISTIMGUI_NATIVE_TEXTURE_NONE 0u
-#define DISTIMGUI_NATIVE_TEXTURE_GLUINT 1u
-#define DISTIMGUI_NATIVE_TEXTURE_D3D11_SRV 2u
-#define DISTIMGUI_NATIVE_TEXTURE_VK_DESCRIPTOR 3u
-
-/* Capability flags reported by the host's current renderer. */
-#define DISTIMGUI_RENDER_FLAG_TEXTURE_UPDATES 1u /* texture_update() is honoured */
-#define DISTIMGUI_RENDER_FLAG_NATIVE_TEXTURES 2u /* the renderer accepts a plugin's native handle */
-
-    /* What the host's renderer can do. Answered by get_render_caps(); the plugin checks it before it
-     * draws anything it cannot draw correctly instead of failing later. */
-    typedef struct distimgui_render_caps
-    {
-        uint32_t struct_size;
-        char backend[32];             /* "opengl3", "d3d11", "vulkan", "null", "unknown" */
-        uint32_t pixel_formats;       /* DISTIMGUI_TEXTURE_* the host can upload */
-        uint32_t max_texture_size;    /* longest side a texture may have */
-        uint32_t native_texture_kind; /* DISTIMGUI_NATIVE_TEXTURE_* of draw_image() handles, 0 = opaque */
-        uint32_t flags;               /* DISTIMGUI_RENDER_FLAG_* */
-    } distimgui_render_caps;
+#define DISTIMGUI_HOST_SERVICES_VERSION 3u
 
     typedef struct distimgui_texture_desc
     {
@@ -169,6 +142,9 @@ extern "C"
         /* Tells the host that the texture updates of the last captured frame were applied (a renderer
          * that is a display plugin calls this after drawing). */
         void (*textures_processed)(void* user);
+        /* Logical size (io_set_display_size) times this scale gives the framebuffer size. Added in
+         * services version 3; a plugin checks host->version before calling it. */
+        void (*io_set_framebuffer_scale)(void* user, float scale_x, float scale_y);
     } distimgui_host_services;
 
 #ifdef __cplusplus

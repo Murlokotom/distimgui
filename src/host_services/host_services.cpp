@@ -696,6 +696,14 @@ void HostTexturesProcessed(void* /*user*/)
     }
 }
 
+void HostIoSetFramebufferScale(void* /*user*/, float scale_x, float scale_y)
+{
+    if (ImGui::GetCurrentContext() != nullptr && scale_x > 0.0f && scale_y > 0.0f)
+    {
+        ImGui::GetIO().DisplayFramebufferScale = ImVec2(scale_x, scale_y);
+    }
+}
+
 const distimgui_host_services g_services = {
     sizeof(distimgui_host_services),
     DISTIMGUI_HOST_SERVICES_VERSION,
@@ -736,6 +744,7 @@ const distimgui_host_services g_services = {
     &HostIoAddInputChars,
     &HostIoSetDisplaySize,
     &HostTexturesProcessed,
+    &HostIoSetFramebufferScale,
 };
 }  // namespace
 

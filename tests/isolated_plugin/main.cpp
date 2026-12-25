@@ -12,7 +12,9 @@
 #include "host/distimgui_host_services.h"
 #include "host/distimgui_plugin.h"
 #include "loader/distimgui_loader.h"
+#include "renderer/distimgui_renderer_caps.h"
 #include "sdk/distimgui_client.hpp"
+#include "sdk/distimgui_manifest.hpp"
 #include "tunnel/distimgui_tunnel.h"
 
 #include <cmath>
@@ -231,7 +233,13 @@ int main(int argc, char** argv)
     }
     g_plugin_path = argv[1];
 
-    SetCaps("null", DISTIMGUI_TEXTURE_RGBA32 | DISTIMGUI_TEXTURE_ALPHA8);
+    // The linked null renderer module reports what it can do; the host publishes it to plugins.
+    distimgui_render_caps queried = {};
+    CHECK(distimgui_renderer_caps(&queried) == 0, "the renderer module reports its caps");
+    CHECK(queried.backend[0] != '\0', "the renderer names its backend");
+    CHECK((queried.pixel_formats & DISTIMGUI_TEXTURE_RGBA32) != 0, "RGBA32 is reported");
+    std::printf("renderer caps: backend %s\n", queried.backend);
+    distimgui_host_services_set_render_caps(&queried);
 
     // 1. Open the plugin and inspect what it says about itself.
     distimgui_plugin_handle* plugin = distimgui_loader_plugin_open(g_plugin_path);
@@ -249,12 +257,33 @@ int main(int argc, char** argv)
         "plugin: %s %s (%s), services %u..%u\n", info->module_id, info->module_version, info->compiler, info->services_min, info->services_max);
 
     const char* manifest = distimgui_loader_plugin_manifest(plugin);
-    CHECK(manifest != nullptr && std::strstr(manifest, "\"schema\": \"distimgui.plugin/1\"") != nullptr, "manifest schema");
-    CHECK(manifest != nullptr && std::strstr(manifest, "\"Gauge\"") != nullptr, "manifest lists Gauge");
-    CHECK(manifest != nullptr && std::strstr(manifest, "\"TextureBadge\"") != nullptr, "manifest lists TextureBadge");
-    CHECK(manifest != nullptr && std::strstr(manifest, "\"str\", \"float\", \"vec2\", \"vec4\"") != nullptr, "manifest lists the slot kinds");
-    CHECK(manifest != nullptr && std::strstr(manifest, "RGBA32") != nullptr, "manifest states texture requirement");
-    std::printf("manifest: %u bytes\n", static_cast<unsigned>(std::strlen(manifest)));
+    distimgui::manifest::Document document;
+    std::string parse_error;
+    CHECK(distimgui::manifest::parse(manifest, document, &parse_error), parse_error.c_str());
+    CHECK(document.schema == "distimgui.plugin/1", "manifest schema");
+    CHECK(document.module_id == "acme.gauge", "manifest module id");
+    CHECK(document.isolation == "c-abi", "manifest isolation");
+    CHECK(document.services_min == static_cast<int>(DISTIMGUI_HOST_SERVICES_VERSION) &&
+              document.services_max == static_cast<int>(DISTIMGUI_HOST_SERVICES_VERSION),
+          "manifest services range");
+    CHECK(document.widgets.size() == 2u, "manifest lists two widgets");
+    const distimgui::manifest::Widget* gauge = document.find("acme", "Gauge");
+    CHECK(gauge != nullptr, "manifest lists Gauge");
+    if (gauge != nullptr)
+    {
+        CHECK(gauge->slots.size() == 4u && gauge->slots[0] == "str" && gauge->slots[1] == "float" && gauge->slots[2] == "vec2" &&
+                  gauge->slots[3] == "vec4",
+              "Gauge slot kinds");
+        CHECK(gauge->min_args == 1 && gauge->max_args == 4 && gauge->returns == "int", "Gauge signature");
+        CHECK(!gauge->description.empty(), "Gauge has a description");
+    }
+    const distimgui::manifest::Widget* badge = document.find("acme", "TextureBadge");
+    CHECK(badge != nullptr && badge->slots.size() == 3u && badge->min_args == 1 && badge->max_args == 3, "manifest lists TextureBadge");
+    const std::string* format = document.requirement("texture_format");
+    CHECK(format != nullptr && *format == "RGBA32", "manifest states texture requirement");
+    const std::string* textures = document.capability("textures");
+    CHECK(textures != nullptr && *textures == "true", "manifest states texture capability");
+    std::printf("manifest: %u bytes, %u widgets\n", static_cast<unsigned>(std::strlen(manifest)), static_cast<unsigned>(document.widgets.size()));
 
     // 2. A host whose renderer cannot do RGBA32 must refuse the plugin and keep running.
     BeginContext();
@@ -283,7 +312,7 @@ int main(int argc, char** argv)
     EndContext();
 
     // 3. With a capable renderer the plugin starts and registers its tunnel tables.
-    SetCaps("null", DISTIMGUI_TEXTURE_RGBA32 | DISTIMGUI_TEXTURE_ALPHA8);
+    distimgui_host_services_set_render_caps(&queried);
     BeginContext();
     code = distimgui_loader_plugin_init(plugin, distimgui_host_services_instance(), &reason);
     CHECK(code == DISTIMGUI_PLUGIN_OK, reason != nullptr && reason[0] != '\0' ? reason : "plugin init");

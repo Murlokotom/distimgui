@@ -252,7 +252,7 @@ services, that the plugin reports textures processed (frame 1 carries no updates
 plugin imports no host library. The same plugin compiled by clang++ passes the same test in the
 GCC-built host.
 
-## 9. Process isolation (stage E, designed, not started)
+## 9. Process isolation (stage E, implemented in 0.2)
 
 The C ABI boundary protects the host from incompatible compilers and allocators, but a plugin still
 runs inside the host process: a crash or a wild write takes the host down, and the plugin can read

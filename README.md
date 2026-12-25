@@ -17,7 +17,11 @@ turns it into a **distributed build**:
   declared compatibility ranges and a stable module identity;
 - a display layer that owns the window and the graphics API, so an application includes neither
   OpenGL, Direct3D, Vulkan, GLFW nor Win32 headers;
-- a name-addressed widget tunnel, so a widget library can be extended without changing the ABI.
+- a name-addressed widget tunnel, so a widget library can be extended without changing the ABI;
+- isolated plugins that share only a C ABI with the host: their own allocator and runtime, a JSON
+  manifest, host services for memory/textures/drawing/input, a loader policy, and a broker process
+  that runs a widget or a display plugin out of process over shared memory, so a plugin crash does
+  not take the host down.
 
 The public C contract compiles as C++11; the default build uses C++20. Third-party sources are pinned
 and verified, and are not part of this repository.

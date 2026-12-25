@@ -220,4 +220,12 @@ Collected, not designed, not promised:
 - **Renderer-owned window**: the remaining half of the hello_imgui model (ADR 0008 keeps the platform
   as the owner).
 - **CI on a hosted runner**: `tools/run_ci.cmake` is the entry point.
-- **More external modules**: node editor, ImGuiColorTextEdit, docking layout serialisation.
+- **More external modules**: node editor, docking layout serialisation.
+- **Out-of-tree `DistImGuiColorTextEdit` plugin** (separate repository, not part of distimgui): an
+  isolated widget plugin built on `goossens/ImGuiColorTextEdit`. The upstream sources stay
+  unmodified in a `third_party/` tree; a thin abstraction layer above them exposes an ImGui-like C
+  ABI through the host services (`ShowEditor`, configuration, language/colour setup), so callers get
+  functions instead of classes. All classes, containers and allocations live inside the plugin; the
+  host only passes primitives by value and receives drawing through the services table (or through
+  the broker process). First acceptance test for whether a non-trivial third-party widget fits the
+  isolated contract without patching upstream.

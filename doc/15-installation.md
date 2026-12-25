@@ -83,7 +83,7 @@ cmake --build --preset mingw-release
 cmake --build build/mingw-release --target package
 ```
 
-Produces `distimgui-v3-static-0.1.0.zip` (name depends on the composition) with `include/`, `lib/`
+Produces `distimgui-v3-static-0.2.0.zip` (name depends on the composition) with `include/`, `lib/`
 and `lib/cmake/DistImgui`. Unpack anywhere and point `CMAKE_PREFIX_PATH` at it.
 
 ## 4. Plugin compositions

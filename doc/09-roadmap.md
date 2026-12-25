@@ -201,10 +201,10 @@ WSL2 distribution.
 
 | Step | Deliverable | Status |
 |---|---|---|
-| 0.3-A | host services v4: input snapshot (`io_get_state`), clipboard (`io_get_clipboard`/`io_set_clipboard`), mesh drawing (`draw_mesh`); v5: UI tunnel (`distimgui_ui_tunnel`, `host->ui`, version 2 with menus, Begin/End, Image/ImageButton, ColorPicker4, font/style, polylines, channels); append-only loader compatibility; `tests/host_services_v5` | done |
+| 0.3-A | host services v4: input snapshot (`io_get_state`), clipboard (`io_get_clipboard`/`io_set_clipboard`), mesh drawing (`draw_mesh`); v5: UI tunnel (`distimgui_ui_tunnel`, `host->ui`) version 3 with windows/menus/popups, Image/ImageButton, font registration, full style copy, polylines, channels, value-based input widgets and host-owned InputText; UI tunnel proxied over the broker process (`UI_CALL`/`UI_REPLY`, 1 MiB block); append-only loader compatibility; `tests/host_services_v5` | done |
 | 0.3-B | CMake build organisation rework (module/target structure, presets, install layout) | planned |
 | 0.3-C | build documentation: a maximally detailed reference of the CMake organisation, targets, presets, variants and install layout | planned |
-| 0.3-D | out-of-tree plugins in their own repositories: `DistImGuiColorTextEdit` and `DistVisualNodeSystem` (unmodified upstream sources, Dear ImGui calls through the UI tunnel) | in progress (outside this repository) |
+| 0.3-D | out-of-tree plugins in their own repositories: `DistImGuiColorTextEdit` and `DistVisualNodeSystem` (unmodified upstream sources, Dear ImGui calls through the UI tunnel; VisualNodeSystem also runs in the broker with fonts, icons, standard nodes, events and menus) | in progress (outside this repository) |
 
 ## Open decisions
 

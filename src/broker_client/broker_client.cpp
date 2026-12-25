@@ -9,6 +9,8 @@
 #include <cstring>
 #include <string>
 
+void BrokerUiDispatch(distimgui_broker_shm* shm, HANDLE req_event);
+
 struct distimgui_broker
 {
     HANDLE mapping;
@@ -111,6 +113,18 @@ void HandleInteract(distimgui_broker* broker)
         case DISTIMGUI_BROKER_OP_KEY_FROM_NAME:
             reply.i[0] = services->key_from_name(services->user, request.text);
             break;
+        case DISTIMGUI_BROKER_OP_GET_CLIPBOARD:
+        {
+            const uint32_t capacity = request.i[0] > 0 ? static_cast<uint32_t>(request.i[0]) : 0u;
+            const uint32_t cap = capacity < sizeof(reply.text) ? capacity : static_cast<uint32_t>(sizeof(reply.text));
+            const uint32_t length = services->io_get_clipboard(services->user, reply.text, cap);
+            reply.i[0] = static_cast<int32_t>(length);
+            break;
+        }
+        case DISTIMGUI_BROKER_OP_SET_CLIPBOARD:
+            services->io_set_clipboard(services->user, request.text);
+            reply.i[0] = 0;
+            break;
         default:
             reply.i[0] = -1;
             break;
@@ -153,6 +167,11 @@ bool WaitResponse(distimgui_broker* broker, distimgui_broker_response* response)
         if (type == DISTIMGUI_BROKER_MSG_INTERACT)
         {
             HandleInteract(broker);
+            continue;
+        }
+        if (type == DISTIMGUI_BROKER_MSG_UI_CALL)
+        {
+            BrokerUiDispatch(broker->shm, broker->req);
             continue;
         }
         if (type == DISTIMGUI_BROKER_MSG_RESPONSE)
@@ -618,6 +637,11 @@ static bool WaitInputs(distimgui_broker* broker, distimgui_broker_inputs* inputs
         if (type == DISTIMGUI_BROKER_MSG_INTERACT)
         {
             HandleInteract(broker);
+            continue;
+        }
+        if (type == DISTIMGUI_BROKER_MSG_UI_CALL)
+        {
+            BrokerUiDispatch(broker->shm, broker->req);
             continue;
         }
         if (type == DISTIMGUI_BROKER_MSG_RESPONSE)

@@ -42,7 +42,7 @@ Normative decision: [ADR 0018](decisions/0018-isolated-plugins.md).
 | input (v2) | `io_add_mouse_pos`, `io_add_mouse_button`, `io_add_mouse_wheel`, `io_add_key`, `key_from_name`, `io_add_input_chars`, `io_set_display_size`, `textures_processed` |
 | frame scale (v3) | `io_set_framebuffer_scale` — logical `DisplaySize` times the scale gives the framebuffer size (fractional DPI) |
 | own-UI plugins (v4) | `io_get_state` (snapshot: focus, display size and scale, time, mouse, buttons, wheel, 256 key-down flags from `ImGuiKey_NamedKey_BEGIN`, queued UTF-8 text), `io_get_clipboard`, `io_set_clipboard`, `draw_mesh` (appends a triangle mesh with a host texture and clip rect to the current host draw list; 16-bit-indexed hosts have room for 65535 relative vertices) |
-| UI tunnel (v5) | `host->ui` points to `distimgui_ui_tunnel` (`include/host/distimgui_ui_tunnel.h`, version 2): frame-state snapshot for widgets that read `ImGuiIO`/`ImGuiStyle`/`ImFont`/`ImGuiWindow` fields (version 2 adds mouse clicked/released/positions, window IDs and geometry), child windows, popups, tooltips, menus, `Begin`/`End` windows, buttons, `InputText`, `ColorPicker4`, text, layout/window setup calls, input queries and draw-list primitives including polylines and channels (version 2), push/pop font size and a full `ImGuiStyle` copy. Every call runs on the host's own Dear ImGui context during the host's frame. A third-party widget plugin compiles the unmodified widget source against Dear ImGui headers for types and enums only and implements its `ImGui::` calls through this table; no Dear ImGui source is compiled into the plugin |
+| UI tunnel (v5) | `host->ui` points to `distimgui_ui_tunnel` (`include/host/distimgui_ui_tunnel.h`, version 3): frame-state snapshot for widgets that read `ImGuiIO`/`ImGuiStyle`/`ImFont`/`ImGuiWindow` fields, child windows, popups, menus, `Begin`/`End` windows, buttons, text widgets, layout/window setup, input queries, draw-list primitives (polylines, channels), font registration (`font_add_from_memory`, `push_font_id`), a full `ImGuiStyle` copy, and value-based input widgets (`checkbox`, `input_float`, `input_int`, `drag_int`, `drag_float_n`, `color_picker4`, `menu_item`, host-owned `input_text`/`input_text_result`). Every call runs on the host's own Dear ImGui context during the host's frame. A third-party widget plugin compiles the unmodified widget source against Dear ImGui headers for types and enums only and implements its `ImGui::` calls through this table; no Dear ImGui source is compiled into the plugin |
 
 The host side lives in `src/host_services` (`dist_imgui_host_services`): it wraps Dear ImGui and the
 tunnel registry. The capabilities record itself is declared in `include/dist/distimgui_render_caps.h`;
@@ -335,6 +335,17 @@ written back; clip-rect calls are round trips interleaved with buffered commands
 use them); crash detection uses the process handle rather than a shared-memory heartbeat, which is
 sufficient on Windows; there is no OS sandbox (job objects, AppContainer, seccomp) - the broker
 protects the host from crashes and memory corruption, not from a plugin that is malicious.
+
+**UI tunnel over the broker** (0.3): the broker now serves `host->ui` from its own table
+(`src/broker/ui_shim.cpp`, generated from the UI tunnel signature list): every UI call is a
+`UI_CALL` / `UI_REPLY` exchange over the broker shared memory (enlarged to 1 MiB for fonts, styles
+and polyline blobs) and is executed by the host in `src/broker_client/ui_dispatch.cpp` on the host's
+Dear ImGui context. Clipboard uses two new INTERACT operations (`GET_CLIPBOARD`, `SET_CLIPBOARD`).
+`DistVisualNodeSystem` runs in the broker process end to end: its 123 UI-tunnel calls, font
+registration, icon textures, standard nodes, events and data-driven menus work over IPC
+(`tests/broker_area` in that repository: hash `1a55981a`, 160562 vertices). Each call is one
+synchronous round trip (about 0.5 s per frame in the debug build); batching the draw commands is
+the next optimisation.
 
 ## 10. Status and what remains
 

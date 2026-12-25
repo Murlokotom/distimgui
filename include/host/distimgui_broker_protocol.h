@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 /**
  * Wire format between the host and the plugin broker process (ADR 0018, doc/16 section 9, stage E-1).
@@ -21,8 +21,8 @@ extern "C"
 #endif
 
 #define DISTIMGUI_BROKER_MAGIC 0x44494250u /* "DIBP" */
-#define DISTIMGUI_BROKER_VERSION 1u
-#define DISTIMGUI_BROKER_SHM_SIZE 65536u
+#define DISTIMGUI_BROKER_VERSION 2u
+#define DISTIMGUI_BROKER_SHM_SIZE (1024u * 1024u)
 
 #define DISTIMGUI_BROKER_MSG_INIT 1u
 #define DISTIMGUI_BROKER_MSG_CALL 2u
@@ -33,6 +33,8 @@ extern "C"
 #define DISTIMGUI_BROKER_MSG_READY 7u
 #define DISTIMGUI_BROKER_MSG_FRAME_BEGIN 8u
 #define DISTIMGUI_BROKER_MSG_FRAME_PRESENT 9u
+#define DISTIMGUI_BROKER_MSG_UI_CALL 10u
+#define DISTIMGUI_BROKER_MSG_UI_REPLY 11u
 
 /* Mode of the broker: a widget plugin (E-1) or a display plugin (E-2). */
 #define DISTIMGUI_BROKER_MODE_WIDGET 0u
@@ -155,6 +157,8 @@ extern "C"
 #define DISTIMGUI_BROKER_OP_POP_CLIP_RECT 13u
 #define DISTIMGUI_BROKER_OP_TEXTURE_UPDATE 14u
 #define DISTIMGUI_BROKER_OP_KEY_FROM_NAME 15u
+#define DISTIMGUI_BROKER_OP_GET_CLIPBOARD 16u
+#define DISTIMGUI_BROKER_OP_SET_CLIPBOARD 17u
 
     typedef struct distimgui_broker_interact
     {
@@ -172,6 +176,7 @@ extern "C"
         int32_t i[4];
         float f[4];
         uint64_t u;
+        char text[512];
     } distimgui_broker_interact_reply;
 
     /* Drawing commands the broker collected during a call; replayed by the host in order. */
@@ -208,6 +213,32 @@ extern "C"
         distimgui_broker_arg out_args[DISTIMGUI_BROKER_MAX_ARGS];
         distimgui_broker_command commands[DISTIMGUI_BROKER_MAX_COMMANDS];
     } distimgui_broker_response;
+
+    /* UI tunnel over IPC (host services v5, UI tunnel v3): broker -> host call and reply. The
+     * variable-length payload (font bytes, polyline points, style copy) follows the struct at
+     * payload.raw + aligned sizeof(struct). */
+    typedef struct distimgui_broker_ui_request
+    {
+        uint32_t op;
+        int32_t i[8];
+        uint32_t u[4];
+        uint64_t u64[4];
+        float f[16];
+        char text[512];
+        char text2[256];
+        uint32_t data_size;
+    } distimgui_broker_ui_request;
+
+    typedef struct distimgui_broker_ui_reply
+    {
+        int32_t i[4];
+        uint32_t u[4];
+        uint64_t u64[2];
+        float f[12];
+        char text[4096];
+        uint32_t text_length;
+        uint32_t data_size;
+    } distimgui_broker_ui_reply;
 
     typedef struct distimgui_broker_init
     {

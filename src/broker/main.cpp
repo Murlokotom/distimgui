@@ -5,6 +5,7 @@
 #include "host/distimgui_broker_protocol.h"
 #include "host/distimgui_host.h"
 #include "host/distimgui_plugin.h"
+#include "host/distimgui_ui_tunnel.h"
 #include "loader/distimgui_loader.h"
 #include "tunnel/distimgui_tunnel.h"
 
@@ -502,6 +503,36 @@ void ShimIoSetFramebufferScale(void* /*user*/, float scale_x, float scale_y)
 
 void ShimTexturesProcessed(void* /*user*/) {}
 
+uint32_t ShimIoGetClipboard(void* /*user*/, char* buffer, uint32_t capacity)
+{
+    distimgui_broker_interact request = MakeInteract(DISTIMGUI_BROKER_OP_GET_CLIPBOARD);
+    request.i[0] = static_cast<int32_t>(capacity < sizeof(request.text) ? capacity : sizeof(request.text));
+    distimgui_broker_interact_reply reply;
+    std::memset(&reply, 0, sizeof(reply));
+    Interact(request, &reply);
+    if (buffer != nullptr && capacity > 0u && reply.i[0] > 0)
+    {
+        const uint32_t copy = static_cast<uint32_t>(reply.i[0]) < capacity - 1u ? static_cast<uint32_t>(reply.i[0]) : capacity - 1u;
+        std::memcpy(buffer, reply.text, copy);
+        buffer[copy] = '\0';
+    }
+    return static_cast<uint32_t>(reply.i[0] > 0 ? reply.i[0] : 0);
+}
+
+void ShimIoSetClipboard(void* /*user*/, const char* text)
+{
+    distimgui_broker_interact request = MakeInteract(DISTIMGUI_BROKER_OP_SET_CLIPBOARD);
+    if (text != nullptr)
+    {
+        std::strncpy(request.text, text, sizeof(request.text) - 1);
+    }
+    distimgui_broker_interact_reply reply;
+    std::memset(&reply, 0, sizeof(reply));
+    Interact(request, &reply);
+}
+
+extern "C" const distimgui_ui_tunnel* distimgui_broker_ui_tunnel(void);
+
 const distimgui_host_services g_services = {
     sizeof(distimgui_host_services),
     DISTIMGUI_HOST_SERVICES_VERSION,
@@ -544,10 +575,10 @@ const distimgui_host_services g_services = {
     &ShimTexturesProcessed,
     &ShimIoSetFramebufferScale,
     nullptr, /* io_get_state: widgets over IPC gain services v4 in a later stage */
+    &ShimIoGetClipboard,
+    &ShimIoSetClipboard,
     nullptr,
-    nullptr,
-    nullptr,
-    nullptr, /* ui: the UI tunnel is not proxied over the broker yet */
+    distimgui_broker_ui_tunnel(),
 };
 
 /* Rebuild the C frame mirror from the serialized frame block and present it. */
@@ -756,6 +787,48 @@ void CollectBackArgs(const distimgui_arg* args, uint32_t count, distimgui_broker
     }
 }
 }  // namespace
+
+extern "C" int32_t distimgui_broker_ui_call(const distimgui_broker_ui_request* request,
+                                            const void* data,
+                                            uint32_t data_size,
+                                            distimgui_broker_ui_reply* reply,
+                                            void* out_data,
+                                            uint32_t out_capacity)
+{
+    if (g_shm == nullptr || g_req == nullptr || g_rep == nullptr || request == nullptr || reply == nullptr)
+    {
+        return 0;
+    }
+    uint8_t* raw = g_shm->payload.raw;
+    const uint32_t request_offset = (static_cast<uint32_t>(sizeof(distimgui_broker_ui_request)) + 7u) & ~7u;
+    const uint32_t raw_size = static_cast<uint32_t>(sizeof(g_shm->payload.raw));
+    if (request_offset + data_size > raw_size)
+    {
+        return 0;
+    }
+    std::memset(raw, 0, sizeof(distimgui_broker_ui_request) + data_size);
+    std::memcpy(raw, request, sizeof(*request));
+    if (data != nullptr && data_size != 0u)
+    {
+        std::memcpy(raw + request_offset, data, data_size);
+    }
+    g_shm->header.type = DISTIMGUI_BROKER_MSG_UI_CALL;
+    g_shm->header.seq++;
+    g_shm->header.size = data_size;
+    SetEvent(g_rep);
+    if (WaitForSingleObject(g_req, 15000) != WAIT_OBJECT_0)
+    {
+        return 0;
+    }
+    std::memcpy(reply, raw, sizeof(*reply));
+    const uint32_t reply_offset = (static_cast<uint32_t>(sizeof(distimgui_broker_ui_reply)) + 7u) & ~7u;
+    if (out_data != nullptr && reply->data_size != 0u && out_capacity != 0u && reply_offset + reply->data_size <= raw_size)
+    {
+        const uint32_t copy = reply->data_size < out_capacity ? reply->data_size : out_capacity;
+        std::memcpy(out_data, raw + reply_offset, copy);
+    }
+    return 1;
+}
 
 int main(int argc, char** argv)
 {

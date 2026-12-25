@@ -25,7 +25,35 @@ extern "C"
 {
 #endif
 
-#define DISTIMGUI_UI_TUNNEL_VERSION 2u
+#define DISTIMGUI_UI_TUNNEL_VERSION 3u
+
+    /* RGBA colour passed by value through the UI tunnel (ColorPicker4). */
+    typedef struct distimgui_color_rgba
+    {
+        float r;
+        float g;
+        float b;
+        float a;
+    } distimgui_color_rgba;
+
+    /* Value-based results for input widgets added in UI tunnel version 3. */
+    typedef struct distimgui_int_result
+    {
+        int32_t value;
+        int32_t changed;
+    } distimgui_int_result;
+
+    typedef struct distimgui_float_result
+    {
+        float value;
+        int32_t changed;
+    } distimgui_float_result;
+
+    typedef struct distimgui_float4_result
+    {
+        float value[4];
+        int32_t changed;
+    } distimgui_float4_result;
 
     /* Mirror of the host's current frame state that Dear ImGui widgets read directly from ImGuiIO,
      * ImGuiStyle, ImFont, ImGuiWindow and ImGuiContext. Filled by get_frame_state(). */
@@ -106,8 +134,12 @@ extern "C"
         /* --- widgets --- */
         int32_t (*button)(void* user, const char* label, float width, float height);
         int32_t (*invisible_button)(void* user, const char* label, float width, float height, int32_t flags);
-        /* callback is an int(*)(ImGuiInputTextCallbackData*) from the plugin, user_data its context. */
-        int32_t (*input_text)(void* user, const char* label, char* buf, uint32_t buf_size, int32_t flags, void* callback, void* user_data);
+        /* Version 3: the host owns the edit buffer. Runs InputText with initial_text and returns the
+         * ImGui result; the edited text is read back with input_text_result. */
+        int32_t (*input_text)(void* user, const char* label, const char* initial_text, int32_t flags);
+        /* Returns a host-owned UTF-8 pointer (valid until the next UI call) and its length. */
+        const char* (*input_text_result)(void* user, uint32_t* out_length);
+        void (*input_text_clear)(void* user);
         void (*text_unformatted)(void* user, const char* text, const char* text_end);
 
         /* --- layout and window setup --- */
@@ -194,8 +226,8 @@ extern "C"
         int32_t (*begin_popup_modal)(void* user, const char* name, void* p_open, int32_t flags);
         int32_t (*begin_menu)(void* user, const char* label);
         void (*end_menu)(void* user);
-        /* selected is an int32 in/out (null for a plain item); enabled 0/1. */
-        int32_t (*menu_item)(void* user, const char* label, const char* shortcut, int32_t* selected, int32_t enabled);
+        /* Version 3: value based. Returns bit 0 = clicked, bit 1 = selected after the call. */
+        int32_t (*menu_item)(void* user, const char* label, const char* shortcut, int32_t selected, int32_t enabled);
         void (*separator)(void* user);
         void (*spacing)(void* user);
         void (*dummy)(void* user, float width, float height);
@@ -208,7 +240,9 @@ extern "C"
         uint32_t (*get_id)(void* user, const char* str);
         void (*set_focus_id)(void* user, uint32_t id);
         void (*set_key_owner)(void* user, int32_t key, uint32_t owner_id, int32_t flags);
-        int32_t (*color_picker4)(void* user, const char* label, float col[4], int32_t flags, const float* ref_col);
+        /* Version 3: value based; returns the edited colour by value. */
+        distimgui_color_rgba (*color_picker4)(
+            void* user, const char* label, distimgui_color_rgba col, int32_t flags, distimgui_color_rgba ref_col, int32_t has_ref);
         void (*image)(void* user, uint64_t texture_id, float width, float height, float u0, float v0, float u1, float v1);
         int32_t (*image_button)(void* user,
                                 const char* label,
@@ -223,6 +257,10 @@ extern "C"
                                 const float tint_col[4]);
         void (*push_font)(void* user, float font_size);
         void (*pop_font)(void* user);
+        /* Version 3: registers font bytes in the host atlas (the host copies them) and returns an
+         * opaque font id; 0 on failure. push_font_id(0, size) keeps the host's current font. */
+        uint64_t (*font_add_from_memory)(void* user, const void* data, uint32_t size, float size_pixels, const char* name);
+        void (*push_font_id)(void* user, uint64_t font_id, float font_size);
         /* Copies the host ImGuiStyle into out_style (up to size bytes). */
         void (*get_style)(void* user, void* out_style, uint32_t size);
         /* xy is an array of count pairs (x, y). */
@@ -230,6 +268,26 @@ extern "C"
         void (*draw_channels_split)(void* user, int32_t count);
         void (*draw_channels_set_current)(void* user, int32_t channel);
         void (*draw_channels_merge)(void* user);
+
+        /* --- added in UI tunnel version 3: value-based standard input widgets --- */
+        distimgui_int_result (*checkbox)(void* user, const char* label, int32_t value);
+        distimgui_float_result (*input_float)(
+            void* user, const char* label, float value, float step, float step_fast, const char* format, int32_t flags);
+        distimgui_int_result (*input_int)(void* user, const char* label, int32_t value, int32_t step, int32_t step_fast, int32_t flags);
+        distimgui_int_result (*drag_int)(
+            void* user, const char* label, int32_t value, float speed, int32_t min_value, int32_t max_value, const char* format, int32_t flags);
+        distimgui_float4_result (*drag_float_n)(void* user,
+                                                const char* label,
+                                                int32_t components,
+                                                float v0,
+                                                float v1,
+                                                float v2,
+                                                float v3,
+                                                float speed,
+                                                float min_value,
+                                                float max_value,
+                                                const char* format,
+                                                int32_t flags);
     } distimgui_ui_tunnel;
 
     /* The single UI tunnel table. Valid for the lifetime of the process. */

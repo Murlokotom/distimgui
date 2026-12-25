@@ -8,6 +8,10 @@
 #include "host/distimgui_ui_tunnel.h"
 
 #include <cstring>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace
 {
@@ -15,6 +19,11 @@ ImGuiContext* Context()
 {
     return ImGui::GetCurrentContext();
 }
+
+std::vector<std::unique_ptr<std::vector<unsigned char>>> g_font_data;
+std::vector<ImFont*> g_fonts;
+std::unordered_map<ImGuiID, std::vector<char>> g_input_texts;
+ImGuiID g_last_input_text = 0;
 
 ImDrawList* CurrentDrawList()
 {
@@ -247,20 +256,57 @@ int32_t UiInvisibleButton(void* /*user*/, const char* label, float width, float 
     return Context() != nullptr && ImGui::InvisibleButton(label, ImVec2(width, height), static_cast<ImGuiButtonFlags>(flags)) ? 1 : 0;
 }
 
-int32_t UiInputText(void* /*user*/, const char* label, char* buf, uint32_t buf_size, int32_t flags, void* callback, void* user_data)
+int32_t UiInputText(void* /*user*/, const char* label, const char* initial_text, int32_t flags)
 {
-    if (Context() == nullptr || buf == nullptr)
+    if (Context() == nullptr || label == nullptr)
     {
         return 0;
     }
-    return ImGui::InputText(label,
-                            buf,
-                            static_cast<size_t>(buf_size),
-                            static_cast<ImGuiInputTextFlags>(flags),
-                            reinterpret_cast<ImGuiInputTextCallback>(callback),
-                            user_data)
-             ? 1
-             : 0;
+    const ImGuiID id = ImGui::GetID(label);
+    std::vector<char>& buffer = g_input_texts[id];
+    const char* initial = initial_text != nullptr ? initial_text : "";
+    const size_t initial_length = std::strlen(initial);
+    const size_t wanted = initial_length + 256u;
+    if (buffer.empty() || buffer.size() < wanted)
+    {
+        buffer.resize(wanted, 0);
+    }
+    if (ImGui::GetActiveID() != id)
+    {
+        std::memset(buffer.data(), 0, buffer.size());
+        std::memcpy(buffer.data(), initial, initial_length);
+    }
+    ImGuiInputTextFlags clean_flags = static_cast<ImGuiInputTextFlags>(flags);
+    clean_flags &= ~(ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory |
+                     ImGuiInputTextFlags_CallbackAlways | ImGuiInputTextFlags_CallbackCharFilter | ImGuiInputTextFlags_CallbackEdit);
+    const bool changed = ImGui::InputText(label, buffer.data(), buffer.size(), clean_flags, nullptr, nullptr);
+    g_last_input_text = id;
+    return changed ? 1 : 0;
+}
+
+const char* UiInputTextResult(void* /*user*/, uint32_t* out_length)
+{
+    auto found = g_input_texts.find(g_last_input_text);
+    if (found == g_input_texts.end() || found->second.empty())
+    {
+        if (out_length != nullptr)
+        {
+            *out_length = 0u;
+        }
+        return "";
+    }
+    const uint32_t length = static_cast<uint32_t>(std::strlen(found->second.data()));
+    if (out_length != nullptr)
+    {
+        *out_length = length;
+    }
+    return found->second.data();
+}
+
+void UiInputTextClear(void* /*user*/)
+{
+    g_input_texts.clear();
+    g_last_input_text = 0u;
 }
 
 void UiTextUnformatted(void* /*user*/, const char* text, const char* text_end)
@@ -839,20 +885,15 @@ void UiEndMenu(void* /*user*/)
     }
 }
 
-int32_t UiMenuItem(void* /*user*/, const char* label, const char* shortcut, int32_t* selected, int32_t enabled)
+int32_t UiMenuItem(void* /*user*/, const char* label, const char* shortcut, int32_t selected, int32_t enabled)
 {
     if (Context() == nullptr)
     {
         return 0;
     }
-    if (selected != nullptr)
-    {
-        bool value = *selected != 0;
-        const bool clicked = ImGui::MenuItem(label, shortcut, &value, enabled != 0);
-        *selected = value ? 1 : 0;
-        return clicked ? 1 : 0;
-    }
-    return ImGui::MenuItem(label, shortcut, false, enabled != 0) ? 1 : 0;
+    bool value = selected != 0;
+    const bool clicked = ImGui::MenuItem(label, shortcut, selected != 0 ? &value : nullptr, enabled != 0);
+    return (clicked ? 1 : 0) | (value ? 2 : 0);
 }
 
 void UiSeparator(void* /*user*/)
@@ -936,9 +977,21 @@ void UiSetKeyOwner(void* /*user*/, int32_t key, uint32_t owner_id, int32_t flags
     }
 }
 
-int32_t UiColorPicker4(void* /*user*/, const char* label, float col[4], int32_t flags, const float* ref_col)
+distimgui_color_rgba
+UiColorPicker4(void* /*user*/, const char* label, distimgui_color_rgba col, int32_t flags, distimgui_color_rgba ref_col, int32_t has_ref)
 {
-    return Context() != nullptr && col != nullptr && ImGui::ColorPicker4(label, col, flags, ref_col) ? 1 : 0;
+    float values[4] = {col.r, col.g, col.b, col.a};
+    float reference[4] = {ref_col.r, ref_col.g, ref_col.b, ref_col.a};
+    if (Context() != nullptr)
+    {
+        ImGui::ColorPicker4(label, values, flags, has_ref != 0 ? reference : nullptr);
+    }
+    distimgui_color_rgba result;
+    result.r = values[0];
+    result.g = values[1];
+    result.b = values[2];
+    result.a = values[3];
+    return result;
 }
 
 void UiImage(void* /*user*/, uint64_t texture_id, float width, float height, float u0, float v0, float u1, float v1)
@@ -947,12 +1000,13 @@ void UiImage(void* /*user*/, uint64_t texture_id, float width, float height, flo
     {
         return;
     }
-    if (texture_id == 0u)
+    ImTextureData* tex = reinterpret_cast<ImTextureData*>(static_cast<uintptr_t>(texture_id));
+    if (tex == nullptr)
     {
         ImGui::Dummy(ImVec2(width, height));
         return;
     }
-    ImGui::Image(ImTextureRef(static_cast<ImTextureID>(texture_id)), ImVec2(width, height), ImVec2(u0, v0), ImVec2(u1, v1));
+    ImGui::Image(tex->GetTexRef(), ImVec2(width, height), ImVec2(u0, v0), ImVec2(u1, v1));
 }
 
 int32_t UiImageButton(void* /*user*/,
@@ -973,15 +1027,13 @@ int32_t UiImageButton(void* /*user*/,
     }
     const ImVec4 bg = bg_col != nullptr ? ImVec4(bg_col[0], bg_col[1], bg_col[2], bg_col[3]) : ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
     const ImVec4 tint = tint_col != nullptr ? ImVec4(tint_col[0], tint_col[1], tint_col[2], tint_col[3]) : ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
-    if (texture_id == 0u)
+    ImTextureData* tex = reinterpret_cast<ImTextureData*>(static_cast<uintptr_t>(texture_id));
+    if (tex == nullptr)
     {
         const ImVec2 padding = ImGui::GetStyle().FramePadding;
         return ImGui::Button(label, ImVec2(width + padding.x * 2.0f, height + padding.y * 2.0f)) ? 1 : 0;
     }
-    return ImGui::ImageButton(
-               label, ImTextureRef(static_cast<ImTextureID>(texture_id)), ImVec2(width, height), ImVec2(u0, v0), ImVec2(u1, v1), bg, tint)
-             ? 1
-             : 0;
+    return ImGui::ImageButton(label, tex->GetTexRef(), ImVec2(width, height), ImVec2(u0, v0), ImVec2(u1, v1), bg, tint) ? 1 : 0;
 }
 
 void UiPushFont(void* /*user*/, float font_size)
@@ -990,6 +1042,46 @@ void UiPushFont(void* /*user*/, float font_size)
     {
         ImGui::PushFont(nullptr, font_size);
     }
+}
+
+uint64_t UiFontAddFromMemory(void* /*user*/, const void* data, uint32_t size, float size_pixels, const char* name)
+{
+    if (Context() == nullptr || data == nullptr || size == 0u)
+    {
+        return 0u;
+    }
+    ImGuiIO& io = ImGui::GetIO();
+    if (io.Fonts == nullptr)
+    {
+        return 0u;
+    }
+    std::unique_ptr<std::vector<unsigned char>> copy(new std::vector<unsigned char>(size));
+    std::memcpy(copy->data(), data, size);
+    ImFontConfig config;
+    std::snprintf(config.Name, sizeof(config.Name), "%s", name != nullptr ? name : "");
+    config.FontDataOwnedByAtlas = false;
+    ImFont* font = io.Fonts->AddFontFromMemoryTTF(copy->data(), static_cast<int>(copy->size()), size_pixels, &config);
+    if (font == nullptr)
+    {
+        return 0u;
+    }
+    g_font_data.push_back(std::move(copy));
+    g_fonts.push_back(font);
+    return static_cast<uint64_t>(g_fonts.size());
+}
+
+void UiPushFontId(void* /*user*/, uint64_t font_id, float font_size)
+{
+    if (Context() == nullptr)
+    {
+        return;
+    }
+    ImFont* font = nullptr;
+    if (font_id != 0u && font_id <= static_cast<uint64_t>(g_fonts.size()))
+    {
+        font = g_fonts[static_cast<size_t>(font_id - 1u)];
+    }
+    ImGui::PushFont(font, font_size);
 }
 
 void UiPopFont(void* /*user*/)
@@ -1051,6 +1143,100 @@ void UiDrawChannelsMerge(void* /*user*/)
     }
 }
 
+distimgui_int_result UiCheckbox(void* /*user*/, const char* label, int32_t value)
+{
+    distimgui_int_result result = {value != 0 ? 1 : 0, 0};
+    if (Context() == nullptr)
+    {
+        return result;
+    }
+    bool checked = value != 0;
+    result.changed = ImGui::Checkbox(label, &checked) ? 1 : 0;
+    result.value = checked ? 1 : 0;
+    return result;
+}
+
+distimgui_float_result UiInputFloat(void* /*user*/, const char* label, float value, float step, float step_fast, const char* format, int32_t flags)
+{
+    distimgui_float_result result = {value, 0};
+    if (Context() == nullptr)
+    {
+        return result;
+    }
+    float current = value;
+    result.changed = ImGui::InputFloat(label, &current, step, step_fast, format, static_cast<ImGuiInputTextFlags>(flags)) ? 1 : 0;
+    result.value = current;
+    return result;
+}
+
+distimgui_int_result UiInputInt(void* /*user*/, const char* label, int32_t value, int32_t step, int32_t step_fast, int32_t flags)
+{
+    distimgui_int_result result = {value, 0};
+    if (Context() == nullptr)
+    {
+        return result;
+    }
+    int current = value;
+    result.changed = ImGui::InputInt(label, &current, step, step_fast, static_cast<ImGuiInputTextFlags>(flags)) ? 1 : 0;
+    result.value = current;
+    return result;
+}
+
+distimgui_int_result
+UiDragInt(void* /*user*/, const char* label, int32_t value, float speed, int32_t min_value, int32_t max_value, const char* format, int32_t flags)
+{
+    distimgui_int_result result = {value, 0};
+    if (Context() == nullptr)
+    {
+        return result;
+    }
+    int current = value;
+    result.changed = ImGui::DragInt(label, &current, speed, min_value, max_value, format, static_cast<ImGuiSliderFlags>(flags)) ? 1 : 0;
+    result.value = current;
+    return result;
+}
+
+distimgui_float4_result UiDragFloatN(void* /*user*/,
+                                     const char* label,
+                                     int32_t components,
+                                     float v0,
+                                     float v1,
+                                     float v2,
+                                     float v3,
+                                     float speed,
+                                     float min_value,
+                                     float max_value,
+                                     const char* format,
+                                     int32_t flags)
+{
+    distimgui_float4_result result = {{v0, v1, v2, v3}, 0};
+    if (Context() == nullptr)
+    {
+        return result;
+    }
+    float values[4] = {v0, v1, v2, v3};
+    const ImGuiSliderFlags slider_flags = static_cast<ImGuiSliderFlags>(flags);
+    bool changed = false;
+    if (components == 2)
+    {
+        changed = ImGui::DragFloat2(label, values, speed, min_value, max_value, format, slider_flags);
+    }
+    else if (components == 3)
+    {
+        changed = ImGui::DragFloat3(label, values, speed, min_value, max_value, format, slider_flags);
+    }
+    else
+    {
+        changed = ImGui::DragFloat4(label, values, speed, min_value, max_value, format, slider_flags);
+    }
+    result.changed = changed ? 1 : 0;
+    for (int i = 0; i < 4; i++)
+    {
+        result.value[i] = values[i];
+    }
+    return result;
+}
+
 const distimgui_ui_tunnel g_ui_tunnel = {
     sizeof(distimgui_ui_tunnel),
     DISTIMGUI_UI_TUNNEL_VERSION,
@@ -1070,6 +1256,8 @@ const distimgui_ui_tunnel g_ui_tunnel = {
     &UiButton,
     &UiInvisibleButton,
     &UiInputText,
+    &UiInputTextResult,
+    &UiInputTextClear,
     &UiTextUnformatted,
     &UiSameLine,
     &UiSetNextItemWidth,
@@ -1163,11 +1351,18 @@ const distimgui_ui_tunnel g_ui_tunnel = {
     &UiImageButton,
     &UiPushFont,
     &UiPopFont,
+    &UiFontAddFromMemory,
+    &UiPushFontId,
     &UiGetStyle,
     &UiDrawPolyline,
     &UiDrawChannelsSplit,
     &UiDrawChannelsSetCurrent,
     &UiDrawChannelsMerge,
+    &UiCheckbox,
+    &UiInputFloat,
+    &UiInputInt,
+    &UiDragInt,
+    &UiDragFloatN,
 };
 }  // namespace
 

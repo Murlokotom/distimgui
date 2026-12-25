@@ -32,7 +32,7 @@ extern "C"
 
 /* Version of the table below. Bump on any change to an existing field's meaning or signature; new
  * fields are appended and covered by struct_size. */
-#define DISTIMGUI_HOST_SERVICES_VERSION 1u
+#define DISTIMGUI_HOST_SERVICES_VERSION 2u
 
 /* Pixel formats accepted by texture_create / texture_update (bitmask). */
 #define DISTIMGUI_TEXTURE_RGBA32 1u /* 4 bytes per pixel, R,G,B,A */
@@ -152,6 +152,23 @@ extern "C"
                            float u1,
                            float v1,
                            uint32_t tint_col);
+
+        /* ------------------------------------------------------------------ input, for display plugins */
+
+        void (*io_add_mouse_pos)(void* user, float x, float y);
+        void (*io_add_mouse_button)(void* user, int32_t button, int32_t down);
+        void (*io_add_mouse_wheel)(void* user, float wheel_x, float wheel_y);
+        /* key: an ImGuiKey value obtained from key_from_name(); down: 0 or 1. */
+        void (*io_add_key)(void* user, int32_t key, int32_t down);
+        /* Maps a platform-neutral key name ("A", "Enter", "LeftArrow", "F5", ...) to the host's key
+         * value, so a display plugin never needs Dear ImGui's key enum. Returns 0 for an unknown name. */
+        int32_t (*key_from_name)(void* user, const char* name);
+        /* UTF-8 text typed by the user. */
+        void (*io_add_input_chars)(void* user, const char* utf8, uint32_t len);
+        void (*io_set_display_size)(void* user, float width, float height);
+        /* Tells the host that the texture updates of the last captured frame were applied (a renderer
+         * that is a display plugin calls this after drawing). */
+        void (*textures_processed)(void* user);
     } distimgui_host_services;
 
 #ifdef __cplusplus

@@ -191,7 +191,7 @@ WSL2 distribution.
 | 0.2-B | isolated plugin descriptor, JSON manifest, loader support, `distimgui_add_isolated_plugin`, example `acme.gauge` (gauge + texture badge), capability refusal, GCC-host + Clang-plugin check | done |
 | 0.2-C-1 | C mirror of the frame (`distimgui_draw_data`), renderer plugin contract, record renderer digest parity | done |
 | 0.2-C-2 | isolated GL3 renderer plugin (no ImGui header, own GL loader/shader, GCC and Clang builds): pixel parity with the in-tree renderer (`59e7389a`) | done |
-| 0.2-D | isolated display plugin: input services and the frame protocol | planned |
+| 0.2-D | isolated display plugin: input services (v2) and the frame protocol `begin_frame`/`present`; GLFW+GL3 display plugin; host without GLFW/OpenGL drives it | done |
 | 0.2-E | process isolation for untrusted plugins | planned |
 
 ## Open decisions

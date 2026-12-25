@@ -39,6 +39,7 @@ Normative decision: [ADR 0018](decisions/0018-isolated-plugins.md).
 | widget host | `invisible_button`, `is_item_hovered`, `is_item_active`, `get_cursor_screen_pos`, `get_content_region_avail`, `calc_text_size`, `get_frame_height`, `color_u32`, `dummy` |
 | drawing | `draw_rect_filled`, `draw_rect_filled_multi_color`, `draw_rect`, `draw_line`, `draw_circle_filled`, `draw_text`, `draw_path_arc_to`, `draw_path_stroke`, `push_clip_rect`, `pop_clip_rect`, `draw_image` |
 | textures | `texture_create`, `texture_update`, `texture_destroy` |
+| input (v2) | `io_add_mouse_pos`, `io_add_mouse_button`, `io_add_mouse_wheel`, `io_add_key`, `key_from_name`, `io_add_input_chars`, `io_set_display_size`, `textures_processed` |
 
 The host side lives in `src/host_services` (`dist_imgui_host_services`): it wraps Dear ImGui and the
 tunnel registry. The application calls `distimgui_host_services_set_render_caps()` once it knows its
@@ -202,15 +203,54 @@ texture created through `texture_create`. The same plugin compiled by clang++ gi
 (`tools/check_foreign_plugin.cmake`). The application sets `ImGuiBackendFlags_RendererHasTextures`
 itself, because an isolated renderer cannot touch `ImGuiIO`.
 
-## 8. Status and what remains
+## 8. Isolated display plugins
 
-Done (0.2, stages A+B+C): host services table, plugin descriptor and JSON manifest, loader
-support, isolated widget plugin example, capability negotiation with textures, C++ SDK, tests,
-foreign compiler check; the frame mirror, the renderer plugin contract, the record renderer parity
-test and the isolated GL3 renderer plugin with pixel parity.
+A display plugin owns the window, the input events and the graphics context and renderer, and
+includes no Dear ImGui header. It cannot touch `ImGuiIO` directly, so the host services table
+(version 2) carries an input group: mouse position and buttons, wheel, key events by
+platform-neutral name (`key_from_name("A")`, `"Enter"`, `"F5"` — the host owns the key enum), UTF-8
+text, `io_set_display_size`, and `textures_processed` (a renderer that is a display plugin tells the
+host it applied the texture updates of the last frame).
+
+The contract is `include/host/distimgui_display_plugin.h` (symbol `distimgui_display_export_v1`):
+
+```c
+int32_t (*init)(host, const distimgui_display_plugin_desc* desc, void** state, const char** reason);
+int32_t (*begin_frame)(state);                  /* events + input + context current; non-zero = close */
+void    (*present)(state, const distimgui_draw_data* frame);
+void    (*size)(state, int32_t* width, int32_t* height);
+```
+
+The application keeps control of the frame: `begin_frame()` → `ImGui::NewFrame()` / UI /
+`ImGui::Render()` → `capture_frame()` → `present()`. It sets
+`ImGuiBackendFlags_RendererHasTextures` itself, because an isolated plugin cannot touch `ImGuiIO`.
+
+`examples/plugin_isolated_display_glfw_gl3` is such a plugin: GLFW window and OpenGL 3.2 core
+context, GLFW key/char/scroll callbacks translated to the input services, and the isolated GL3
+renderer (the stage C-2 plugin source compiled into the same library, reached through its own
+export). It imports only `glfw3.dll`, `opengl32.dll` and system libraries.
+
+`tests/isolated_display_glfw_gl3` runs the plugin in a host that links neither GLFW nor OpenGL:
+
+```
+display: 320x240
+texture updates: frame 0 = 2, frame 1 = 0
+isolated display: ok
+```
+
+It checks the size through `io_set_display_size`, mouse position and key names through the input
+services, that the plugin reports textures processed (frame 1 carries no updates), and that the
+plugin imports no host library. The same plugin compiled by clang++ passes the same test in the
+GCC-built host.
+
+## 9. Status and what remains
+
+Done (0.2, stages A+B+C+D): host services table v2 (memory, log, tunnel, capabilities, widget host,
+draw list, textures, input), plugin descriptor and JSON manifest, loader support, isolated widget
+plugin example, capability negotiation with textures, C++ SDK, tests, foreign compiler check; the
+frame mirror, the renderer plugin contract, the record renderer parity test, the isolated GL3
+renderer plugin with pixel parity, and the isolated GLFW+GL3 display plugin with the frame protocol.
 
 Planned:
 
-- **D** — isolated display: input services in the table and a frame protocol
-  (`begin_frame`/`present`) so a window+context plugin needs no Dear ImGui either.
 - **E** — process isolation, if an untrusted plugin is ever required.

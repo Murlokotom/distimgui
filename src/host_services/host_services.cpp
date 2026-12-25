@@ -8,6 +8,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 /**
@@ -545,6 +546,156 @@ void CaptureFrame(distimgui_draw_data* out)
     std::memcpy(out, &result, requested < sizeof(result) ? requested : sizeof(result));
 }
 
+/* ------------------------------------------------------------------ input, for display plugins */
+
+void HostIoAddMousePos(void* /*user*/, float x, float y)
+{
+    if (ImGui::GetCurrentContext() != nullptr)
+    {
+        ImGui::GetIO().AddMousePosEvent(x, y);
+    }
+}
+
+void HostIoAddMouseButton(void* /*user*/, int32_t button, int32_t down)
+{
+    if (ImGui::GetCurrentContext() != nullptr && button >= 0 && button < 5)
+    {
+        ImGui::GetIO().AddMouseButtonEvent(button, down != 0);
+    }
+}
+
+void HostIoAddMouseWheel(void* /*user*/, float wheel_x, float wheel_y)
+{
+    if (ImGui::GetCurrentContext() != nullptr)
+    {
+        ImGui::GetIO().AddMouseWheelEvent(wheel_x, wheel_y);
+    }
+}
+
+void HostIoAddKey(void* /*user*/, int32_t key, int32_t down)
+{
+    if (ImGui::GetCurrentContext() != nullptr && key > 0)
+    {
+        ImGui::GetIO().AddKeyEvent(static_cast<ImGuiKey>(key), down != 0);
+    }
+}
+
+int32_t HostKeyFromName(void* /*user*/, const char* name)
+{
+    if (name == nullptr)
+    {
+        return 0;
+    }
+    if (name[0] >= 'A' && name[0] <= 'Z' && name[1] == '\0')
+    {
+        return static_cast<int32_t>(ImGuiKey_A + (name[0] - 'A'));
+    }
+    if (name[0] >= '0' && name[0] <= '9' && name[1] == '\0')
+    {
+        return static_cast<int32_t>(ImGuiKey_0 + (name[0] - '0'));
+    }
+    struct Named
+    {
+        const char* name;
+        ImGuiKey key;
+    };
+    static const Named kNamed[] = {
+        {"Tab", ImGuiKey_Tab},
+        {"LeftArrow", ImGuiKey_LeftArrow},
+        {"RightArrow", ImGuiKey_RightArrow},
+        {"UpArrow", ImGuiKey_UpArrow},
+        {"DownArrow", ImGuiKey_DownArrow},
+        {"PageUp", ImGuiKey_PageUp},
+        {"PageDown", ImGuiKey_PageDown},
+        {"Home", ImGuiKey_Home},
+        {"End", ImGuiKey_End},
+        {"Insert", ImGuiKey_Insert},
+        {"Delete", ImGuiKey_Delete},
+        {"Backspace", ImGuiKey_Backspace},
+        {"Space", ImGuiKey_Space},
+        {"Enter", ImGuiKey_Enter},
+        {"Escape", ImGuiKey_Escape},
+        {"LeftCtrl", ImGuiKey_LeftCtrl},
+        {"LeftShift", ImGuiKey_LeftShift},
+        {"LeftAlt", ImGuiKey_LeftAlt},
+        {"RightCtrl", ImGuiKey_RightCtrl},
+        {"RightShift", ImGuiKey_RightShift},
+        {"RightAlt", ImGuiKey_RightAlt},
+        {"Apostrophe", ImGuiKey_Apostrophe},
+        {"Comma", ImGuiKey_Comma},
+        {"Minus", ImGuiKey_Minus},
+        {"Period", ImGuiKey_Period},
+        {"Slash", ImGuiKey_Slash},
+        {"Semicolon", ImGuiKey_Semicolon},
+        {"Equal", ImGuiKey_Equal},
+        {"LeftBracket", ImGuiKey_LeftBracket},
+        {"Backslash", ImGuiKey_Backslash},
+        {"RightBracket", ImGuiKey_RightBracket},
+        {"GraveAccent", ImGuiKey_GraveAccent},
+        {"CapsLock", ImGuiKey_CapsLock},
+    };
+    for (size_t i = 0; i < sizeof(kNamed) / sizeof(kNamed[0]); i++)
+    {
+        if (std::strcmp(name, kNamed[i].name) == 0)
+        {
+            return static_cast<int32_t>(kNamed[i].key);
+        }
+    }
+    if (name[0] == 'F' && name[1] >= '1' && name[1] <= '9' && name[2] == '\0')
+    {
+        return static_cast<int32_t>(ImGuiKey_F1 + (name[1] - '1'));
+    }
+    if (name[0] == 'F' && name[1] == '1' && name[2] >= '0' && name[2] <= '2' && name[3] == '\0')
+    {
+        return static_cast<int32_t>(ImGuiKey_F1 + 9 + (name[2] - '0'));
+    }
+    return 0;
+}
+
+void HostIoAddInputChars(void* /*user*/, const char* utf8, uint32_t len)
+{
+    if (ImGui::GetCurrentContext() == nullptr || utf8 == nullptr || len == 0)
+    {
+        return;
+    }
+    std::string text(utf8, len);
+    ImGui::GetIO().AddInputCharactersUTF8(text.c_str());
+}
+
+void HostIoSetDisplaySize(void* /*user*/, float width, float height)
+{
+    if (ImGui::GetCurrentContext() != nullptr && width > 0.0f && height > 0.0f)
+    {
+        ImGui::GetIO().DisplaySize = ImVec2(width, height);
+    }
+}
+
+void HostTexturesProcessed(void* /*user*/)
+{
+    if (ImGui::GetCurrentContext() == nullptr)
+    {
+        return;
+    }
+    const ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
+    for (int i = 0; i < platform_io.Textures.Size; i++)
+    {
+        ImTextureData* tex = platform_io.Textures[i];
+        if (tex == nullptr)
+        {
+            continue;
+        }
+        if (tex->Status == ImTextureStatus_WantCreate || tex->Status == ImTextureStatus_WantUpdates)
+        {
+            tex->SetStatus(ImTextureStatus_OK);
+        }
+        else if (tex->Status == ImTextureStatus_WantDestroy)
+        {
+            tex->SetTexID(ImTextureID_Invalid);
+            tex->SetStatus(ImTextureStatus_Destroyed);
+        }
+    }
+}
+
 const distimgui_host_services g_services = {
     sizeof(distimgui_host_services),
     DISTIMGUI_HOST_SERVICES_VERSION,
@@ -577,6 +728,14 @@ const distimgui_host_services g_services = {
     &HostTextureUpdate,
     &HostTextureDestroy,
     &HostDrawImage,
+    &HostIoAddMousePos,
+    &HostIoAddMouseButton,
+    &HostIoAddMouseWheel,
+    &HostIoAddKey,
+    &HostKeyFromName,
+    &HostIoAddInputChars,
+    &HostIoSetDisplaySize,
+    &HostTexturesProcessed,
 };
 }  // namespace
 

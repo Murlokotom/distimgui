@@ -14,6 +14,7 @@
  */
 
 #include "dist/distimgui_module.h"
+#include "host/distimgui_display_plugin.h"
 #include "host/distimgui_host.h"
 #include "host/distimgui_plugin.h"
 #include "host/distimgui_renderer_plugin.h"
@@ -124,6 +125,22 @@ extern "C"
     void distimgui_loader_renderer_plugin_render_draw_data(distimgui_renderer_plugin_handle* plugin, const distimgui_draw_data* draw_data);
     const char* distimgui_loader_renderer_plugin_manifest(const distimgui_renderer_plugin_handle* plugin);
     void distimgui_loader_renderer_plugin_close(distimgui_renderer_plugin_handle* plugin);
+
+    /* ------------------------------------------------------------------ isolated display plugins */
+
+    typedef struct distimgui_display_plugin_handle distimgui_display_plugin_handle;
+
+    /* Opens an isolated display plugin (distimgui_display_export_v1). NULL on failure. */
+    distimgui_display_plugin_handle* distimgui_loader_display_plugin_open(const char* path);
+    int32_t distimgui_loader_display_plugin_init(distimgui_display_plugin_handle* plugin,
+                                                 const distimgui_host_services* host,
+                                                 const distimgui_display_plugin_desc* desc,
+                                                 const char** reason);
+    int32_t distimgui_loader_display_plugin_begin_frame(distimgui_display_plugin_handle* plugin);
+    void distimgui_loader_display_plugin_present(distimgui_display_plugin_handle* plugin, const distimgui_draw_data* draw_data);
+    void distimgui_loader_display_plugin_size(distimgui_display_plugin_handle* plugin, int32_t* width, int32_t* height);
+    const char* distimgui_loader_display_plugin_manifest(const distimgui_display_plugin_handle* plugin);
+    void distimgui_loader_display_plugin_close(distimgui_display_plugin_handle* plugin);
 
     /* ------------------------------------------------------------------ fonts */
 

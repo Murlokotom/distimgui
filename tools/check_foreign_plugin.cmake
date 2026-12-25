@@ -73,4 +73,31 @@ if(GL3_TEST AND EXISTS "${GL3_TEST}")
     message(STATUS "foreign renderer plugin: pixel parity ok")
 endif()
 
+# The isolated display plugin (window + input + GL3 renderer) compiled by the same foreign compiler.
+if(DISPLAY_TEST AND EXISTS "${DISPLAY_TEST}")
+    set(_display "${BUILD_DIR}/isolated_display_glfw_gl3_foreign.dll")
+    execute_process(
+        COMMAND "${CXX}" -std=c++20 -O1 -shared "-I${SOURCE_DIR}/include" "-o" "${_display}"
+            "${SOURCE_DIR}/examples/plugin_isolated_display_glfw_gl3/display.cpp"
+            "${SOURCE_DIR}/examples/plugin_isolated_renderer_gl3/plugin.cpp"
+            -static-libgcc -static-libstdc++ "-Wl,--no-undefined" "-Wl,--export-all-symbols"
+            "-Wl,--enable-runtime-pseudo-reloc" -lglfw3 -lopengl32
+        RESULT_VARIABLE _code OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+    if(NOT _code EQUAL 0)
+        message(FATAL_ERROR "foreign display plugin build failed:\n${_out}")
+    endif()
+    execute_process(
+        COMMAND "${PYTHON}" "${SOURCE_DIR}/tools/check_isolated.py" "--binary" "${_display}"
+            "--objdump" "${OBJDUMP}" "--forbid" imgui dist_imgui isolated_display_glfw_gl3_test
+        RESULT_VARIABLE _code OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+    if(NOT _code EQUAL 0)
+        message(FATAL_ERROR "foreign display plugin depends on the host:\n${_out}")
+    endif()
+    execute_process(COMMAND "${DISPLAY_TEST}" "${_display}" RESULT_VARIABLE _code OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+    if(NOT _code EQUAL 0)
+        message(FATAL_ERROR "display test failed with the foreign display plugin:\n${_out}")
+    endif()
+    message(STATUS "foreign display plugin: frame protocol ok")
+endif()
+
 message(STATUS "foreign plugin: built with ${CXX}, loaded by the GCC host, parity ok")

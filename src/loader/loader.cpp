@@ -1027,3 +1027,154 @@ extern "C" void distimgui_loader_renderer_plugin_close(distimgui_renderer_plugin
     CloseNative(plugin->library);
     delete plugin;
 }
+
+// ---------------------------------------------------------------------------------------------
+// isolated display plugins (ADR 0018, stage D)
+
+struct distimgui_display_plugin_handle
+{
+    void* library;
+    const distimgui_display_plugin* export_table;
+    void* state;
+    bool initialised;
+};
+
+extern "C" distimgui_display_plugin_handle* distimgui_loader_display_plugin_open(const char* path)
+{
+    if (path == nullptr)
+    {
+        SetError("display plugin path is null");
+        return nullptr;
+    }
+    void* library = OpenNative(path);
+    if (library == nullptr)
+    {
+        SetErrorF("cannot open display plugin: %s", path);
+        return nullptr;
+    }
+    typedef const distimgui_display_plugin* (*export_fn)(void);
+    export_fn getter = reinterpret_cast<export_fn>(SymbolNative(library, DISTIMGUI_DISPLAY_EXPORT_SYMBOL));
+    const distimgui_display_plugin* export_table = getter != nullptr ? getter() : nullptr;
+    if (export_table == nullptr)
+    {
+        SetErrorF("plugin exports no distimgui_display_export_v1: %s", path);
+        CloseNative(library);
+        return nullptr;
+    }
+    if (export_table->struct_size < sizeof(distimgui_display_plugin) || export_table->isolation != DISTIMGUI_PLUGIN_ISOLATION_C_ABI ||
+        export_table->init == nullptr || export_table->shutdown == nullptr || export_table->begin_frame == nullptr ||
+        export_table->present == nullptr || export_table->module_id == nullptr)
+    {
+        SetErrorF("display plugin descriptor is not an isolated C-ABI plugin: %s", path);
+        CloseNative(library);
+        return nullptr;
+    }
+    if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || DISTIMGUI_HOST_SERVICES_VERSION > export_table->services_max)
+    {
+        std::snprintf(g_error,
+                      sizeof(g_error),
+                      "display plugin '%s' needs host services %u..%u, this host provides %u",
+                      export_table->module_id,
+                      export_table->services_min,
+                      export_table->services_max,
+                      DISTIMGUI_HOST_SERVICES_VERSION);
+        CloseNative(library);
+        return nullptr;
+    }
+    distimgui_display_plugin_handle* plugin = new distimgui_display_plugin_handle();
+    plugin->library = library;
+    plugin->export_table = export_table;
+    plugin->state = nullptr;
+    plugin->initialised = false;
+    return plugin;
+}
+
+extern "C" int32_t distimgui_loader_display_plugin_init(distimgui_display_plugin_handle* plugin,
+                                                        const distimgui_host_services* host,
+                                                        const distimgui_display_plugin_desc* desc,
+                                                        const char** reason)
+{
+    if (reason != nullptr)
+    {
+        *reason = "";
+    }
+    if (plugin == nullptr || host == nullptr)
+    {
+        if (reason != nullptr)
+        {
+            *reason = "display plugin handle or host services are null";
+        }
+        return DISTIMGUI_PLUGIN_ERROR;
+    }
+    const char* plugin_reason = nullptr;
+    const int32_t code = plugin->export_table->init(host, desc, &plugin->state, &plugin_reason);
+    if (code != DISTIMGUI_PLUGIN_OK)
+    {
+        plugin->state = nullptr;
+        if (reason != nullptr)
+        {
+            *reason = plugin_reason != nullptr ? plugin_reason : "display plugin refused to start";
+        }
+        return code;
+    }
+    plugin->initialised = true;
+    return DISTIMGUI_PLUGIN_OK;
+}
+
+extern "C" int32_t distimgui_loader_display_plugin_begin_frame(distimgui_display_plugin_handle* plugin)
+{
+    if (plugin == nullptr || !plugin->initialised)
+    {
+        return 1;
+    }
+    return plugin->export_table->begin_frame(plugin->state);
+}
+
+extern "C" void distimgui_loader_display_plugin_present(distimgui_display_plugin_handle* plugin, const distimgui_draw_data* draw_data)
+{
+    if (plugin != nullptr && plugin->initialised && draw_data != nullptr)
+    {
+        plugin->export_table->present(plugin->state, draw_data);
+    }
+}
+
+extern "C" void distimgui_loader_display_plugin_size(distimgui_display_plugin_handle* plugin, int32_t* width, int32_t* height)
+{
+    if (width != nullptr)
+    {
+        *width = 0;
+    }
+    if (height != nullptr)
+    {
+        *height = 0;
+    }
+    if (plugin != nullptr && plugin->initialised && plugin->export_table->size != nullptr)
+    {
+        plugin->export_table->size(plugin->state, width, height);
+    }
+}
+
+extern "C" const char* distimgui_loader_display_plugin_manifest(const distimgui_display_plugin_handle* plugin)
+{
+    if (plugin == nullptr || plugin->export_table->manifest_json == nullptr)
+    {
+        return "";
+    }
+    const char* manifest = plugin->export_table->manifest_json();
+    return manifest != nullptr ? manifest : "";
+}
+
+extern "C" void distimgui_loader_display_plugin_close(distimgui_display_plugin_handle* plugin)
+{
+    if (plugin == nullptr)
+    {
+        return;
+    }
+    if (plugin->initialised)
+    {
+        plugin->export_table->shutdown(plugin->state);
+        plugin->initialised = false;
+    }
+    CloseNative(plugin->library);
+    delete plugin;
+}

@@ -1,0 +1,185 @@
+#pragma once
+
+/**
+ * UI tunnel for isolated widget plugins that run third-party Dear ImGui widgets (services version 5).
+ *
+ * A plugin that wraps a widget library written against Dear ImGui (for example ImGuiColorTextEdit)
+ * cannot call the host's Dear ImGui symbols: it imports nothing from the host. Instead this table
+ * lets the plugin execute the Dear ImGui operations the widget uses on the host's context. The
+ * plugin compiles the unmodified widget sources against the Dear ImGui headers for types and enums,
+ * and its own adapter implements the subset of the ImGui:: API used by the widget in terms of these
+ * calls. No Dear ImGui source is compiled into the plugin.
+ *
+ * Every call runs on the host's current Dear ImGui context and current window, inside the host's
+ * frame (between ImGui::NewFrame and ImGui::Render). Pointers passed in (text, buffers, callback)
+ * are only valid for the call. Clip rects and draw primitives go to the current host window's draw
+ * list.
+ *
+ * Added in host services version 5: `distimgui_host_services::ui` points to this table.
+ */
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+#define DISTIMGUI_UI_TUNNEL_VERSION 1u
+
+    /* Mirror of the host's current frame state that Dear ImGui widgets read directly from ImGuiIO,
+     * ImGuiStyle, ImFont, ImGuiWindow and ImGuiContext. Filled by get_frame_state(). */
+    typedef struct distimgui_ui_frame_state
+    {
+        uint32_t struct_size;
+        /* ImGuiIO */
+        int32_t config_input_text_cursor_blink;
+        int32_t config_macosx_behaviors;
+        float delta_time;
+        float mouse_double_click_time;
+        int32_t want_capture_mouse;
+        /* ImGuiStyle fields read by widgets */
+        float style_alpha;
+        float style_child_border_size;
+        float style_font_scale_dpi;
+        float style_input_text_cursor_size;
+        float style_item_spacing[2];
+        float style_window_padding[2];
+        float style_frame_padding[2];
+        float style_scrollbar_size;
+        /* font and metrics */
+        float font_size;
+        float text_line_height;
+        float text_line_height_with_spacing;
+        float frame_height;
+        float frame_height_with_spacing;
+        uint32_t ellipsis_char;
+        /* current window */
+        float window_inner_min[2];
+        float window_inner_max[2];
+        int32_t window_scrollbar_x;
+        int32_t window_scrollbar_y;
+        uint32_t viewport_id;
+        int32_t nav_cursor_visible;
+        /* current draw list clip rect */
+        float clip_rect[4];
+        /* UTF-8 characters queued this frame (io.InputQueueCharacters) */
+        uint32_t text_length;
+        char text[256];
+    } distimgui_ui_frame_state;
+
+    typedef struct distimgui_ui_tunnel
+    {
+        uint32_t struct_size;
+        uint32_t version;
+
+        /* --- frame state --- */
+        void (*get_frame_state)(void* user, distimgui_ui_frame_state* out);
+        /* Called after the widget ran: applies io.WantCaptureMouse back to the host. */
+        void (*set_want_capture_mouse)(void* user, int32_t want);
+
+        /* --- child windows, popups, tooltips, disabled blocks --- */
+        int32_t (*begin_child)(void* user, const char* title, float width, float height, int32_t child_flags, int32_t window_flags);
+        void (*end_child)(void* user);
+        void (*begin_disabled)(void* user, int32_t disabled);
+        void (*end_disabled)(void* user);
+        int32_t (*begin_popup)(void* user, const char* id, int32_t flags);
+        void (*end_popup)(void* user);
+        int32_t (*begin_tooltip)(void* user);
+        void (*end_tooltip)(void* user);
+        void (*close_current_popup)(void* user);
+        void (*open_popup)(void* user, const char* id, int32_t flags);
+        int32_t (*is_popup_open)(void* user, const char* id, int32_t flags);
+
+        /* --- widgets --- */
+        int32_t (*button)(void* user, const char* label, float width, float height);
+        int32_t (*invisible_button)(void* user, const char* label, float width, float height, int32_t flags);
+        /* callback is an int(*)(ImGuiInputTextCallbackData*) from the plugin, user_data its context. */
+        int32_t (*input_text)(void* user, const char* label, char* buf, uint32_t buf_size, int32_t flags, void* callback, void* user_data);
+        void (*text_unformatted)(void* user, const char* text, const char* text_end);
+
+        /* --- layout and window setup --- */
+        void (*same_line)(void* user, float offset_from_start_x, float spacing);
+        void (*set_next_item_width)(void* user, float width);
+        void (*set_next_window_content_size)(void* user, float width, float height);
+        void (*set_next_window_pos)(void* user, float x, float y, int32_t cond, float pivot_x, float pivot_y);
+        void (*set_next_window_size)(void* user, float width, float height, int32_t cond);
+        void (*set_next_window_focus)(void* user);
+        void (*set_next_window_bg_alpha)(void* user, float alpha);
+        void (*set_scroll_here_y)(void* user, float center_y_ratio);
+        void (*set_scroll_x)(void* user, float value);
+        void (*set_scroll_y)(void* user, float value);
+        void (*set_cursor_screen_pos)(void* user, float x, float y);
+        void (*set_keyboard_focus_here)(void* user, int32_t offset);
+        void (*set_window_focus)(void* user, const char* name);
+        void (*set_mouse_cursor)(void* user, int32_t cursor);
+        void (*set_next_frame_want_capture_keyboard)(void* user, int32_t want);
+        void (*bring_current_window_to_front)(void* user);
+
+        /* --- queries --- */
+        void (*get_content_region_avail)(void* user, float* width, float* height);
+        void (*get_cursor_screen_pos)(void* user, float* x, float* y);
+        float (*get_scroll_x)(void* user);
+        float (*get_scroll_y)(void* user);
+        float (*get_scroll_max_y)(void* user);
+        void (*get_window_pos)(void* user, float* x, float* y);
+        void (*get_window_size)(void* user, float* width, float* height);
+        float (*get_window_width)(void* user);
+        float (*get_frame_height)(void* user);
+        float (*get_frame_height_with_spacing)(void* user);
+        float (*get_text_line_height_with_spacing)(void* user);
+        float (*get_font_size)(void* user);
+        double (*get_time)(void* user);
+        void (*get_window_scrollbar_rect)(void* user, int32_t axis, float* x0, float* y0, float* x1, float* y1);
+        void (*calc_text_size)(
+            void* user, const char* text, const char* text_end, int32_t hide_text_after_double_hash, float wrap_width, float* width, float* height);
+        uint32_t (*get_color_u32_idx)(void* user, int32_t idx, float alpha_mul);
+        uint32_t (*get_color_u32_col)(void* user, uint32_t col, float alpha_mul);
+        void (*push_style_color_vec4)(void* user, int32_t idx, float r, float g, float b, float a);
+        void (*push_style_color_u32)(void* user, int32_t idx, uint32_t col);
+        void (*pop_style_color)(void* user, int32_t count);
+        void (*push_style_var_vec2)(void* user, int32_t idx, float x, float y);
+        void (*pop_style_var)(void* user, int32_t count);
+        void (*push_id)(void* user, int32_t id);
+        void (*pop_id)(void* user);
+
+        /* --- input queries --- */
+        int32_t (*is_item_clicked)(void* user, int32_t button);
+        int32_t (*is_item_deactivated)(void* user);
+        int32_t (*is_item_visible)(void* user);
+        int32_t (*is_window_appearing)(void* user);
+        int32_t (*is_window_focused)(void* user, int32_t flags);
+        int32_t (*is_window_hovered)(void* user, int32_t flags);
+        int32_t (*is_mouse_clicked)(void* user, int32_t button, int32_t repeat);
+        int32_t (*is_mouse_double_clicked)(void* user, int32_t button);
+        int32_t (*is_mouse_down)(void* user, int32_t button);
+        int32_t (*is_mouse_released)(void* user, int32_t button);
+        int32_t (*is_mouse_dragging)(void* user, int32_t button, float lock_threshold);
+        void (*get_mouse_drag_delta)(void* user, int32_t button, float lock_threshold, float* dx, float* dy);
+        void (*reset_mouse_drag_delta)(void* user, int32_t button);
+        int32_t (*is_mouse_hovering_rect)(void* user, float x0, float y0, float x1, float y1, int32_t clip);
+        void (*get_mouse_pos)(void* user, float* x, float* y);
+        int32_t (*is_key_down)(void* user, int32_t key);
+        int32_t (*is_key_pressed)(void* user, int32_t key, int32_t repeat);
+        int32_t (*is_key_chord_pressed)(void* user, int32_t key_chord);
+        int32_t (*shortcut)(void* user, int32_t key_chord, int32_t flags);
+
+        /* --- draw list of the current host window --- */
+        void (*draw_rect_filled)(void* user, float x0, float y0, float x1, float y1, uint32_t col, float rounding, int32_t flags);
+        void (*draw_rect)(void* user, float x0, float y0, float x1, float y1, uint32_t col, float rounding, float thickness, int32_t flags);
+        void (*draw_line)(void* user, float x0, float y0, float x1, float y1, uint32_t col, float thickness, int32_t flags);
+        void (*draw_circle)(void* user, float cx, float cy, float radius, uint32_t col, int32_t segments, float thickness);
+        void (*draw_circle_filled)(void* user, float cx, float cy, float radius, uint32_t col, int32_t segments);
+        void (*draw_triangle)(void* user, float x1, float y1, float x2, float y2, float x3, float y3, uint32_t col, float thickness, int32_t flags);
+        void (*draw_text)(void* user, float x, float y, uint32_t col, const char* text, const char* text_end);
+        void (*draw_glyph)(void* user, float x, float y, float font_size, uint32_t col, uint32_t codepoint);
+        void (*push_clip_rect)(void* user, float x0, float y0, float x1, float y1, int32_t intersect_with_current);
+        void (*pop_clip_rect)(void* user);
+    } distimgui_ui_tunnel;
+
+    /* The single UI tunnel table. Valid for the lifetime of the process. */
+    const distimgui_ui_tunnel* distimgui_host_ui_tunnel(void);
+
+#ifdef __cplusplus
+}
+#endif

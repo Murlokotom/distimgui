@@ -1,7 +1,7 @@
 # dist_imgui_host_services: implements the host side of the isolated plugin contract (ADR 0018).
 # It is linked into the application, not into plugins: it wraps Dear ImGui and the tunnel registry
 # behind the C table declared in include/host/distimgui_host.h.
-add_library(dist_imgui_host_services STATIC host_services.cpp)
+add_library(dist_imgui_host_services STATIC host_services.cpp ui_tunnel.cpp)
 
 target_include_directories(dist_imgui_host_services
     PUBLIC "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"

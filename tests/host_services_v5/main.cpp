@@ -1,4 +1,4 @@
-﻿// Host services version 4: input snapshot, clipboard and mesh drawing.
+﻿// Host services version 5: input snapshot, clipboard, mesh drawing and the UI tunnel.
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -6,6 +6,7 @@
 #include "dist/distimgui_renderer_null.h"
 #include "host/distimgui_host.h"
 #include "host/distimgui_host_services.h"
+#include "host/distimgui_ui_tunnel.h"
 #include "renderer/distimgui_renderer_caps.h"
 
 #include <cstdio>
@@ -59,7 +60,8 @@ int main()
     CHECK(distimgui_renderer_caps(&caps) == 0, "null renderer caps");
     distimgui_host_services_set_render_caps(&caps);
     const distimgui_host_services* services = distimgui_host_services_instance();
-    CHECK(services->version == 4u, "services version 4");
+    CHECK(services->version == 5u, "services version 5");
+    CHECK(services->ui != nullptr && services->ui->struct_size == sizeof(distimgui_ui_tunnel), "UI tunnel attached");
     CHECK(services->io_get_state != nullptr && services->draw_mesh != nullptr && services->io_get_clipboard != nullptr &&
               services->io_set_clipboard != nullptr,
           "version 4 entries are present");
@@ -144,9 +146,9 @@ int main()
 
     if (g_failures != 0)
     {
-        std::fprintf(stderr, "host services v4: %d failure(s)\n", g_failures);
+        std::fprintf(stderr, "host services v5: %d failure(s)\n", g_failures);
         return 1;
     }
-    std::printf("host services v4: ok\n");
+    std::printf("host services v5: ok\n");
     return 0;
 }

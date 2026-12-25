@@ -4,6 +4,7 @@
 #include "host/distimgui_draw_data.h"
 #include "host/distimgui_host.h"
 #include "host/distimgui_host_services.h"
+#include "host/distimgui_ui_tunnel.h"
 #include "tunnel/distimgui_tunnel.h"
 
 #include <cstdio>
@@ -18,6 +19,8 @@
  * ImGui type; it receives opaque ids and plain numbers, and the host keeps ownership of everything
  * that lives in the ImGui heap.
  */
+
+extern "C" const distimgui_ui_tunnel* distimgui_host_ui_tunnel(void);
 
 namespace
 {
@@ -949,6 +952,7 @@ const distimgui_host_services g_services = {
     &HostIoGetClipboard,
     &HostIoSetClipboard,
     &HostDrawMesh,
+    distimgui_host_ui_tunnel(),
 };
 }  // namespace
 

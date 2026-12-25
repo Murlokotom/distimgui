@@ -547,6 +547,7 @@ const distimgui_host_services g_services = {
     nullptr,
     nullptr,
     nullptr,
+    nullptr, /* ui: the UI tunnel is not proxied over the broker yet */
 };
 
 /* Rebuild the C frame mirror from the serialized frame block and present it. */

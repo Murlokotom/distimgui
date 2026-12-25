@@ -201,7 +201,7 @@ WSL2 distribution.
 
 | Step | Deliverable | Status |
 |---|---|---|
-| 0.3-A | host services v4: input snapshot (`io_get_state`), clipboard (`io_get_clipboard`/`io_set_clipboard`), mesh drawing (`draw_mesh`); append-only loader compatibility; `tests/host_services_v4` | done |
+| 0.3-A | host services v4: input snapshot (`io_get_state`), clipboard (`io_get_clipboard`/`io_set_clipboard`), mesh drawing (`draw_mesh`); v5: UI tunnel (`distimgui_ui_tunnel`, `host->ui`); append-only loader compatibility; `tests/host_services_v5` | done |
 | 0.3-B | CMake build organisation rework (module/target structure, presets, install layout) | planned |
 | 0.3-C | build documentation: a maximally detailed reference of the CMake organisation, targets, presets, variants and install layout | planned |
 | 0.3-D | out-of-tree `DistImGuiColorTextEdit` plugin in its own repository (first real test of isolated plugins with a complex third-party widget) | in progress (outside this repository) |

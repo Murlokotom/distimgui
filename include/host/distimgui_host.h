@@ -31,9 +31,11 @@ extern "C"
 {
 #endif
 
-/* Version of the table below. Bump on any change to an existing field's meaning or signature; new
- * fields are appended and covered by struct_size. */
-#define DISTIMGUI_HOST_SERVICES_VERSION 4u
+    /* Version of the table below. Bump on any change to an existing field's meaning or signature; new
+     * fields are appended and covered by struct_size. Version 5 appends `ui`, the UI tunnel for
+     * third-party widget plugins (host/distimgui_ui_tunnel.h). */
+    struct distimgui_ui_tunnel;
+#define DISTIMGUI_HOST_SERVICES_VERSION 5u
 
     typedef struct distimgui_texture_desc
     {
@@ -201,6 +203,12 @@ extern "C"
                              uint32_t index_count,
                              distimgui_texture_id texture,
                              const float clip_rect[4]);
+
+        /* ------------------------------------------------------------------ services version 5 */
+
+        /* UI tunnel: runs the Dear ImGui operations of a third-party widget plugin on the host's
+         * context (host/distimgui_ui_tunnel.h). Null in a host without version 5. */
+        const struct distimgui_ui_tunnel* ui;
     } distimgui_host_services;
 
 #ifdef __cplusplus

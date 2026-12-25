@@ -132,6 +132,7 @@ a key press (frames 40/42) and text input (frame 60). Every event goes through
 | `broker_display` | an isolated display plugin runs in the broker process; the host (no GLFW/OpenGL link) gets input and presents frames through shared memory; after the broker is killed and restarted the fresh renderer receives every texture again | every commit (Windows) |
 | `host_services_v5` | input snapshot (`io_get_state`), clipboard round-trip, `draw_mesh` appending a textured quad, and the UI tunnel table (version 4) attached at services version 5 (added for the out-of-tree widget plugins) | every commit |
 | `broker_crash` | killing the broker makes the pending call return `DISTIMGUI_BROKER_STATUS_DEAD` at once; restart brings up a fresh process that draws the same gauge; an in/out integer argument is written back | every commit (Windows) |
+| `broker_helper` | the optional C++ broker helper (`include/sdk/distimgui_broker_client.hpp`) drives `Gauge` and `Bump` through `Session`/`Call` (value, in/out and C++20 `std::span` arguments), reports unknown functions and invalid calls as statuses, restarts the broker and stops it via RAII; the same header also compiles as C++17 | every commit (Windows) |
 | `golden_*` | strict hash vs baseline | every commit |
 | `parity` | all variants of one toolchain produce identical hashes | from S6 |
 | `negative` | wrong ABI hash → refusal with a clear error | loaders (V2, V4, V5) |

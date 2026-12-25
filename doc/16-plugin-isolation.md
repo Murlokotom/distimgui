@@ -352,6 +352,35 @@ metrics, state storage, tables, tabs, combos, polygons/ellipses, text with an ex
 Each call is one synchronous round trip (about 0.5 s per frame in the debug build for the node
 editor); batching the draw commands is the next optimisation.
 
+**C++ broker helper** (`include/sdk/distimgui_broker_client.hpp`, header-only, C++17 and C++20):
+hosts that talk to a plugin in the broker process without including the plugin's own header can use
+`distimgui::broker::Session` (RAII around `distimgui_broker_start`/`stop`/`restart`, display
+`begin_frame`/`present`) and `distimgui::broker::Call` instead of assembling `distimgui_arg[]`
+arrays by hand:
+
+```cpp
+#include "sdk/distimgui_broker_client.hpp"
+
+distimgui::broker::Session session = distimgui::broker::Session::start_widget(broker_exe, plugin_dll, &caps, &reason);
+auto call = session.call("acme", "Gauge", "gauge", value, size, color);
+if (call.exec() == 0)
+{
+    int clicked = call.result();
+}
+int counter = 41;
+session.call("acme", "Bump", counter).exec();  // counter == 42 (in/out argument written back)
+```
+
+`Call` accepts INT, BOOL, FLOAT and DOUBLE values or non-const lvalue references (in/out, written
+back on success), STR strings (up to 127 bytes, copied by value), VEC2/VEC4 from values, arrays or
+(C++20) `std::span`, FLOATS (up to 4 values) and a raw `distimgui_arg` escape hatch. The argument
+count is limited to `DISTIMGUI_BROKER_MAX_ARGS` (16). `exec()` returns the broker call status and
+`status_text()`/`describe_status()` map `0`, `DISTIMGUI_BROKER_STATUS_DEAD`,
+`DISTIMGUI_BROKER_STATUS_TIMEOUT` and `DISTIMGUI_CALL_*` to text. The helper is header-only: it is
+installed with the rest of `include/` and compiled only when a host includes it (the test target is
+built as C++20 and an object target compiles the same header as C++17). `tests/broker_helper` uses it
+against the gauge plugin (`Gauge`, `Bump`, error statuses, restart).
+
 ## 10. Status and what remains
 
 Done (0.2, stages A+B+C+D): host services table v2 (memory, log, tunnel, capabilities, widget host,

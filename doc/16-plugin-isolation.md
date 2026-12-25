@@ -42,7 +42,7 @@ Normative decision: [ADR 0018](decisions/0018-isolated-plugins.md).
 | input (v2) | `io_add_mouse_pos`, `io_add_mouse_button`, `io_add_mouse_wheel`, `io_add_key`, `key_from_name`, `io_add_input_chars`, `io_set_display_size`, `textures_processed` |
 | frame scale (v3) | `io_set_framebuffer_scale` — logical `DisplaySize` times the scale gives the framebuffer size (fractional DPI) |
 | own-UI plugins (v4) | `io_get_state` (snapshot: focus, display size and scale, time, mouse, buttons, wheel, 256 key-down flags from `ImGuiKey_NamedKey_BEGIN`, queued UTF-8 text), `io_get_clipboard`, `io_set_clipboard`, `draw_mesh` (appends a triangle mesh with a host texture and clip rect to the current host draw list; 16-bit-indexed hosts have room for 65535 relative vertices) |
-| UI tunnel (v5) | `host->ui` points to `distimgui_ui_tunnel` (`include/host/distimgui_ui_tunnel.h`, version 1): frame-state snapshot for widgets that read `ImGuiIO`/`ImGuiStyle`/`ImFont`/`ImGuiWindow` fields, child windows, popups, tooltips, buttons, `InputText`, layout/window setup calls, input queries and draw-list primitives. Every call runs on the host's own Dear ImGui context and current window during the host's frame. A third-party widget plugin compiles the unmodified widget source against Dear ImGui headers for types and enums only and implements its `ImGui::` calls through this table; no Dear ImGui source is compiled into the plugin |
+| UI tunnel (v5) | `host->ui` points to `distimgui_ui_tunnel` (`include/host/distimgui_ui_tunnel.h`, version 2): frame-state snapshot for widgets that read `ImGuiIO`/`ImGuiStyle`/`ImFont`/`ImGuiWindow` fields (version 2 adds mouse clicked/released/positions, window IDs and geometry), child windows, popups, tooltips, menus, `Begin`/`End` windows, buttons, `InputText`, `ColorPicker4`, text, layout/window setup calls, input queries and draw-list primitives including polylines and channels (version 2), push/pop font size and a full `ImGuiStyle` copy. Every call runs on the host's own Dear ImGui context during the host's frame. A third-party widget plugin compiles the unmodified widget source against Dear ImGui headers for types and enums only and implements its `ImGui::` calls through this table; no Dear ImGui source is compiled into the plugin |
 
 The host side lives in `src/host_services` (`dist_imgui_host_services`): it wraps Dear ImGui and the
 tunnel registry. The capabilities record itself is declared in `include/dist/distimgui_render_caps.h`;
@@ -349,13 +349,15 @@ plugins over shared memory, crash detection and restart, in/out write-back (`tes
 `tests/broker_display`, `tests/broker_crash`).
 
 Done (0.3 groundwork): host services version 4 - input snapshot, clipboard and mesh drawing - and
-version 5 - the UI tunnel (`host->ui`, `distimgui_ui_tunnel`), tested by `tests/host_services_v5`.
-They were added for the out-of-tree `DistImGuiColorTextEdit` plugin (separate repository), which
-compiles the unmodified ImGuiColorTextEdit source against the host's Dear ImGui headers for types
-only and implements the `ImGui::` calls it uses through the UI tunnel: no Dear ImGui source is
-compiled into the plugin, and all drawing, input, popups and layout execute on the host's own Dear
-ImGui context. That plugin is the first exercise of the isolated contract with a third-party widget
-that needs a real ImGui context.
+version 5 - the UI tunnel (`host->ui`, `distimgui_ui_tunnel`, version 2), tested by
+`tests/host_services_v5`. They were added for out-of-tree widget plugins (separate repositories):
+`DistImGuiColorTextEdit` and `DistVisualNodeSystem` compile their unmodified third-party sources
+against the host's Dear ImGui headers for types only and implement the `ImGui::` calls they use
+through the UI tunnel: no Dear ImGui source is compiled into the plugin, and all drawing, input,
+popups, menus and layout execute on the host's own Dear ImGui context. UI tunnel version 2 appends
+the Dear ImGui calls VisualNodeSystem needs (mouse/window snapshot details, Begin/End, menus,
+popups, Image/ImageButton, ColorPicker4, font size stack, full style copy, polylines, draw
+channels).
 
 Not planned for 0.2: OS sandboxing (job objects / AppContainer / seccomp), a standalone renderer
 plugin over IPC, in/out string arguments.

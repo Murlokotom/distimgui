@@ -25,7 +25,7 @@ extern "C"
 {
 #endif
 
-#define DISTIMGUI_UI_TUNNEL_VERSION 1u
+#define DISTIMGUI_UI_TUNNEL_VERSION 2u
 
     /* Mirror of the host's current frame state that Dear ImGui widgets read directly from ImGuiIO,
      * ImGuiStyle, ImFont, ImGuiWindow and ImGuiContext. Filled by get_frame_state(). */
@@ -66,6 +66,18 @@ extern "C"
         /* UTF-8 characters queued this frame (io.InputQueueCharacters) */
         uint32_t text_length;
         char text[256];
+        /* added in UI tunnel version 2 */
+        float mouse_pos[2];
+        float mouse_delta[2];
+        float mouse_wheel;
+        int32_t mouse_clicked[3];
+        int32_t mouse_released[3];
+        float mouse_clicked_pos[3][2];
+        int32_t want_text_input;
+        uint32_t window_id;
+        uint32_t hovered_window_id;
+        float window_pos[2];
+        float window_size[2];
     } distimgui_ui_frame_state;
 
     typedef struct distimgui_ui_tunnel
@@ -175,6 +187,49 @@ extern "C"
         void (*draw_glyph)(void* user, float x, float y, float font_size, uint32_t col, uint32_t codepoint);
         void (*push_clip_rect)(void* user, float x0, float y0, float x1, float y1, int32_t intersect_with_current);
         void (*pop_clip_rect)(void* user);
+
+        /* --- added in UI tunnel version 2: more windows, menus, widgets, fonts, style, paths --- */
+        int32_t (*begin_window)(void* user, const char* name, int32_t flags);
+        void (*end_window)(void* user);
+        int32_t (*begin_popup_modal)(void* user, const char* name, void* p_open, int32_t flags);
+        int32_t (*begin_menu)(void* user, const char* label);
+        void (*end_menu)(void* user);
+        /* selected is an int32 in/out (null for a plain item); enabled 0/1. */
+        int32_t (*menu_item)(void* user, const char* label, const char* shortcut, int32_t* selected, int32_t enabled);
+        void (*separator)(void* user);
+        void (*spacing)(void* user);
+        void (*dummy)(void* user, float width, float height);
+        void (*set_cursor_pos_x)(void* user, float local_x);
+        void (*set_item_default_focus)(void* user);
+        int32_t (*is_item_hovered)(void* user, int32_t flags);
+        int32_t (*is_item_focused)(void* user);
+        int32_t (*is_any_item_active)(void* user);
+        uint32_t (*get_hovered_id)(void* user);
+        uint32_t (*get_id)(void* user, const char* str);
+        void (*set_focus_id)(void* user, uint32_t id);
+        void (*set_key_owner)(void* user, int32_t key, uint32_t owner_id, int32_t flags);
+        int32_t (*color_picker4)(void* user, const char* label, float col[4], int32_t flags, const float* ref_col);
+        void (*image)(void* user, uint64_t texture_id, float width, float height, float u0, float v0, float u1, float v1);
+        int32_t (*image_button)(void* user,
+                                const char* label,
+                                uint64_t texture_id,
+                                float width,
+                                float height,
+                                float u0,
+                                float v0,
+                                float u1,
+                                float v1,
+                                const float bg_col[4],
+                                const float tint_col[4]);
+        void (*push_font)(void* user, float font_size);
+        void (*pop_font)(void* user);
+        /* Copies the host ImGuiStyle into out_style (up to size bytes). */
+        void (*get_style)(void* user, void* out_style, uint32_t size);
+        /* xy is an array of count pairs (x, y). */
+        void (*draw_polyline)(void* user, const float* xy, int32_t count, uint32_t col, float thickness, int32_t flags);
+        void (*draw_channels_split)(void* user, int32_t count);
+        void (*draw_channels_set_current)(void* user, int32_t channel);
+        void (*draw_channels_merge)(void* user);
     } distimgui_ui_tunnel;
 
     /* The single UI tunnel table. Valid for the lifetime of the process. */

@@ -120,6 +120,29 @@ void UiGetFrameState(void* /*user*/, distimgui_ui_frame_state* out)
     }
     out->text_length = at;
     out->text[at] = '\0';
+
+    out->mouse_pos[0] = io.MousePos.x;
+    out->mouse_pos[1] = io.MousePos.y;
+    out->mouse_delta[0] = io.MouseDelta.x;
+    out->mouse_delta[1] = io.MouseDelta.y;
+    out->mouse_wheel = io.MouseWheel;
+    for (int button = 0; button < 3; button++)
+    {
+        out->mouse_clicked[button] = io.MouseClicked[button] ? 1 : 0;
+        out->mouse_released[button] = io.MouseReleased[button] ? 1 : 0;
+        out->mouse_clicked_pos[button][0] = io.MouseClickedPos[button].x;
+        out->mouse_clicked_pos[button][1] = io.MouseClickedPos[button].y;
+    }
+    out->want_text_input = io.WantTextInput ? 1 : 0;
+    if (window != nullptr)
+    {
+        out->window_id = static_cast<uint32_t>(window->ID);
+        out->window_pos[0] = window->Pos.x;
+        out->window_pos[1] = window->Pos.y;
+        out->window_size[0] = window->Size.x;
+        out->window_size[1] = window->Size.y;
+    }
+    out->hovered_window_id = g.HoveredWindow != nullptr ? static_cast<uint32_t>(g.HoveredWindow->ID) : 0u;
 }
 
 void UiSetWantCaptureMouse(void* /*user*/, int32_t want)
@@ -783,6 +806,251 @@ void UiPopClipRect(void* /*user*/)
     }
 }
 
+/* ------------------------------------------------------------------ UI tunnel version 2 */
+
+int32_t UiBeginWindow(void* /*user*/, const char* name, int32_t flags)
+{
+    return Context() != nullptr && ImGui::Begin(name, nullptr, static_cast<ImGuiWindowFlags>(flags)) ? 1 : 0;
+}
+
+void UiEndWindow(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::End();
+    }
+}
+
+int32_t UiBeginPopupModal(void* /*user*/, const char* name, void* p_open, int32_t flags)
+{
+    return Context() != nullptr && ImGui::BeginPopupModal(name, static_cast<bool*>(p_open), static_cast<ImGuiWindowFlags>(flags)) ? 1 : 0;
+}
+
+int32_t UiBeginMenu(void* /*user*/, const char* label)
+{
+    return Context() != nullptr && ImGui::BeginMenu(label) ? 1 : 0;
+}
+
+void UiEndMenu(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::EndMenu();
+    }
+}
+
+int32_t UiMenuItem(void* /*user*/, const char* label, const char* shortcut, int32_t* selected, int32_t enabled)
+{
+    if (Context() == nullptr)
+    {
+        return 0;
+    }
+    if (selected != nullptr)
+    {
+        bool value = *selected != 0;
+        const bool clicked = ImGui::MenuItem(label, shortcut, &value, enabled != 0);
+        *selected = value ? 1 : 0;
+        return clicked ? 1 : 0;
+    }
+    return ImGui::MenuItem(label, shortcut, false, enabled != 0) ? 1 : 0;
+}
+
+void UiSeparator(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::Separator();
+    }
+}
+
+void UiSpacing(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::Spacing();
+    }
+}
+
+void UiDummy(void* /*user*/, float width, float height)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::Dummy(ImVec2(width, height));
+    }
+}
+
+void UiSetCursorPosX(void* /*user*/, float local_x)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SetCursorPosX(local_x);
+    }
+}
+
+void UiSetItemDefaultFocus(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SetItemDefaultFocus();
+    }
+}
+
+int32_t UiIsItemHovered(void* /*user*/, int32_t flags)
+{
+    return Context() != nullptr && ImGui::IsItemHovered(flags) ? 1 : 0;
+}
+
+int32_t UiIsItemFocused(void* /*user*/)
+{
+    return Context() != nullptr && ImGui::IsItemFocused() ? 1 : 0;
+}
+
+int32_t UiIsAnyItemActive(void* /*user*/)
+{
+    return Context() != nullptr && ImGui::IsAnyItemActive() ? 1 : 0;
+}
+
+uint32_t UiGetHoveredID(void* /*user*/)
+{
+    return Context() != nullptr ? static_cast<uint32_t>(ImGui::GetHoveredID()) : 0u;
+}
+
+uint32_t UiGetID(void* /*user*/, const char* str)
+{
+    return Context() != nullptr ? static_cast<uint32_t>(ImGui::GetID(str)) : 0u;
+}
+
+void UiSetFocusID(void* /*user*/, uint32_t id)
+{
+    if (Context() != nullptr && ImGui::GetCurrentWindow() != nullptr)
+    {
+        ImGui::SetFocusID(static_cast<ImGuiID>(id), ImGui::GetCurrentWindow());
+    }
+}
+
+void UiSetKeyOwner(void* /*user*/, int32_t key, uint32_t owner_id, int32_t flags)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SetKeyOwner(static_cast<ImGuiKey>(key), static_cast<ImGuiID>(owner_id), static_cast<ImGuiInputFlags>(flags));
+    }
+}
+
+int32_t UiColorPicker4(void* /*user*/, const char* label, float col[4], int32_t flags, const float* ref_col)
+{
+    return Context() != nullptr && col != nullptr && ImGui::ColorPicker4(label, col, flags, ref_col) ? 1 : 0;
+}
+
+void UiImage(void* /*user*/, uint64_t texture_id, float width, float height, float u0, float v0, float u1, float v1)
+{
+    if (Context() == nullptr)
+    {
+        return;
+    }
+    if (texture_id == 0u)
+    {
+        ImGui::Dummy(ImVec2(width, height));
+        return;
+    }
+    ImGui::Image(ImTextureRef(static_cast<ImTextureID>(texture_id)), ImVec2(width, height), ImVec2(u0, v0), ImVec2(u1, v1));
+}
+
+int32_t UiImageButton(void* /*user*/,
+                      const char* label,
+                      uint64_t texture_id,
+                      float width,
+                      float height,
+                      float u0,
+                      float v0,
+                      float u1,
+                      float v1,
+                      const float bg_col[4],
+                      const float tint_col[4])
+{
+    if (Context() == nullptr)
+    {
+        return 0;
+    }
+    const ImVec4 bg = bg_col != nullptr ? ImVec4(bg_col[0], bg_col[1], bg_col[2], bg_col[3]) : ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    const ImVec4 tint = tint_col != nullptr ? ImVec4(tint_col[0], tint_col[1], tint_col[2], tint_col[3]) : ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+    if (texture_id == 0u)
+    {
+        const ImVec2 padding = ImGui::GetStyle().FramePadding;
+        return ImGui::Button(label, ImVec2(width + padding.x * 2.0f, height + padding.y * 2.0f)) ? 1 : 0;
+    }
+    return ImGui::ImageButton(
+               label, ImTextureRef(static_cast<ImTextureID>(texture_id)), ImVec2(width, height), ImVec2(u0, v0), ImVec2(u1, v1), bg, tint)
+             ? 1
+             : 0;
+}
+
+void UiPushFont(void* /*user*/, float font_size)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::PushFont(nullptr, font_size);
+    }
+}
+
+void UiPopFont(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::PopFont();
+    }
+}
+
+void UiGetStyle(void* /*user*/, void* out_style, uint32_t size)
+{
+    if (Context() == nullptr || out_style == nullptr || size == 0u)
+    {
+        return;
+    }
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const uint32_t copy = size < static_cast<uint32_t>(sizeof(ImGuiStyle)) ? size : static_cast<uint32_t>(sizeof(ImGuiStyle));
+    std::memcpy(out_style, &style, copy);
+}
+
+void UiDrawPolyline(void* /*user*/, const float* xy, int32_t count, uint32_t col, float thickness, int32_t flags)
+{
+    ImDrawList* draw = CurrentDrawList();
+    if (draw == nullptr || xy == nullptr || count <= 0)
+    {
+        return;
+    }
+    ImVector<ImVec2> points;
+    points.resize(count);
+    for (int32_t i = 0; i < count; i++)
+    {
+        points[i] = ImVec2(xy[i * 2], xy[i * 2 + 1]);
+    }
+    draw->AddPolyline(points.Data, count, col, thickness, static_cast<ImDrawFlags>(flags));
+}
+
+void UiDrawChannelsSplit(void* /*user*/, int32_t count)
+{
+    if (ImDrawList* draw = CurrentDrawList())
+    {
+        draw->ChannelsSplit(count);
+    }
+}
+
+void UiDrawChannelsSetCurrent(void* /*user*/, int32_t channel)
+{
+    if (ImDrawList* draw = CurrentDrawList())
+    {
+        draw->ChannelsSetCurrent(channel);
+    }
+}
+
+void UiDrawChannelsMerge(void* /*user*/)
+{
+    if (ImDrawList* draw = CurrentDrawList())
+    {
+        draw->ChannelsMerge();
+    }
+}
+
 const distimgui_ui_tunnel g_ui_tunnel = {
     sizeof(distimgui_ui_tunnel),
     DISTIMGUI_UI_TUNNEL_VERSION,
@@ -872,6 +1140,34 @@ const distimgui_ui_tunnel g_ui_tunnel = {
     &UiDrawGlyph,
     &UiPushClipRect,
     &UiPopClipRect,
+    &UiBeginWindow,
+    &UiEndWindow,
+    &UiBeginPopupModal,
+    &UiBeginMenu,
+    &UiEndMenu,
+    &UiMenuItem,
+    &UiSeparator,
+    &UiSpacing,
+    &UiDummy,
+    &UiSetCursorPosX,
+    &UiSetItemDefaultFocus,
+    &UiIsItemHovered,
+    &UiIsItemFocused,
+    &UiIsAnyItemActive,
+    &UiGetHoveredID,
+    &UiGetID,
+    &UiSetFocusID,
+    &UiSetKeyOwner,
+    &UiColorPicker4,
+    &UiImage,
+    &UiImageButton,
+    &UiPushFont,
+    &UiPopFont,
+    &UiGetStyle,
+    &UiDrawPolyline,
+    &UiDrawChannelsSplit,
+    &UiDrawChannelsSetCurrent,
+    &UiDrawChannelsMerge,
 };
 }  // namespace
 

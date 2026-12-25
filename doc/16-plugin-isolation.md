@@ -251,7 +251,36 @@ services, that the plugin reports textures processed (frame 1 carries no updates
 plugin imports no host library. The same plugin compiled by clang++ passes the same test in the
 GCC-built host.
 
-## 9. Status and what remains
+## 9. Process isolation (stage E, designed, not started)
+
+The C ABI boundary protects the host from incompatible compilers and allocators, but a plugin still
+runs inside the host process: a crash or a wild write takes the host down, and the plugin can read
+the host's memory. If an untrusted or unstable plugin is ever required, the next step is a separate
+process:
+
+- **Broker executable** `distimgui_plugin_host.exe` loads the plugin (same isolated contracts as
+  A–D) and exposes the same export descriptors to the main process. The main process opens the
+  broker exactly as it opens a plugin today; the loader does not know the difference.
+- **Transport:** two shared-memory ring buffers with versioned headers
+  (`distimgui_ipc_header { magic, version, sizes, offsets, capabilities }`), one for host→plugin
+  calls and input events, one for plugin→host results and draw commands, plus a control channel for
+  lifecycle. Records are fixed-size PODs with offsets instead of pointers; strings are length-prefixed
+  UTF-8; textures travel as shared pixel blobs referenced through a handle table.
+- **Frame protocol:** the host writes call records (module, function, typed slots) and input events;
+  the broker executes them against a shim that forwards the host services, and emits draw commands
+  (the same commands as the C frame mirror) back. The host replays them into its own draw list, so
+  the rendered result stays comparable by the existing golden hashes.
+- **Failure handling:** a heartbeat and ring timeouts; when the broker dies or stalls, the host marks
+  the plugin disabled with a reason and keeps rendering — the same state machine as an unsupported
+  plugin.
+- **What it is not:** a security sandbox. Process isolation protects against crashes and accidental
+  corruption; restricting what the plugin may do (files, network) needs OS mechanisms (job objects,
+  AppContainer, seccomp) on top.
+
+Staging: E-1 broker + widget calls over shared memory (the gauge plugin drawn through IPC with the
+same hash); E-2 renderer and display over IPC; E-3 crash/restart tests and optional sandboxing.
+
+## 10. Status and what remains
 
 Done (0.2, stages A+B+C+D): host services table v2 (memory, log, tunnel, capabilities, widget host,
 draw list, textures, input), plugin descriptor and JSON manifest, loader support, isolated widget
@@ -261,4 +290,4 @@ renderer plugin with pixel parity, and the isolated GLFW+GL3 display plugin with
 
 Planned:
 
-- **E** — process isolation, if an untrusted plugin is ever required.
+- **E** — process isolation: designed in section 9, not started.

@@ -192,7 +192,7 @@ WSL2 distribution.
 | 0.2-C-1 | C mirror of the frame (`distimgui_draw_data`), renderer plugin contract, record renderer digest parity | done |
 | 0.2-C-2 | isolated GL3 renderer plugin (no ImGui header, own GL loader/shader, GCC and Clang builds): pixel parity with the in-tree renderer (`59e7389a`) | done |
 | 0.2-D | isolated display plugin: input services (v2) and the frame protocol `begin_frame`/`present`; GLFW+GL3 display plugin; host without GLFW/OpenGL drives it | done |
-| 0.2-E | process isolation for untrusted plugins | planned |
+| 0.2-E | process isolation for untrusted plugins: broker executable, shared-memory rings, heartbeat (doc/16 section 9) | designed, not started |
 | 0.2-F | manifest JSON reader (`sdk/distimgui_manifest.hpp`), `distimgui_renderer_caps()` in every renderer module, services v3 `io_set_framebuffer_scale` | done |
 
 ## Open decisions

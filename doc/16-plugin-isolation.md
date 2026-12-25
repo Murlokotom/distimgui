@@ -181,20 +181,36 @@ Dear ImGui header, digests the mirror and writes it to a file; the host computes
 from `ImDrawData` and the texture list. The digests are equal (`bfd30646`), including the first
 frame's font-atlas and user-texture pixel data.
 
-A real graphics backend (GL3) as an isolated renderer is the next step: it is an implementation of
-`render_draw_data` over the same mirror.
+### The GL3 renderer plugin
+
+`examples/plugin_isolated_renderer_gl3` is a real renderer: its own WGL entry-point loader, its own
+GLSL 150 shader pair and pipeline state, no Dear ImGui header and no host import. The host creates a
+GL context (a hidden GLFW window in the test), clears the target and hands it the mirror; the plugin
+uploads textures from the update list, sets scissor rectangles per command and draws.
+
+`tests/isolated_renderer_gl3` renders the same frame twice into the same window — once with the
+in-tree `imgui_renderer_gl3`, once with the isolated plugin loaded through `dist_imgui_loader` — and
+hashes the framebuffer:
+
+```
+framebuffer 320x240: in-tree 59e7389a plugin 59e7389a
+isolated gl3 renderer: ok
+```
+
+The frame contains text (font atlas), a button, a translucent rectangle (blending) and a user
+texture created through `texture_create`. The same plugin compiled by clang++ gives the same hash
+(`tools/check_foreign_plugin.cmake`). The application sets `ImGuiBackendFlags_RendererHasTextures`
+itself, because an isolated renderer cannot touch `ImGuiIO`.
 
 ## 8. Status and what remains
 
-Done (0.2, stages A+B+C-1): host services table, plugin descriptor and JSON manifest, loader
+Done (0.2, stages A+B+C): host services table, plugin descriptor and JSON manifest, loader
 support, isolated widget plugin example, capability negotiation with textures, C++ SDK, tests,
-foreign compiler check; the frame mirror, the renderer plugin contract and the record renderer
-parity test.
+foreign compiler check; the frame mirror, the renderer plugin contract, the record renderer parity
+test and the isolated GL3 renderer plugin with pixel parity.
 
 Planned:
 
-- **C-2** — an isolated GL3 renderer plugin drawing the same mirror, with pixel parity against the
-  in-tree renderer.
 - **D** — isolated display: input services in the table and a frame protocol
   (`begin_frame`/`present`) so a window+context plugin needs no Dear ImGui either.
 - **E** — process isolation, if an untrusted plugin is ever required.

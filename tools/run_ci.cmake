@@ -178,6 +178,7 @@ if(DISTIMGUI_CLANG)
             "-DBUILD_DIR=${SOURCE_DIR}/build/ci-foreign"
             "-DCXX=${DISTIMGUI_CLANG}"
             "-DHOST_TEST=${SOURCE_DIR}/build/mingw-debug/tests/isolated_plugin/isolated_plugin_test.exe"
+            "-DGL3_TEST=${SOURCE_DIR}/build/mingw-debug/tests/isolated_renderer_gl3/isolated_renderer_gl3_test.exe"
             "-DPYTHON=${DISTIMGUI_PYTHON}"
             -P "${SOURCE_DIR}/tools/check_foreign_plugin.cmake"
         RESULT_VARIABLE result)

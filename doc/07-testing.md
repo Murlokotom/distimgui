@@ -124,6 +124,8 @@ a key press (frames 40/42) and text input (frame 60). Every event goes through
 | `isolated_plugin_no_host_imports` | the plugin's import table names no host, distimgui or imgui library | every commit |
 | `isolated_renderer` | the C frame mirror handed to an isolated renderer digests identically to ImDrawData, texture pixels included | every commit |
 | `isolated_renderer_no_host_imports` | the renderer plugin's import table names no host library | every commit |
+| `isolated_renderer_gl3` | the isolated GL3 renderer plugin draws the same framebuffer as the in-tree GL3 renderer (`59e7389a`, hidden GLFW window) | every commit |
+| `isolated_renderer_gl3_no_host_imports` | the GL3 plugin's import table names no host library | every commit |
 | `golden_*` | strict hash vs baseline | every commit |
 | `parity` | all variants of one toolchain produce identical hashes | from S6 |
 | `negative` | wrong ABI hash → refusal with a clear error | loaders (V2, V4, V5) |

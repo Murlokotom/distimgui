@@ -46,4 +46,31 @@ if(NOT _code EQUAL 0)
     message(FATAL_ERROR "host test failed with the foreign plugin:\n${_out}")
 endif()
 
+# The isolated GL3 renderer plugin, same source, another compiler: pixel parity with the in-tree GL3
+# renderer built by GCC.
+if(GL3_TEST AND EXISTS "${GL3_TEST}")
+    set(_gl3 "${BUILD_DIR}/isolated_renderer_gl3_foreign.dll")
+    execute_process(
+        COMMAND "${CXX}" -std=c++20 -O1 -shared "-I${SOURCE_DIR}/include" "-o" "${_gl3}"
+            "${SOURCE_DIR}/examples/plugin_isolated_renderer_gl3/plugin.cpp"
+            -static-libgcc -static-libstdc++ "-Wl,--no-undefined" "-Wl,--export-all-symbols"
+            "-Wl,--enable-runtime-pseudo-reloc" -lopengl32
+        RESULT_VARIABLE _code OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+    if(NOT _code EQUAL 0)
+        message(FATAL_ERROR "foreign renderer plugin build failed:\n${_out}")
+    endif()
+    execute_process(
+        COMMAND "${PYTHON}" "${SOURCE_DIR}/tools/check_isolated.py" "--binary" "${_gl3}"
+            "--objdump" "${OBJDUMP}" "--forbid" imgui dist_imgui isolated_renderer_gl3_test
+        RESULT_VARIABLE _code OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+    if(NOT _code EQUAL 0)
+        message(FATAL_ERROR "foreign renderer plugin depends on the host:\n${_out}")
+    endif()
+    execute_process(COMMAND "${GL3_TEST}" "${_gl3}" RESULT_VARIABLE _code OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+    if(NOT _code EQUAL 0)
+        message(FATAL_ERROR "GL3 parity failed with the foreign renderer plugin:\n${_out}")
+    endif()
+    message(STATUS "foreign renderer plugin: pixel parity ok")
+endif()
+
 message(STATUS "foreign plugin: built with ${CXX}, loaded by the GCC host, parity ok")

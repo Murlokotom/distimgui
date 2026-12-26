@@ -216,7 +216,8 @@ bool BeginFrame()
     {
         RecreateSwapChain(width, height);
     }
-    ImGui::GetIO().DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
+    // DisplaySize/DisplayFramebufferScale come from ImGui_ImplGlfw_NewFrame(); keep them in
+    // logical window coordinates so mouse input and rendered widgets share one coordinate space.
 
     const ImGui_ImplVulkanH_FrameSemaphores& semaphores = g_main.FrameSemaphores[g_main.SemaphoreIndex];
     VkResult result =

@@ -99,14 +99,10 @@ extern "C" int distimgui_display_new_frame(distimgui_display* display)
     distimgui_platform_make_context_current();
     distimgui_platform_new_frame();
     distimgui_renderer_new_frame();
-
-    int width = 0;
-    int height = 0;
-    distimgui_platform_get_framebuffer_size(&width, &height);
-    if (width > 0 && height > 0)
-    {
-        ImGui::GetIO().DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
-    }
+    // ImGui_ImplGlfw_NewFrame() already sets DisplaySize (window/screen coordinates) and
+    // DisplayFramebufferScale (framebuffer / window). Do not overwrite DisplaySize with the
+    // framebuffer size here: on HiDPI displays that makes rendering coordinates larger than the
+    // mouse input coordinates and clicks land to the right of the cursor.
     return 0;
 }
 

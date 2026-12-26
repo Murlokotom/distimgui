@@ -3,6 +3,7 @@
 
 #include "imgui.h"
 
+#include "backends/imgui_impl_win32.h"
 #include "dist/distimgui_display.h"
 #include "dist/distimgui_platform.h"
 #include "dist/distimgui_renderer.h"
@@ -63,7 +64,9 @@ LRESULT WINAPI WndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 
 bool CreateWindowAndDevice(const distimgui_display_desc* description)
 {
-    SetProcessDPIAware();
+    // Per-monitor DPI awareness (same as the GLFW backend) so the client rectangle and mouse
+    // coordinates stay in one coordinate space on HiDPI displays.
+    ImGui_ImplWin32_EnableDpiAwareness();
 
     WNDCLASSEXW window_class = {};
     window_class.cbSize = sizeof(window_class);
@@ -252,14 +255,8 @@ extern "C" int distimgui_display_new_frame(distimgui_display* display)
 
     distimgui_platform_new_frame();
     distimgui_renderer_new_frame();
-
-    int width = 0;
-    int height = 0;
-    ClientSize(&width, &height);
-    if (width > 0 && height > 0)
-    {
-        ImGui::GetIO().DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
-    }
+    // ImGui_ImplWin32_NewFrame() sets DisplaySize from the client rectangle in the same pixel
+    // space as mouse messages.
     return 0;
 }
 

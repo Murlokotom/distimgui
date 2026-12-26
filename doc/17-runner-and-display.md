@@ -56,6 +56,12 @@ Both display modules share `dist/distimgui_screenshot.h` (`distimgui_save_bmp_rg
 In backend-plugin builds the screenshot functions are exported/renamed like all other display
 entry points and dispatched by the runtime backend registry.
 
+**HiDPI coordinates:** `ImGuiIO::DisplaySize` stays in window/screen coordinates (as set by the
+Dear ImGui GLFW/Win32 backend) and `DisplayFramebufferScale` carries the framebuffer/window ratio;
+the display modules must not overwrite `DisplaySize` with the framebuffer size. Rendering and
+mouse input then share one coordinate space on scaled displays (both GLFW and Win32 displays enable
+per-monitor DPI awareness).
+
 ```cpp
 // Schedule from inside the UI callback; the file is written by the following present.
 app.runner.RequestScreenshot("debug/shot.bmp");

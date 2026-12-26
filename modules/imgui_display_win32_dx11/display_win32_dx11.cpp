@@ -36,6 +36,8 @@ ID3D11Device* g_device = nullptr;
 ID3D11DeviceContext* g_device_context = nullptr;
 IDXGISwapChain* g_swap_chain = nullptr;
 ID3D11RenderTargetView* g_render_target = nullptr;
+int g_back_width = 0;
+int g_back_height = 0;
 bool g_initialised = false;
 
 LRESULT WINAPI WndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
@@ -81,14 +83,19 @@ bool CreateWindowAndDevice(const distimgui_display_desc* description)
 
     const int width = description != nullptr && description->width > 0 ? description->width : 1280;
     const int height = description != nullptr && description->height > 0 ? description->height : 720;
-    const wchar_t* title = L"distributed_imgui display";
-    if (description != nullptr && description->title != nullptr)
+    std::wstring title = L"distributed_imgui display";
+    if (description != nullptr && description->title != nullptr && description->title[0] != '\0')
     {
-        title = L"distributed_imgui display";  // wide/UTF-8 conversion kept out of this module
+        const int length = MultiByteToWideChar(CP_UTF8, 0, description->title, -1, nullptr, 0);
+        if (length > 0)
+        {
+            title.resize(static_cast<std::size_t>(length - 1));
+            MultiByteToWideChar(CP_UTF8, 0, description->title, -1, title.data(), length);
+        }
     }
 
     g_hwnd = CreateWindowW(
-        window_class.lpszClassName, title, WS_OVERLAPPEDWINDOW, 60, 60, width, height, nullptr, nullptr, window_class.hInstance, nullptr);
+        window_class.lpszClassName, title.c_str(), WS_OVERLAPPEDWINDOW, 60, 60, width, height, nullptr, nullptr, window_class.hInstance, nullptr);
     if (g_hwnd == nullptr)
     {
         return false;
@@ -131,9 +138,59 @@ bool CreateWindowAndDevice(const distimgui_display_desc* description)
     {
         return false;
     }
+    D3D11_TEXTURE2D_DESC back_desc = {};
+    back_buffer->GetDesc(&back_desc);
     const HRESULT view_result = g_device->CreateRenderTargetView(back_buffer, nullptr, &g_render_target);
     back_buffer->Release();
+    if (SUCCEEDED(view_result))
+    {
+        g_back_width = static_cast<int>(back_desc.Width);
+        g_back_height = static_cast<int>(back_desc.Height);
+    }
     return SUCCEEDED(view_result);
+}
+
+// Keeps the DXGI swap chain and its render target in sync with the client area after resizes or
+// fullscreen/windowed switches. Without ResizeBuffers the back buffer keeps its old size, which
+// stretches the image and breaks the match between rendered widgets and mouse coordinates.
+bool EnsureSwapChainSize(int width, int height)
+{
+    if (g_swap_chain == nullptr || g_device == nullptr || g_device_context == nullptr || width <= 0 || height <= 0)
+    {
+        return false;
+    }
+    if (g_render_target != nullptr && width == g_back_width && height == g_back_height)
+    {
+        return true;
+    }
+    if (g_render_target != nullptr)
+    {
+        g_render_target->Release();
+        g_render_target = nullptr;
+    }
+    g_device_context->OMSetRenderTargets(0, nullptr, nullptr);
+    g_device_context->Flush();
+    if (FAILED(g_swap_chain->ResizeBuffers(0, static_cast<UINT>(width), static_cast<UINT>(height), DXGI_FORMAT_UNKNOWN, 0)))
+    {
+        return false;
+    }
+    ID3D11Texture2D* back_buffer = nullptr;
+    if (FAILED(g_swap_chain->GetBuffer(0, IID_PPV_ARGS(&back_buffer))) || back_buffer == nullptr)
+    {
+        return false;
+    }
+    D3D11_TEXTURE2D_DESC back_desc = {};
+    back_buffer->GetDesc(&back_desc);
+    const HRESULT view_result = g_device->CreateRenderTargetView(back_buffer, nullptr, &g_render_target);
+    back_buffer->Release();
+    if (FAILED(view_result))
+    {
+        g_render_target = nullptr;
+        return false;
+    }
+    g_back_width = static_cast<int>(back_desc.Width);
+    g_back_height = static_cast<int>(back_desc.Height);
+    return true;
 }
 
 void DestroyWindowAndDevice()
@@ -163,6 +220,8 @@ void DestroyWindowAndDevice()
         DestroyWindow(g_hwnd);
         g_hwnd = nullptr;
     }
+    g_back_width = 0;
+    g_back_height = 0;
     UnregisterClassW(L"distimgui_display_dx11", GetModuleHandleW(nullptr));
 }
 
@@ -253,6 +312,14 @@ extern "C" int distimgui_display_new_frame(distimgui_display* display)
         return 1;
     }
 
+    int resize_width = 0;
+    int resize_height = 0;
+    ClientSize(&resize_width, &resize_height);
+    if (resize_width > 0 && resize_height > 0)
+    {
+        EnsureSwapChainSize(resize_width, resize_height);
+    }
+
     distimgui_platform_new_frame();
     distimgui_renderer_new_frame();
     // ImGui_ImplWin32_NewFrame() sets DisplaySize from the client rectangle in the same pixel
@@ -270,7 +337,12 @@ extern "C" void distimgui_display_present(distimgui_display* display)
     int width = 0;
     int height = 0;
     ClientSize(&width, &height);
-    if (width <= 0 || height <= 0 || g_render_target == nullptr)
+    if (width <= 0 || height <= 0)
+    {
+        return;
+    }
+    EnsureSwapChainSize(width, height);
+    if (g_render_target == nullptr)
     {
         return;
     }
@@ -428,4 +500,22 @@ extern "C" int distimgui_display_screenshot_rgba(const distimgui_display* displa
     }
     std::memcpy(rgba, display->last_screenshot.data(), display->last_screenshot.size());
     return 0;
+}
+
+extern "C" int distimgui_display_set_fullscreen(distimgui_display* display, int fullscreen)
+{
+    if (display == nullptr || !display->open)
+    {
+        return 1;
+    }
+    return distimgui_platform_set_fullscreen(fullscreen != 0);
+}
+
+extern "C" int distimgui_display_is_fullscreen(const distimgui_display* display)
+{
+    if (display == nullptr || !display->open)
+    {
+        return 0;
+    }
+    return distimgui_platform_is_fullscreen();
 }

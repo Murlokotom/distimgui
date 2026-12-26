@@ -63,6 +63,11 @@ extern "C"
     /* Pump for additional OS windows: must be a no-op when viewports are disabled. */
     void distimgui_platform_update_windows(void);
 
+    /* Switches the platform window between windowed and fullscreen. The windowed position and size
+     * are saved when entering fullscreen and restored when leaving it. Returns 0 on success. */
+    int distimgui_platform_set_fullscreen(int fullscreen);
+    int distimgui_platform_is_fullscreen(void);
+
     void distimgui_platform_shutdown(void);
 
 #ifdef __cplusplus

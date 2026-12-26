@@ -60,6 +60,11 @@ extern "C"
     /* Shuts the renderer, platform and window down and releases the module state. */
     void distimgui_display_destroy(distimgui_display* display);
 
+    /* Switches between windowed and fullscreen. Entering fullscreen saves the windowed position and
+     * size; leaving it restores them. Returns 0 on success. */
+    int distimgui_display_set_fullscreen(distimgui_display* display, int fullscreen);
+    int distimgui_display_is_fullscreen(const distimgui_display* display);
+
     /* Schedules a screenshot of the frame being rendered: the next distimgui_display_present() captures
      * the image (RGBA8, top-left origin). When path is not null it is also written as an uncompressed
      * 24-bit BMP. The last captured image stays available through distimgui_display_screenshot_rgba(). */

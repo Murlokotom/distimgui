@@ -27,6 +27,8 @@ extern "C"
         void (*destroy)(distimgui_display*);
         int (*screenshot)(distimgui_display*, const char* path);
         int (*screenshot_rgba)(const distimgui_display*, unsigned char* rgba, int capacity, int* width, int* height);
+        int (*set_fullscreen)(distimgui_display*, int fullscreen);
+        int (*is_fullscreen)(const distimgui_display*);
     } distimgui_backend_fns;
 
     int distimgui_backend_register(const distimgui_backend_fns* fns);

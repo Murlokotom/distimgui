@@ -254,3 +254,21 @@ extern "C" int distimgui_display_screenshot_rgba(const distimgui_display* displa
     std::memcpy(rgba, display->last_screenshot.data(), display->last_screenshot.size());
     return 0;
 }
+
+extern "C" int distimgui_display_set_fullscreen(distimgui_display* display, int fullscreen)
+{
+    if (display == nullptr || !display->open)
+    {
+        return 1;
+    }
+    return distimgui_platform_set_fullscreen(fullscreen != 0);
+}
+
+extern "C" int distimgui_display_is_fullscreen(const distimgui_display* display)
+{
+    if (display == nullptr || !display->open)
+    {
+        return 0;
+    }
+    return distimgui_platform_is_fullscreen();
+}

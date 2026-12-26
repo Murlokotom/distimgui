@@ -17,6 +17,12 @@ namespace
 {
 GLFWwindow* g_owned_window = nullptr;
 bool g_owns_glfw = false;
+bool g_is_fullscreen = false;
+bool g_was_maximized = false;
+int g_windowed_x = 0;
+int g_windowed_y = 0;
+int g_windowed_width = 0;
+int g_windowed_height = 0;
 }  // namespace
 
 extern "C" int distimgui_platform_init(void* native_display, int install_callbacks)
@@ -133,6 +139,12 @@ extern "C" int distimgui_platform_window_create(const distimgui_window_desc* des
         glfwMakeContextCurrent(g_owned_window);
         glfwSwapInterval(1);
     }
+    g_is_fullscreen = false;
+    g_was_maximized = false;
+    g_windowed_x = 0;
+    g_windowed_y = 0;
+    g_windowed_width = 0;
+    g_windowed_height = 0;
     return 0;
 }
 
@@ -182,6 +194,54 @@ extern "C" void distimgui_platform_window_destroy(void)
         glfwTerminate();
         g_owns_glfw = false;
     }
+    g_is_fullscreen = false;
+    g_was_maximized = false;
+}
+
+extern "C" int distimgui_platform_set_fullscreen(int fullscreen)
+{
+    if (g_owned_window == nullptr)
+    {
+        return 1;
+    }
+    const bool want_fullscreen = fullscreen != 0;
+    if (want_fullscreen == g_is_fullscreen)
+    {
+        return 0;
+    }
+    if (want_fullscreen)
+    {
+        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+        if (monitor == nullptr)
+        {
+            return 2;
+        }
+        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+        if (mode == nullptr)
+        {
+            return 3;
+        }
+        glfwGetWindowPos(g_owned_window, &g_windowed_x, &g_windowed_y);
+        glfwGetWindowSize(g_owned_window, &g_windowed_width, &g_windowed_height);
+        g_was_maximized = glfwGetWindowAttrib(g_owned_window, GLFW_MAXIMIZED) != 0;
+        glfwSetWindowMonitor(g_owned_window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+        g_is_fullscreen = true;
+    }
+    else
+    {
+        glfwSetWindowMonitor(g_owned_window, nullptr, g_windowed_x, g_windowed_y, g_windowed_width, g_windowed_height, 0);
+        if (g_was_maximized)
+        {
+            glfwMaximizeWindow(g_owned_window);
+        }
+        g_is_fullscreen = false;
+    }
+    return 0;
+}
+
+extern "C" int distimgui_platform_is_fullscreen(void)
+{
+    return g_is_fullscreen ? 1 : 0;
 }
 extern "C" int distimgui_platform_poll_events(void)
 {

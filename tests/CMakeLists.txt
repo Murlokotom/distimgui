@@ -3,8 +3,12 @@
 # Targets link only public product targets; in SINGLE_* modes the familiar module names are
 # interface aliases to the single runtime library.
 
+# Test executables and the isolated fixture DLL live in the build root next to the runtime/font/
+# backend/plot libraries, so no per-target POST_BUILD DLL copies are needed (and parallel test
+# builds cannot race on copying the same DLL into one shared tests/ directory).
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 function(distimgui_test_copy_dlls target)
-    distimgui_copy_runtime_dlls(${target} ${DISTIMGUI_RUNTIME_SHARED_TARGETS})
 endfunction()
 
 # --------------------------------------------------------------------------------------------------

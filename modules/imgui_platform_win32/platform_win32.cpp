@@ -13,7 +13,11 @@
 namespace
 {
 HWND g_window = nullptr;
-}
+bool g_is_fullscreen = false;
+RECT g_windowed_rect = {};
+LONG_PTR g_windowed_style = 0;
+LONG_PTR g_windowed_ex_style = 0;
+}  // namespace
 
 // Upstream keeps this declaration inside an '#if 0' block on purpose (to avoid pulling <windows.h>
 // into the header); the host is expected to declare it. We do that here, once.
@@ -29,6 +33,7 @@ extern "C" int distimgui_platform_init(void* native_display, int install_callbac
     // through distimgui_platform_handle_message(). The parameter is accepted for interface parity.
     (void)install_callbacks;
     g_window = static_cast<HWND>(native_display);
+    g_is_fullscreen = false;
     return ImGui_ImplWin32_Init(native_display) ? 0 : 2;
 }
 
@@ -72,6 +77,67 @@ extern "C" void distimgui_platform_update_windows(void)
     }
     ImGui::UpdatePlatformWindows();
     ImGui::RenderPlatformWindowsDefault();
+}
+
+extern "C" int distimgui_platform_set_fullscreen(int fullscreen)
+{
+    if (g_window == nullptr || IsWindow(g_window) == 0)
+    {
+        return 1;
+    }
+    const bool want_fullscreen = fullscreen != 0;
+    if (want_fullscreen == g_is_fullscreen)
+    {
+        return 0;
+    }
+    if (want_fullscreen)
+    {
+        GetWindowRect(g_window, &g_windowed_rect);
+        g_windowed_style = GetWindowLongPtrW(g_window, GWL_STYLE);
+        g_windowed_ex_style = GetWindowLongPtrW(g_window, GWL_EXSTYLE);
+        HMONITOR monitor = MonitorFromWindow(g_window, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO info = {};
+        info.cbSize = sizeof(info);
+        if (monitor == nullptr || GetMonitorInfoW(monitor, &info) == 0)
+        {
+            return 2;
+        }
+        const LONG_PTR fullscreen_style =
+            (g_windowed_style & ~static_cast<LONG_PTR>(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU)) | WS_POPUP;
+        SetWindowLongPtrW(g_window, GWL_STYLE, fullscreen_style);
+        SetWindowLongPtrW(
+            g_window,
+            GWL_EXSTYLE,
+            (g_windowed_ex_style & ~static_cast<LONG_PTR>(WS_EX_DLGMODALFRAME | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE | WS_EX_WINDOWEDGE)) |
+                WS_EX_APPWINDOW);
+        SetWindowPos(g_window,
+                     HWND_TOP,
+                     info.rcMonitor.left,
+                     info.rcMonitor.top,
+                     info.rcMonitor.right - info.rcMonitor.left,
+                     info.rcMonitor.bottom - info.rcMonitor.top,
+                     SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        g_is_fullscreen = true;
+    }
+    else
+    {
+        SetWindowLongPtrW(g_window, GWL_STYLE, g_windowed_style);
+        SetWindowLongPtrW(g_window, GWL_EXSTYLE, g_windowed_ex_style);
+        SetWindowPos(g_window,
+                     HWND_TOP,
+                     g_windowed_rect.left,
+                     g_windowed_rect.top,
+                     g_windowed_rect.right - g_windowed_rect.left,
+                     g_windowed_rect.bottom - g_windowed_rect.top,
+                     SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        g_is_fullscreen = false;
+    }
+    return 0;
+}
+
+extern "C" int distimgui_platform_is_fullscreen(void)
+{
+    return g_is_fullscreen ? 1 : 0;
 }
 
 extern "C" void distimgui_platform_shutdown(void)

@@ -482,3 +482,21 @@ extern "C" void distimgui_display_destroy(distimgui_display* display)
     }
     delete display;
 }
+
+extern "C" int distimgui_display_set_fullscreen(distimgui_display* display, int fullscreen)
+{
+    if (display == nullptr || !display->open)
+    {
+        return 1;
+    }
+    return distimgui_platform_set_fullscreen(fullscreen != 0);
+}
+
+extern "C" int distimgui_display_is_fullscreen(const distimgui_display* display)
+{
+    if (display == nullptr || !display->open)
+    {
+        return 0;
+    }
+    return distimgui_platform_is_fullscreen();
+}

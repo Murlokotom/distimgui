@@ -43,6 +43,8 @@ flowchart TD
 | `distimgui_display_run(display, frame, user)` | Convenience loop: `NewFrame` + callback + `Render` + `present` until close |
 | `distimgui_display_size(display, &w, &h)` | Framebuffer/client size |
 | `distimgui_display_destroy(display)` | Shuts down renderer, platform and window |
+| `distimgui_display_set_fullscreen(display, fullscreen)` | Switches between windowed and fullscreen; remembers windowed position/size and restores them when leaving fullscreen |
+| `distimgui_display_is_fullscreen(display)` | Returns 1 when fullscreen |
 | `distimgui_display_screenshot(display, path)` | Requests a capture of the next presented frame; optionally writes a 24-bit BMP to `path` (pass `NULL` to only keep the RGBA buffer) |
 | `distimgui_display_screenshot_rgba(display, rgba, capacity, &w, &h)` | Copies the last captured RGBA8 image (top-left origin); with `rgba == NULL` or `capacity == 0` only returns dimensions |
 
@@ -51,6 +53,12 @@ frame and before the swap chain is presented, so the image matches the presented
 
 - **OpenGL (`OPENGL3_GLFW`)** reads the back buffer with `glReadPixels` and flips rows to top-left;
 - **Direct3D 11 (`DX11_WIN32`)** copies the swap-chain back buffer to a staging texture and maps it.
+
+On window resize or a fullscreen/windowed switch the D3D11 display releases the render target,
+calls `IDXGISwapChain::ResizeBuffers` and recreates the render target to match the new client size;
+without this the back buffer keeps its old size and both rendering/fonts and mouse coordinates
+drift. Fullscreen geometry (windowed position/size, and maximized state on GLFW) is saved on entry
+and restored on exit.
 
 Both display modules share `dist/distimgui_screenshot.h` (`distimgui_save_bmp_rgba`) for BMP output.
 In backend-plugin builds the screenshot functions are exported/renamed like all other display
@@ -108,6 +116,7 @@ int main() {
 | `window.visible` | `false` for hidden/automated runs |
 | `window.viewports` | Enable multi-viewport |
 | `window.docking` | Enable docking config flag |
+| `window.fullscreen` | Start in fullscreen (saves/restores windowed geometry) |
 | `backend` | Initial backend name (`OPENGL3_GLFW`, `DX11_WIN32`, ...); empty keeps first registered |
 | `font_driver` | Initial rasterizer (`stb_truetype`, `freetype`); empty keeps default |
 | `ini_filename` | ImGui ini path; empty disables ini |
@@ -123,6 +132,7 @@ int main() {
 | `BeginFrame()` / `EndFrame()` | Manual frame control (for integration with another engine loop) |
 | `IsRunning()` / `IsInitialized()` / `Display()` / `Error()` | State and active display |
 | `Stop()` | Request exit from `Run()` |
+| `IsFullscreen()` / `RequestFullscreen(bool)` / `ToggleFullscreen()` | Fullscreen/windowed switching (queued; applied after the current frame; restores windowed position/size on exit) |
 | `Shutdown()` | Unload plugins, destroy display, reset host services and ImGui context. Called by destructor. |
 
 ### 3.2 Runtime switching

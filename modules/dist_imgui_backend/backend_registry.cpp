@@ -192,6 +192,26 @@ extern "C" int distimgui_display_screenshot_rgba(const distimgui_display* displa
     return registry.entries[registry.current].screenshot_rgba(display, rgba, capacity, width, height);
 }
 
+extern "C" int distimgui_display_set_fullscreen(distimgui_display* display, int fullscreen)
+{
+    BackendRegistry& registry = Registry();
+    if (registry.current < 0 || registry.current >= registry.count || registry.entries[registry.current].set_fullscreen == nullptr)
+    {
+        return 1;
+    }
+    return registry.entries[registry.current].set_fullscreen(display, fullscreen);
+}
+
+extern "C" int distimgui_display_is_fullscreen(const distimgui_display* display)
+{
+    BackendRegistry& registry = Registry();
+    if (registry.current < 0 || registry.current >= registry.count || registry.entries[registry.current].is_fullscreen == nullptr)
+    {
+        return 0;
+    }
+    return registry.entries[registry.current].is_fullscreen(display);
+}
+
 extern "C" int distimgui_renderer_caps(distimgui_render_caps* out)
 {
     if (out == nullptr)

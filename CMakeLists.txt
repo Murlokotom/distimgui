@@ -512,7 +512,9 @@ function(_distimgui_backend_compile_defs id lower combined out_defs)
         "distimgui_display_run=distimgui_backend_${lower}_display_run"
         "distimgui_display_destroy=distimgui_backend_${lower}_display_destroy"
         "distimgui_display_screenshot=distimgui_backend_${lower}_display_screenshot"
-        "distimgui_display_screenshot_rgba=distimgui_backend_${lower}_display_screenshot_rgba")
+        "distimgui_display_screenshot_rgba=distimgui_backend_${lower}_display_screenshot_rgba"
+        "distimgui_display_set_fullscreen=distimgui_backend_${lower}_display_set_fullscreen"
+        "distimgui_display_is_fullscreen=distimgui_backend_${lower}_display_is_fullscreen")
     if(combined)
         list(APPEND _defs
             "distimgui_platform_window_create=distimgui_backend_${lower}_platform_window_create"

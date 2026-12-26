@@ -48,6 +48,7 @@ struct WindowParams
     bool visible = true;
     bool viewports = false;
     bool docking = false;
+    bool fullscreen = false;
 };
 
 struct RunnerParams
@@ -177,6 +178,11 @@ public:
         {
             return false;
         }
+        if (params_.window.fullscreen && distimgui_display_set_fullscreen(display_, 1) != 0)
+        {
+            error_ = "cannot enter fullscreen";
+            return false;
+        }
         initialized_ = true;
         return true;
     }
@@ -252,6 +258,19 @@ public:
             pending_backend_.clear();
             ApplyBackend(requested);
         }
+        if (pending_fullscreen_ >= 0)
+        {
+            const int value = pending_fullscreen_;
+            pending_fullscreen_ = -1;
+            if (display_ != nullptr && distimgui_display_set_fullscreen(display_, value) != 0)
+            {
+                error_ = value != 0 ? "cannot switch to fullscreen" : "cannot switch to windowed mode";
+            }
+            else
+            {
+                error_.clear();
+            }
+        }
     }
 
     void Stop()
@@ -277,6 +296,22 @@ public:
         running_ = false;
         pending_backend_.clear();
         pending_font_driver_.clear();
+        pending_fullscreen_ = -1;
+    }
+
+    /* --- fullscreen / windowed --- */
+    bool IsFullscreen() const
+    {
+        return display_ != nullptr && distimgui_display_is_fullscreen(display_) != 0;
+    }
+    bool RequestFullscreen(bool fullscreen)
+    {
+        pending_fullscreen_ = fullscreen ? 1 : 0;
+        return true;
+    }
+    bool ToggleFullscreen()
+    {
+        return RequestFullscreen(!IsFullscreen());
     }
 
     /* --- visual backend --- */
@@ -580,6 +615,7 @@ private:
     bool stop_requested_ = false;
     std::string pending_backend_;
     std::string pending_font_driver_;
+    int pending_fullscreen_ = -1;
     std::string error_;
     std::vector<LoadedPlugin> plugins_;
 };

@@ -27,6 +27,8 @@ const distimgui_backend_fns kBackendFns = {
     &distimgui_display_destroy,
     &distimgui_display_screenshot,
     &distimgui_display_screenshot_rgba,
+    &distimgui_display_set_fullscreen,
+    &distimgui_display_is_fullscreen,
 };
 const int g_backend_registered = distimgui_backend_register(&kBackendFns);
 }  // namespace

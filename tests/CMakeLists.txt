@@ -118,7 +118,8 @@ if(IPLUGIN_SUPPORT)
                 --objdump ${CMAKE_OBJDUMP}
                 --forbid imgui dist_imgui isolated_plugin_test)
 
-    # Broker tests.
+    # Broker client/tests (the broker transport is Windows only).
+    if(WIN32)
     function(distimgui_add_broker_test name source)
         add_executable(${name} ${source})
         target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
@@ -144,6 +145,7 @@ if(IPLUGIN_SUPPORT)
         CXX_STANDARD_REQUIRED ON)
     target_compile_options(broker_helper_cxx17_check PRIVATE -Wall -Wextra -Wpedantic)
     target_include_directories(broker_helper_cxx17_check PRIVATE "${PROJECT_SOURCE_DIR}/include")
+    endif()
 
     # Tunnel parity and custom widget tunnel.
     add_executable(dist_imgui_tunnel_parity tunnel_parity/main.cpp host/sha256.cpp)

@@ -422,7 +422,9 @@ function(distimgui_require_symbol target symbol)
     if(WIN32)
         target_link_options(${target} INTERFACE "-Wl,--undefined=${symbol}")
     else()
-        target_link_options(${target} INTERFACE "-Wl,-u,${symbol}")
+        # ELF linkers default to --as-needed on many distributions; keep the plugin DSO needed so
+        # its static registrar runs at load time.
+        target_link_options(${target} INTERFACE "-Wl,-u,${symbol}" "-Wl,--no-as-needed")
     endif()
 endfunction()
 
@@ -439,6 +441,8 @@ function(distimgui_copy_runtime_dlls target)
         if(TARGET ${_dep})
             get_target_property(_type ${_dep} TYPE)
             if(_type STREQUAL "SHARED_LIBRARY")
+                # The library must be fully linked before the POST_BUILD copy runs.
+                add_dependencies(${target} ${_dep})
                 add_custom_command(TARGET ${target} POST_BUILD
                     COMMAND ${CMAKE_COMMAND} -E copy_if_different
                             $<TARGET_FILE:${_dep}> $<TARGET_FILE_DIR:${target}>
@@ -630,9 +634,10 @@ else()
         list(APPEND DISTIMGUI_RUNTIME_SOURCE_LIST
             ${DISTIMGUI_LOADER_SOURCES}
             ${DISTIMGUI_WIDGET_TUNNEL_SOURCES}
-            ${DISTIMGUI_HOST_SERVICES_SOURCES}
-            ${DISTIMGUI_BROKER_CLIENT_SOURCES})
+            ${DISTIMGUI_HOST_SERVICES_SOURCES})
         if(WIN32)
+            # The broker uses Windows named shared memory and events (include/host/distimgui_broker.h).
+            list(APPEND DISTIMGUI_RUNTIME_SOURCE_LIST ${DISTIMGUI_BROKER_CLIENT_SOURCES})
             target_link_libraries(${DISTIMGUI_RUNTIME_TARGET} PUBLIC kernel32)
         endif()
     endif()
@@ -862,27 +867,32 @@ if(IPLUGIN_SUPPORT)
         add_library(dist_imgui_host_services STATIC ${DISTIMGUI_HOST_SERVICES_SOURCES})
         distimgui_apply_common_props(dist_imgui_host_services)
         target_link_libraries(dist_imgui_host_services PUBLIC ${DISTIMGUI_RUNTIME_TARGET} dist_imgui_widget_tunnel dist_imgui_abi)
-        add_library(dist_imgui_broker_client STATIC ${DISTIMGUI_BROKER_CLIENT_SOURCES})
-        distimgui_apply_common_props(dist_imgui_broker_client)
-        target_link_libraries(dist_imgui_broker_client PUBLIC dist_imgui_host_services dist_imgui_widget_tunnel dist_imgui_abi)
+        if(WIN32)
+            add_library(dist_imgui_broker_client STATIC ${DISTIMGUI_BROKER_CLIENT_SOURCES})
+            distimgui_apply_common_props(dist_imgui_broker_client)
+            target_link_libraries(dist_imgui_broker_client PUBLIC dist_imgui_host_services dist_imgui_widget_tunnel dist_imgui_abi)
+            list(APPEND DISTIMGUI_INSTALL_TARGETS dist_imgui_broker_client)
+        endif()
         list(APPEND DISTIMGUI_INSTALL_TARGETS
-            dist_imgui_loader dist_imgui_widget_tunnel dist_imgui_host_services dist_imgui_broker_client)
+            dist_imgui_loader dist_imgui_widget_tunnel dist_imgui_host_services)
     else()
         distimgui_interface_alias(dist_imgui_loader ${DISTIMGUI_RUNTIME_TARGET})
         distimgui_interface_alias(dist_imgui_widget_tunnel ${DISTIMGUI_RUNTIME_TARGET})
         distimgui_interface_alias(dist_imgui_host_services ${DISTIMGUI_RUNTIME_TARGET})
-        distimgui_interface_alias(dist_imgui_broker_client ${DISTIMGUI_RUNTIME_TARGET})
+        if(WIN32)
+            distimgui_interface_alias(dist_imgui_broker_client ${DISTIMGUI_RUNTIME_TARGET})
+        endif()
         distimgui_interface_alias(dist_imgui_abi ${DISTIMGUI_RUNTIME_TARGET})
     endif()
 
-    add_executable(distimgui_broker ${DISTIMGUI_BROKER_SOURCES})
-    distimgui_apply_common_props(distimgui_broker)
-    if(DISTIMGUI_PACKING STREQUAL "SEPARATED_SHARED")
-        target_link_libraries(distimgui_broker PRIVATE dist_imgui_loader dist_imgui_widget_tunnel dist_imgui_abi)
-    else()
-        target_link_libraries(distimgui_broker PRIVATE ${DISTIMGUI_RUNTIME_TARGET})
-    endif()
     if(WIN32)
+        add_executable(distimgui_broker ${DISTIMGUI_BROKER_SOURCES})
+        distimgui_apply_common_props(distimgui_broker)
+        if(DISTIMGUI_PACKING STREQUAL "SEPARATED_SHARED")
+            target_link_libraries(distimgui_broker PRIVATE dist_imgui_loader dist_imgui_widget_tunnel dist_imgui_abi)
+        else()
+            target_link_libraries(distimgui_broker PRIVATE ${DISTIMGUI_RUNTIME_TARGET})
+        endif()
         target_link_libraries(distimgui_broker PRIVATE kernel32)
     endif()
 

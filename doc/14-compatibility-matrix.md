@@ -15,6 +15,7 @@
 | Plugin `SHARED` | not compatible | supported | supported |
 | Plugin `IPLUGIN` | supported (with support ON) | supported (with support ON) | supported (with support ON) |
 | `EXAMPLE=ON` | supported | supported | supported |
+| Broker executable/tests | Windows only | Windows only | Windows only |
 
 ## Backends
 

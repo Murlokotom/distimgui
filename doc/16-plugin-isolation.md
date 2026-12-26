@@ -25,10 +25,12 @@ single runtime; in `SEPARATED_SHARED` they are separate static host libraries. W
 
 ### Broker
 
-`distimgui_broker` runs an isolated plugin out of process over shared memory; host-service and
-UI-tunnel calls travel through IPC, and a plugin crash is reported/restarted without taking the host
-down. The broker client is `DistImgui::dist_imgui_broker_client` (C) and
-`include/sdk/distimgui_broker_client.hpp` (C++17/20 helper).
+`distimgui_broker` (Windows only; named shared memory and events) runs an isolated plugin out of
+process over shared memory; host-service and UI-tunnel calls travel through IPC, and a plugin crash
+is reported/restarted without taking the host down. The broker client is
+`DistImgui::dist_imgui_broker_client` (C) and `include/sdk/distimgui_broker_client.hpp`
+(C++17/20 helper). On Linux/other platforms the broker client and executable are not built and the
+broker tests are skipped; loader, host services, UI tunnel and widget tunnel remain available.
 
 ## 2. Widget plugin repositories: STATIC, SHARED, IPLUGIN
 

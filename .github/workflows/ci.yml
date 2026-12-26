@@ -42,7 +42,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build g++ clang libglfw3-dev libgl1-mesa-dev \
-            libfreetype-dev libclang-dev python3 xvfb
+            libfreetype-dev libclang-dev python3-clang libx11-dev python3 xvfb
       - name: Configure
         run: |
           LIBCLANG_DIR=$(dirname "$(find /usr/lib -name 'libclang.so*' | head -n 1)")
@@ -63,7 +63,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build g++ libglfw3-dev libgl1-mesa-dev \
-            libfreetype-dev libclang-dev python3
+            libfreetype-dev libclang-dev python3-clang libx11-dev python3
       - name: Build and install distimgui
         run: |
           LIBCLANG_DIR=$(dirname "$(find /usr/lib -name 'libclang.so*' | head -n 1)")

@@ -98,7 +98,9 @@ in `SEPARATED_SHARED`.
 ## 5. Isolated plugin support
 
 `IPLUGIN_SUPPORT=ON` builds `tools/gen_tunnel.py` output (`imgui_widgets_tunnel`), loader, host
-services v5, UI tunnel v4, widget tunnel, broker client and `distimgui_broker.exe`.
+services v5, UI tunnel v4 and widget tunnel. On Windows it also builds the broker client and
+`distimgui_broker.exe` (the broker transport uses Windows named shared memory and events; on other
+platforms broker client/broker are omitted and broker tests are skipped).
 In single modes these are folded into the single library (except the broker executable); in
 `SEPARATED_SHARED` they are separate static libraries. `OFF` removes them from build and install;
 an `IPLUGIN` plugin configured against such a package fails at configure time. The fixed contracts

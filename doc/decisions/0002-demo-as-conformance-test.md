@@ -5,7 +5,7 @@ Date: 2026-12-23
 
 ## Context
 
-Every composition variant (V1..V7) must be proven to work and to behave identically. Unit tests
+Every packing mode and plugin mode must be proven to work and to behave identically. Unit tests
 over a handful of widgets would not cover the surface area that actually breaks when modules are
 split: public symbol export, struct layout across boundaries, backend integration, docking state.
 

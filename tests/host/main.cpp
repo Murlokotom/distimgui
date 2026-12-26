@@ -1,7 +1,4 @@
-// dist_imgui_test_host: variant-agnostic golden demo host (ADR 0002, doc/07-testing.md).
-//
-// Loads nothing dynamically on purpose: in the static composition (V3) the modules are linked in,
-// and the same source is reused by the dynamic compositions later.
+// Golden demo host for the new build system (doc/05-build-system.md).
 
 #include "imgui.h"
 
@@ -9,44 +6,13 @@
 #include "dist/distimgui_fonts.h"
 #include "dist/distimgui_module.h"
 #include "dist/distimgui_renderer_null.h"
-#include "dyn/distimgui_dyn.h"
 #include "sha256.h"
-
-#if defined(DISTIMGUI_HOST_V5)
-#include "v5/distimgui_v5.h"
-#endif
-
-#if defined(DISTIMGUI_HOST_DYNAMIC)
-#include "distimgui_api_table.h"
-#endif
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
-
-extern "C" const distimgui_module_info* distimgui_info_imgui_core(void);
-extern "C" const distimgui_module_info* distimgui_info_imgui_widgets(void);
-extern "C" const distimgui_module_info* distimgui_info_imgui_demo(void);
-extern "C" const distimgui_module_info* distimgui_info_imgui_renderer_null(void);
-
-#if defined(DISTIMGUI_HOST_SINGLE_RUNTIME)
-extern "C" const distimgui_module_info* distimgui_info_imgui_runtime(void);
-#define DISTIMGUI_HOST_CORE_INFO distimgui_info_imgui_runtime
-#define DISTIMGUI_HOST_WIDGETS_INFO distimgui_info_imgui_runtime
-#else
-#define DISTIMGUI_HOST_CORE_INFO distimgui_info_imgui_core
-#define DISTIMGUI_HOST_WIDGETS_INFO distimgui_info_imgui_widgets
-#endif
-
-#if defined(DISTIMGUI_HOST_FONT_FREETYPE)
-extern "C" const distimgui_module_info* distimgui_info_imgui_fonts_freetype(void);
-#define DISTIMGUI_HOST_FONT_INFO distimgui_info_imgui_fonts_freetype
-#else
-extern "C" const distimgui_module_info* distimgui_info_imgui_fonts_stb(void);
-#define DISTIMGUI_HOST_FONT_INFO distimgui_info_imgui_fonts_stb
-#endif
 
 namespace
 {
@@ -278,39 +244,10 @@ void ScriptInput(int frame)
 
 int CheckAbi()
 {
-#if defined(DISTIMGUI_HOST_NO_MODULE_INFO)
     std::printf("abi_version: %u\n", distimgui_abi_version());
     std::printf("profile    : %s\n", distimgui_build_profile());
     std::printf("hash       : %s\n", distimgui_abi_hash());
-#if defined(DISTIMGUI_HOST_DYNAMIC)
-    std::printf("facade     : %u entries (expected abi %s)\n", distimgui_api_count(), DISTIMGUI_FACADE_ABI_HASH);
-#endif
-    return 0;
-#else
-    const distimgui_module_info* modules[] = {
-        DISTIMGUI_HOST_CORE_INFO(),
-        DISTIMGUI_HOST_WIDGETS_INFO(),
-        distimgui_info_imgui_demo(),
-        distimgui_info_imgui_renderer_null(),
-        DISTIMGUI_HOST_FONT_INFO(),
-    };
-
-    const char* reference = modules[0]->abi_hash;
-    int status = 0;
-
-    std::printf("abi_version: %u\n", distimgui_abi_version());
-    std::printf("profile    : %s\n", distimgui_build_profile());
-    for (const distimgui_module_info* info : modules)
-    {
-        const bool matches = std::strcmp(info->abi_hash, reference) == 0;
-        std::printf("%-32s %-10s %-10u %s %s\n", info->module_id, info->module_version, info->built_imgui_version, info->abi_hash, matches ? "ok" : "MISMATCH");
-        if (!matches)
-        {
-            status = 1;
-        }
-    }
-    return status;
-#endif
+    return distimgui_abi_hash() != nullptr && distimgui_abi_hash()[0] != '\0' ? 0 : 1;
 }
 
 std::vector<std::string> RunFrames(int frames)
@@ -324,9 +261,14 @@ std::vector<std::string> RunFrames(int frames)
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
+    if (distimgui_fonts_select(DISTIMGUI_HOST_RASTERIZER) != 0)
+    {
+        std::fprintf(stderr, "font rasterizer '%s' is not registered\n", DISTIMGUI_HOST_RASTERIZER);
+        std::exit(3);
+    }
     if (distimgui_fonts_apply() != 0)
     {
-        std::fprintf(stderr, "font module failed to install its rasterizer\n");
+        std::fprintf(stderr, "font rasterizer failed to install\n");
         std::exit(3);
     }
 
@@ -522,38 +464,6 @@ int main(int argc, char** argv)
     {
         return 2;
     }
-
-#if defined(DISTIMGUI_HOST_DYNAMIC)
-    if (options.negative_abi)
-    {
-        // Proves that a mismatched library is refused, not silently used.
-        const char* bogus = "0000000000000000000000000000000000000000000000000000000000000000";
-        const int status = distimgui_dynamic_load_expected(nullptr, bogus);
-        if (status == 5)
-        {
-            std::printf("negative abi ok: mismatch refused (status %d)\n", status);
-            return 0;
-        }
-        std::fprintf(stderr, "negative abi FAILED: expected refusal (5), got %d\n", status);
-        return 1;
-    }
-
-    // Nothing else may touch Dear ImGui before the library is loaded and the ABI is verified.
-    if (distimgui_dynamic_load(nullptr) != 0)
-    {
-        std::fprintf(stderr, "distimgui: dynamic load failed\n");
-        return 9;
-    }
-#endif
-
-#if defined(DISTIMGUI_HOST_V5)
-    // The runtime is linked into this executable; the plugins are resolved here.
-    if (distimgui_v5_load(nullptr) != 0)
-    {
-        std::fprintf(stderr, "distimgui: V5 plugin load failed\n");
-        return 10;
-    }
-#endif
 
     if (options.check_abi)
     {

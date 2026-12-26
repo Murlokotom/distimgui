@@ -138,7 +138,7 @@ tunnelled: b1e9499672b56f8d37acf68c89ee7b9f6cf0a2c7f746659efaef804c81a56351
 The test also covers: defaults (a call with a prefix), in/out (checkbox and slider keep their values),
 overload resolution (`CollapsingHeader` with and without `bool*`), `describe()`, and every error code.
 
-`ctest -R tunnel_parity`. It runs in V3, V1, V2 and V4.
+`ctest -R tunnel_parity`. It runs in every packing mode with `IPLUGIN_SUPPORT=ON`.
 
 `tests/tunnel_custom` does the same for the custom widget, including the prefix rule (a call with one,
 three and five slots), a disabled button and the separation of module namespaces (`("imgui",

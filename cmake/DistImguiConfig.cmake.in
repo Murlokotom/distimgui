@@ -2,28 +2,62 @@
 
 # distributed_imgui package configuration.
 #
-# Provides the module targets under the DistImgui:: namespace, for the composition that was built:
-#
+# Find with:
 #   find_package(DistImgui CONFIG REQUIRED)
-#   target_link_libraries(app PRIVATE DistImgui::imgui_core DistImgui::imgui_widgets ...)
+#   target_link_libraries(app PRIVATE DistImgui::runtime)
 #
-# The single-owner rule still applies: link the runtime (or imgui_core + imgui_widgets) exactly once
-# per process. See doc/02-abi-contract.md.
+# All product targets are exported: DistImgui::runtime (the single runtime in SINGLE_STATIC /
+# SINGLE_SHARED, or the core+widgets runtime DLL in SEPARATED_SHARED), the compatibility interface
+# aliases (DistImgui::imgui_core, DistImgui::imgui_widgets, DistImgui::imgui_fonts_stb, ...),
+# DistImgui::implot / DistImgui::implot3d, and the backend/display modules.
+#
+# Configuration variables exposed to dependent projects (plugin repositories use them to validate
+# the requested plugin mode):
+#   DistImgui_PACKING           SINGLE_STATIC | SINGLE_SHARED | SEPARATED_SHARED
+#   DistImgui_IPLUGIN_SUPPORT   ON/OFF
+#   DistImgui_BACKEND_PLUGIN    ON/OFF
+#   DistImgui_FONT_PLUGIN       ON/OFF
+#   DistImgui_INCLUDE_IMPLOT    ON/OFF
+#   DistImgui_INCLUDE_IMPLOT3D  ON/OFF
+#   DistImgui_CXX_STANDARD      C++ standard used to build the package
+#   DistImgui_ABI_HASH          ABI hash of the runtime
+#   DistImgui_CXX_COMPILER_ID / DistImgui_CXX_COMPILER_VERSION
+#   DistImgui_BACKENDS          selected backend names (list)
 
 include(CMakeFindDependencyMacro)
 
-# The values are substituted at install time; without the @...@ a consumer would see an undefined
-# variable and silently skip the dependency, then fail inside the imported targets.
+if("@DISTIMGUI_PACKAGE_NEEDS_FREETYPE@")
+    find_dependency(Freetype)
+endif()
 if("@DISTIMGUI_PACKAGE_NEEDS_GLFW@")
     find_dependency(glfw3)
 endif()
 if("@DISTIMGUI_PACKAGE_NEEDS_OPENGL@")
     find_dependency(OpenGL)
 endif()
-if("@DISTIMGUI_PACKAGE_NEEDS_FREETYPE@")
-    find_dependency(Freetype)
+if("@DISTIMGUI_PACKAGE_NEEDS_VULKAN@")
+    find_dependency(Vulkan)
 endif()
-find_dependency(Threads)
+
+set(DistImgui_PACKING "@DISTIMGUI_PACKAGE_PACKING@")
+set(DistImgui_IPLUGIN_SUPPORT @DISTIMGUI_PACKAGE_IPLUGIN_SUPPORT@)
+set(DistImgui_BACKEND_PLUGIN @DISTIMGUI_PACKAGE_BACKEND_PLUGIN@)
+set(DistImgui_FONT_PLUGIN @DISTIMGUI_PACKAGE_FONT_PLUGIN@)
+set(DistImgui_INCLUDE_IMPLOT @DISTIMGUI_PACKAGE_INCLUDE_IMPLOT@)
+set(DistImgui_INCLUDE_IMPLOT3D @DISTIMGUI_PACKAGE_INCLUDE_IMPLOT3D@)
+set(DistImgui_CXX_STANDARD @DISTIMGUI_PACKAGE_CXX_STANDARD@)
+set(DistImgui_ABI_HASH "@DISTIMGUI_PACKAGE_ABI_HASH@")
+set(DistImgui_CXX_COMPILER_ID "@DISTIMGUI_PACKAGE_CXX_COMPILER_ID@")
+set(DistImgui_CXX_COMPILER_VERSION "@DISTIMGUI_PACKAGE_CXX_COMPILER_VERSION@")
+set(DistImgui_BACKENDS "@DISTIMGUI_PACKAGE_BACKENDS@")
+set(DistImgui_PREFIX "${PACKAGE_PREFIX_DIR}")
+set(DistImgui_INCLUDE_DIR "${PACKAGE_PREFIX_DIR}/include")
+
+if(WIN32 AND EXISTS "${PACKAGE_PREFIX_DIR}/bin/distimgui_broker.exe")
+    set(DistImgui_BROKER_EXE "${PACKAGE_PREFIX_DIR}/bin/distimgui_broker.exe")
+elseif(EXISTS "${PACKAGE_PREFIX_DIR}/bin/distimgui_broker")
+    set(DistImgui_BROKER_EXE "${PACKAGE_PREFIX_DIR}/bin/distimgui_broker")
+endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/DistImguiTargets.cmake")
 

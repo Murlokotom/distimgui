@@ -1,4 +1,5 @@
-# Build trees
+﻿# Build trees
+/Build*/
 /build/
 /install/
 /dist/
@@ -60,3 +61,4 @@ __pycache__/
 
 # Installed demo variants (manual testing layout)
 /exec/
+

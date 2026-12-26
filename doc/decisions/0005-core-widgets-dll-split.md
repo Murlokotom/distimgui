@@ -6,7 +6,7 @@ Date: 2026-12-24
 ## Context
 
 The requested module map had `imgui_widgets` as a **separate DLL** importing the internal API from
-`imgui_core.dll`. S3 was the spike that had to prove this before V4/V5 were documented.
+`imgui_core.dll`. The spike had to prove this before the separated shared packing was defined.
 
 What the spike measured on `v1.93.1-docking`:
 
@@ -31,7 +31,7 @@ PE has no lazy symbol binding. Options for a hard core↔widgets DLL split would
 ## Decision
 
 1. In shared variants, `imgui_core` and `imgui_widgets` are packaged into **one** shared library,
-   `imgui_runtime`. They remain separate **static archives** in V3, where the linker resolves the
+   `imgui_runtime`. They remain part of the single runtime in single packing modes, where the linker resolves the
    cycle.
 2. Every other module — `imgui_fonts_*`, `imgui_renderer_*`, `imgui_platform_*`, `imgui_ext_implot*`,
    `imgui_demo` — stays a genuinely separate binary. All of their dependencies on the runtime are
@@ -43,9 +43,9 @@ PE has no lazy symbol binding. Options for a hard core↔widgets DLL split would
 
 - The original "widgets as a separate DLL" requirement is refused as unimplementable. The nearest
   honest equivalent is one runtime DLL that contains both.
-- V4/V5 module sets change: `imgui_runtime` replaces the `imgui_core` + `imgui_widgets` pair.
+- `SEPARATED_SHARED` ships `imgui_runtime` in place of a separate core/widgets pair.
   The sub-module structure is preserved at the *build* level (two CMake projects, two archives in
-  V3), just not at the *binary* level.
+  single packing modes), just not at the *binary* level.
 - No trampoline layer is maintained, so no new generation surface and no new ABI hazard.
 - The static variant loses nothing: it still builds core and widgets independently.
 - Third-party add-ons remain separate DLLs even though they use the internal API, because they only

@@ -1,0 +1,79 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gcc-single-shared
+            compiler: g++
+            options: ""
+          - name: gcc-single-static
+            compiler: g++
+            options: "-DSINGLE_SHARED=OFF -DSINGLE_STATIC=ON"
+          - name: gcc-separated-shared
+            compiler: g++
+            options: "-DSINGLE_SHARED=OFF -DSEPARATED_SHARED=ON"
+          - name: gcc-font-plugin
+            compiler: g++
+            options: "-DFONT_PLUGIN=ON"
+          - name: gcc-backend-plugin
+            compiler: g++
+            options: "-DBACKEND_PLUGIN=ON -DBACKEND=OPENGL3_GLFW"
+          - name: gcc-no-iplugin
+            compiler: g++
+            options: "-DIPLUGIN_SUPPORT=OFF -DEXAMPLE=OFF"
+          - name: gcc-no-plots
+            compiler: g++
+            options: "-DINCLUDE_IMPLOT=OFF -DINCLUDE_IMPLOT3D=OFF"
+          - name: clang-single-shared
+            compiler: clang++
+            options: ""
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ clang libglfw3-dev libgl1-mesa-dev \
+            libfreetype-dev libclang-dev python3 xvfb
+      - name: Configure
+        run: |
+          LIBCLANG_DIR=$(dirname "$(find /usr/lib -name 'libclang.so*' | head -n 1)")
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} \
+            -DCMAKE_C_COMPILER=${{ matrix.compiler == 'clang++' && 'clang' || 'gcc' }} \
+            -DDISTIMGUI_LIBCLANG="$LIBCLANG_DIR" ${{ matrix.options }}
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: xvfb-run -a ctest --test-dir build --output-on-failure
+
+  install-and-plugin-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ libglfw3-dev libgl1-mesa-dev \
+            libfreetype-dev libclang-dev python3
+      - name: Build and install distimgui
+        run: |
+          LIBCLANG_DIR=$(dirname "$(find /usr/lib -name 'libclang.so*' | head -n 1)")
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDISTIMGUI_LIBCLANG="$LIBCLANG_DIR" \
+            -DCMAKE_INSTALL_PREFIX="$PWD/_prefix"
+          cmake --build build --parallel
+          cmake --install build
+      - name: Package consumer smoke
+        run: |
+          cmake -S tests/package_consumer -B consumer -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/_prefix" -DDistImgui_DIR="$PWD/_prefix/lib/cmake/DistImgui"
+          cmake --build consumer
+          LD_LIBRARY_PATH="$PWD/_prefix/lib:$LD_LIBRARY_PATH" ctest --test-dir consumer --output-on-failure

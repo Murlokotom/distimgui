@@ -1,7 +1,6 @@
-# Pinned third-party sources for DISTIMGUI_VENDOR_MODE=download (ADR 0014).
-#
-# The hash is of the archive the URL returns, so a moved tag or a changed mirror is detected before
-# anything is extracted. Update this file together with third_party/*/VENDOR.md and vendor.lock.
+# Pinned third-party sources downloaded into CACHE_DIR when IMGUI_DIR/IMPLOT_DIR/IMPLOT3D_DIR are
+# not set (ADR 0017). The hash is of the archive the URL returns, so a moved tag or a changed mirror
+# is detected before anything is extracted.
 #
 # Format: DISTIMGUI_VENDOR_<LIB>_{URL,SHA256}
 

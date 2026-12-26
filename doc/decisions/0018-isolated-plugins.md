@@ -5,7 +5,7 @@ Date: 2026-12-25
 
 ## Context
 
-V5/V6 plugins link the host's runtime import library, share its CRT and call `ImGui::*` directly.
+STATIC/SHARED widget plugins link the host runtime and call `ImGui::*` directly.
 That is the right trade for the project's own modules: zero-copy, direct calls, one build. It is the
 wrong trade for a third-party plugin that was compiled by another compiler, with its own C++ runtime
 or its own allocator: the current rules (shared CRT, exact ABI hash, "never free imgui memory in
@@ -15,7 +15,7 @@ another module") make such a plugin impossible by construction.
 
 Two plugin kinds, declared in the export descriptor:
 
-- `linked` — what exists today (V5/V6/ext);
+- `linked` - STATIC/SHARED widget plugins;
 - `isolated` — a shared library that imports nothing from the host, includes no Dear ImGui header,
   and interacts through one versioned table of C function pointers (`distimgui_host_services`).
 

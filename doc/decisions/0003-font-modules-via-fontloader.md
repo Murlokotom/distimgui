@@ -40,9 +40,10 @@ explicitly by calling `ImFontAtlas::SetFontLoader()` during its init step.
 - `imgui_core` stays free of FreeType: no FreeType headers or link flags leak into the core module,
   and the core ABI hash is unaffected by the font choice.
 - Behavior matches the macro form, because upstream defines the macro in terms of the same call.
-- In a static composition (V3) the choice is still build-time: two test host binaries are produced,
-  one per font module, because the two modules cannot both be linked (same symbol names).
-  In dynamic compositions (V4/V5) the choice becomes a load-time decision.
+- In single packing modes both rasterizers are compiled in and `distimgui_fonts_select()` chooses
+  one before fonts are added (each rasterizer has its own apply symbol and registers itself).
+- In `SEPARATED_SHARED` and with `FONT_PLUGIN=ON` the rasterizers are DLLs that register themselves
+  and can still be selected by name at run time.
 - The golden demo baseline is per font module: FreeType and stb produce different pixels by design,
   so each module has its own `tests/golden/<font-module>/` set. A difference **between** the two
   baselines is expected; a difference within one baseline is a defect.

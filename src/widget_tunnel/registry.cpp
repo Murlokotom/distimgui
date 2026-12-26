@@ -1,6 +1,7 @@
 #include "tunnel/distimgui_tunnel.h"
 
 #include <cstring>
+#include <string>
 #include <vector>
 
 /**
@@ -15,7 +16,7 @@ namespace
 {
 struct ModuleTable
 {
-    const char* name;
+    std::string name;
     const distimgui_tunnel_entry* entries;
     uint32_t count;
 };
@@ -34,7 +35,7 @@ const ModuleTable* FindModule(const char* module)
     }
     for (const ModuleTable& table : Tables())
     {
-        if (std::strcmp(table.name, module) == 0)
+        if (table.name == module)
         {
             return &table;
         }
@@ -68,7 +69,7 @@ extern "C" void distimgui_tunnel_register_module(const char* module, const disti
     }
     for (ModuleTable& table : Tables())
     {
-        if (std::strcmp(table.name, module) == 0)
+        if (table.name == module)
         {
             // Re-registration replaces the table: a reloaded module brings fresh code pointers.
             table.entries = entries;
@@ -77,6 +78,26 @@ extern "C" void distimgui_tunnel_register_module(const char* module, const disti
         }
     }
     Tables().push_back(ModuleTable{module, entries, count});
+}
+
+extern "C" void distimgui_tunnel_unregister_module(const char* module)
+{
+    if (module == nullptr)
+    {
+        return;
+    }
+    std::vector<ModuleTable>& tables = Tables();
+    for (std::size_t i = 0; i < tables.size();)
+    {
+        if (tables[i].name == module)
+        {
+            tables.erase(tables.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+        else
+        {
+            i++;
+        }
+    }
 }
 
 extern "C" int distimgui_tunnel_dispatch(const char* module, const char* function, distimgui_arg* args, uint32_t count, int* result)

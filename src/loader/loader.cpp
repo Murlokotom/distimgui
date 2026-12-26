@@ -5,6 +5,7 @@
 
 #include "dist/distimgui_module.h"
 #include "loader/distimgui_loader.h"
+#include "tunnel/distimgui_tunnel.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -888,6 +889,11 @@ extern "C" void distimgui_loader_plugin_shutdown(distimgui_plugin_handle* plugin
         return;
     }
     plugin->export_table->shutdown(plugin->state);
+    // The plugin's tunnel tables live in the DLL that is about to be unloaded.
+    if (plugin->info.module_id != nullptr)
+    {
+        distimgui_tunnel_unregister_module(plugin->info.module_id);
+    }
     plugin->state = nullptr;
     plugin->initialised = false;
     plugin->info.state = 0;

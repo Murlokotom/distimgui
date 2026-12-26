@@ -141,7 +141,7 @@ endif()
 if(DISTIMGUI_IMGUI_VERSION LESS 19310)
     message(FATAL_ERROR "distimgui: Dear ImGui 1.93.1 or newer is required (found IMGUI_VERSION_NUM=${DISTIMGUI_IMGUI_VERSION} in ${_imgui_root})")
 endif()
-set(DISTIMGUI_IMGUI_DIR "${_imgui_root}")
+set(DISTIMGUI_IMGUI_DIR "${_imgui_root}" CACHE INTERNAL "Resolved Dear ImGui source directory")
 
 if(INCLUDE_IMPLOT)
     if(IMPLOT_DIR)
@@ -922,6 +922,25 @@ else()
         distimgui_interface_alias(dist_imgui_abi ${DISTIMGUI_RUNTIME_TARGET})
     endif()
 endif()
+
+# --------------------------------------------------------------------------------------------------
+# In-tree namespace aliases (same names as the installed DistImgui:: package targets)
+# --------------------------------------------------------------------------------------------------
+function(distimgui_namespace_alias target_name alias_name)
+    if(TARGET ${target_name} AND NOT TARGET ${alias_name})
+        add_library(${alias_name} ALIAS ${target_name})
+    endif()
+endfunction()
+distimgui_namespace_alias(${DISTIMGUI_RUNTIME_TARGET} DistImgui::runtime)
+foreach(_ns_target
+        imgui_core imgui_widgets imgui_demo imgui_fonts_stb imgui_fonts_freetype imgui_renderer_null
+        dist_imgui_loader dist_imgui_widget_tunnel dist_imgui_host_services dist_imgui_broker_client
+        dist_imgui_abi implot implot3d)
+    distimgui_namespace_alias(${_ns_target} DistImgui::${_ns_target})
+endforeach()
+foreach(_ns_backend IN LISTS DISTIMGUI_BACKEND_TARGETS)
+    distimgui_namespace_alias(${_ns_backend} DistImgui::${_ns_backend})
+endforeach()
 
 # --------------------------------------------------------------------------------------------------
 # Install / package

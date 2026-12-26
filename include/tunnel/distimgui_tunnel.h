@@ -91,6 +91,10 @@ extern "C"
     /* Publishes a module's table. Names must be unique inside a module; the first match wins. */
     void distimgui_tunnel_register_module(const char* module, const distimgui_tunnel_entry* entries, uint32_t count);
 
+    /* Removes a module's table, e.g. when its plugin is unloaded. The registry keeps its own copy of
+     * the module name, so unloading a DLL never leaves a dangling name pointer. */
+    void distimgui_tunnel_unregister_module(const char* module);
+
     /* Registries of every module, flattened; used as the client backend by install(). */
     int distimgui_tunnel_dispatch(const char* module, const char* function, distimgui_arg* args, uint32_t count, int* result);
     int distimgui_tunnel_describe(const char* module, const char* function, distimgui_signature* out);

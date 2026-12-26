@@ -51,7 +51,10 @@ An isolated plugin DLL:
 - talks to the host's real Dear ImGui context only through the UI tunnel (version 4) inside host
   services v5;
 - registers a table of widget functions (widget tunnel) that the host can call by name;
-- owns its heap and C++ runtime (may use another compiler than the host).
+- owns its heap and C++ runtime, linked statically into the DLL on Windows (`-static` /
+  `-static-libgcc -static-libstdc++`; no `libstdc++-6.dll`, `libgcc_s_seh-1.dll` or
+  `libwinpthread-1.dll` imports), and may use another compiler than the host. The `usertest`
+  project builds its three plugins with Clang against a GCC host as a stricter isolation check.
 
 ## 2. How an isolated plugin accesses the host ImGui context and functions
 

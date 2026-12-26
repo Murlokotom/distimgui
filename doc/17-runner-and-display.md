@@ -189,7 +189,8 @@ The repository's `usertest` project is a complete interactive example built with
 on `../distributed_imgui` and the three plugin repositories:
 
 - `SEPARATED_SHARED=ON`, `BACKEND_PLUGIN=ON`, `BACKEND=OPENGL3_GLFW;DX11_WIN32`;
-- three plugins built as `IPLUGIN` DLLs;
+- three plugins built as `IPLUGIN` DLLs by a nested CMake project with Clang and a statically
+  linked C/C++ runtime inside each DLL (host runtime and `usertest.exe` use GCC);
 - `distimgui::Runner` manages the window, visual driver combo, font driver combo, plugin
   load/unload/draw checkboxes and BMP screenshots;
 - all `.exe`/`.dll` are written to `usertest/exec/debug`; `--smoke` runs a hidden automated pass

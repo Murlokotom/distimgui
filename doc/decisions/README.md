@@ -18,3 +18,5 @@ history.
 | [0018](0018-isolated-plugins.md) | Isolated plugins: C ABI, host services v5, UI tunnel v4, broker |
 | [0019](0019-build-system-options-and-packing-modes.md) | Orthogonal build options and packing modes |
 | [0020](0020-plugin-modes-and-backends.md) | Backend/font plugins and three-mode widget plugins |
+| [0021](0021-display-helpers-runner-screenshots.md) | Display helpers, Runner class and screenshots |
+| [0022](0022-plugin-tunnel-shim-layout-parity.md) | Plugin tunnel shim mirrors host ImGui layout state |

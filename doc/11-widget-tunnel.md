@@ -125,6 +125,17 @@ Skips, with reasons in the generated `tunnel_coverage.txt`:
 Consequence: `Text` is not tunnelable (`IM_FMTARGS`), `TextUnformatted` is. `Combo` is not
 (string array), `BeginCombo` + `Selectable` are.
 
+## 5.1 Plugin-side shim (IPLUGIN)
+
+In isolated plugins the widget table is the host-facing side, while the plugin's upstream code
+still calls `ImGui::...`. Each plugin compiles a small shim (`src/imgui_tunnel_shim.cpp`) that
+forwards those calls through UI tunnel v4 to the host's real context. The shim keeps fake
+`ImGuiContext`/`ImGuiWindow`/font storage in sync with host snapshots (`get_frame_state`) and must
+mirror layout state read directly by upstream code. In particular, `ImGuiWindow::DC.IsSameLine`
+is updated on `SameLine`/`Bullet`/`NewLine`/item calls; without it block separators and list
+lines in `imgui_rich_md` merge in plugin mode. The RichMd mode-parity test now compares the exact
+geometry hash between direct and isolated builds. See `doc/16-plugin-isolation.md`.
+
 ## 6. Test
 
 `tests/tunnel_parity` draws the same window twice — once with direct Dear ImGui calls, once through the

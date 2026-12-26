@@ -1,6 +1,6 @@
 # 14. Compatibility matrix
 
-## Packing modes and features
+## 1. Packing modes and features
 
 | Feature | SINGLE_STATIC | SINGLE_SHARED | SEPARATED_SHARED |
 |---|---|---|---|
@@ -11,13 +11,15 @@
 | `BACKEND_PLUGIN=ON` | configure error | supported | supported |
 | `FONT_PLUGIN=ON` | configure error | supported | supported |
 | `IPLUGIN_SUPPORT=ON` | merged into `.a` + broker exe | merged into DLL + broker exe | static host libs + broker exe |
+| `IPLUGIN_SUPPORT=OFF` | removes plugin infra | removes plugin infra | removes plugin infra |
 | Plugin `STATIC` | supported | supported | supported |
 | Plugin `SHARED` | not compatible | supported | supported |
 | Plugin `IPLUGIN` | supported (with support ON) | supported (with support ON) | supported (with support ON) |
 | `EXAMPLE=ON` | supported | supported | supported |
+| `DISTIMGUI_CXX_STANDARD=11` | supported | configure error | configure error |
 | Broker executable/tests | Windows only | Windows only | Windows only |
 
-## Backends
+## 2. Backends
 
 | Name | Status | Platform | Requirements |
 |---|---|---|---|
@@ -29,7 +31,25 @@
 | `OPENGL2_GLFW` | recognized, not implemented | Windows/Linux | ignored with warning |
 | `NULL` | always built | all | not a `BACKEND` value; headless tests only |
 
-## Dear ImGui
+## 3. Plugin modes
+
+| Mode | Header macro | Library | Compiler/CRT/ABI | Host packing |
+|---|---|---|---|---|
+| Static | `DISTIMGUI<NAME>_STATIC` | `libdistimgui_<name>_static.a` | same as host | any |
+| Shared | `DISTIMGUI<NAME>_SHARED` | `libdistimgui_<name>_shared.dll` + import lib | same as host | `SINGLE_SHARED`/`SEPARATED_SHARED` |
+| Isolated | `DISTIMGUI<NAME>_IPLUGIN` (default if no macro) | `libdistimgui_<name>_iplugin.dll` | independent | any with `IPLUGIN_SUPPORT=ON` |
+
+## 4. Dear ImGui
 
 Source version must be 1.93.1 or newer (`IMGUI_VERSION_NUM >= 19310`). Pinned versions are listed in
 `cmake/vendor_pins.cmake`.
+
+## 5. Linux notes
+
+- Verified with Ubuntu 26.04 (GCC 15.2, Clang) for `SINGLE_SHARED`, `SINGLE_STATIC`,
+  `SEPARATED_SHARED`, `FONT_PLUGIN`, `BACKEND_PLUGIN`, no-plots, no-IPLUGIN, and all three plugin
+  repositories.
+- The broker is Windows only (named shared memory/events); on Linux it is omitted and broker tests
+  are skipped.
+- Required packages: `build-essential cmake ninja-build libglfw3-dev libgl1-mesa-dev
+  libfreetype-dev libclang-dev python3-clang libx11-dev python3` (plus `xvfb` for `example_smoke`).

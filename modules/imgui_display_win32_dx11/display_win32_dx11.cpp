@@ -1,23 +1,31 @@
 // Display module: Win32 window + Direct3D 11 device, swap chain, platform backend and renderer all
 // inside one binary. The application sees only dist/distimgui_display.h (ADR 0010).
 
-#include "dist/distimgui_display.h"
+#include "imgui.h"
 
+#include "dist/distimgui_display.h"
 #include "dist/distimgui_platform.h"
 #include "dist/distimgui_renderer.h"
 #include "dist/distimgui_renderer_dx11.h"
-
-#include "imgui.h"
-
-#include <windows.h>
+#include "dist/distimgui_screenshot.h"
 
 #include <d3d11.h>
+#include <windows.h>
+
+#include <cstring>
+#include <string>
+#include <vector>
 
 struct distimgui_display
 {
     bool open;
     bool viewports;
     bool should_close;
+    bool screenshot_requested = false;
+    std::string screenshot_path;
+    std::vector<unsigned char> last_screenshot;
+    int last_width = 0;
+    int last_height = 0;
 };
 
 namespace
@@ -31,25 +39,24 @@ bool g_initialised = false;
 
 LRESULT WINAPI WndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
-    if (distimgui_platform_handle_message(hwnd, message, static_cast<uintptr_t>(wparam),
-                                          static_cast<intptr_t>(lparam)) != 0)
+    if (distimgui_platform_handle_message(hwnd, message, static_cast<uintptr_t>(wparam), static_cast<intptr_t>(lparam)) != 0)
     {
         return 1;
     }
 
     switch (message)
     {
-    case WM_SYSCOMMAND:
-        if ((wparam & 0xFFF0) == SC_KEYMENU)
-        {
+        case WM_SYSCOMMAND:
+            if ((wparam & 0xFFF0) == SC_KEYMENU)
+            {
+                return 0;
+            }
+            break;
+        case WM_DESTROY:
+            PostQuitMessage(0);
             return 0;
-        }
-        break;
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        return 0;
-    default:
-        break;
+        default:
+            break;
     }
     return DefWindowProcW(hwnd, message, wparam, lparam);
 }
@@ -74,11 +81,11 @@ bool CreateWindowAndDevice(const distimgui_display_desc* description)
     const wchar_t* title = L"distributed_imgui display";
     if (description != nullptr && description->title != nullptr)
     {
-        title = L"distributed_imgui display"; // wide/UTF-8 conversion kept out of this module
+        title = L"distributed_imgui display";  // wide/UTF-8 conversion kept out of this module
     }
 
-    g_hwnd = CreateWindowW(window_class.lpszClassName, title, WS_OVERLAPPEDWINDOW, 60, 60, width, height, nullptr,
-                           nullptr, window_class.hInstance, nullptr);
+    g_hwnd = CreateWindowW(
+        window_class.lpszClassName, title, WS_OVERLAPPEDWINDOW, 60, 60, width, height, nullptr, nullptr, window_class.hInstance, nullptr);
     if (g_hwnd == nullptr)
     {
         return false;
@@ -100,8 +107,17 @@ bool CreateWindowAndDevice(const distimgui_display_desc* description)
 
     const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0};
     D3D_FEATURE_LEVEL obtained = D3D_FEATURE_LEVEL_11_0;
-    if (FAILED(D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, levels, 2,
-                                             D3D11_SDK_VERSION, &swap_desc, &g_swap_chain, &g_device, &obtained,
+    if (FAILED(D3D11CreateDeviceAndSwapChain(nullptr,
+                                             D3D_DRIVER_TYPE_HARDWARE,
+                                             nullptr,
+                                             0,
+                                             levels,
+                                             2,
+                                             D3D11_SDK_VERSION,
+                                             &swap_desc,
+                                             &g_swap_chain,
+                                             &g_device,
+                                             &obtained,
                                              &g_device_context)))
     {
         return false;
@@ -161,7 +177,7 @@ void ClientSize(int* width, int* height)
         *height = 0;
     }
 }
-} // namespace
+}  // namespace
 
 extern "C" int distimgui_display_create(const distimgui_display_desc* description, distimgui_display** out_display)
 {
@@ -267,6 +283,50 @@ extern "C" void distimgui_display_present(distimgui_display* display)
     g_device_context->ClearRenderTargetView(g_render_target, clear_color);
     distimgui_renderer_render_draw_data(ImGui::GetDrawData());
 
+    if (display->screenshot_requested)
+    {
+        ID3D11Texture2D* back_buffer = nullptr;
+        if (SUCCEEDED(g_swap_chain->GetBuffer(0, IID_PPV_ARGS(&back_buffer))) && back_buffer != nullptr)
+        {
+            D3D11_TEXTURE2D_DESC desc = {};
+            back_buffer->GetDesc(&desc);
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.BindFlags = 0;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            desc.MiscFlags = 0;
+            ID3D11Texture2D* staging = nullptr;
+            if (SUCCEEDED(g_device->CreateTexture2D(&desc, nullptr, &staging)) && staging != nullptr)
+            {
+                g_device_context->CopyResource(staging, back_buffer);
+                D3D11_MAPPED_SUBRESOURCE mapped = {};
+                if (SUCCEEDED(g_device_context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped)) && mapped.pData != nullptr)
+                {
+                    const int s_width = static_cast<int>(desc.Width);
+                    const int s_height = static_cast<int>(desc.Height);
+                    const std::size_t row = static_cast<std::size_t>(s_width) * 4u;
+                    display->last_screenshot.resize(row * static_cast<std::size_t>(s_height));
+                    for (int y = 0; y < s_height; y++)
+                    {
+                        std::memcpy(display->last_screenshot.data() + static_cast<std::size_t>(y) * row,
+                                    static_cast<const unsigned char*>(mapped.pData) + static_cast<std::size_t>(y) * mapped.RowPitch,
+                                    row);
+                    }
+                    display->last_width = s_width;
+                    display->last_height = s_height;
+                    g_device_context->Unmap(staging, 0);
+                    if (!display->screenshot_path.empty())
+                    {
+                        distimgui_save_bmp_rgba(display->screenshot_path.c_str(), display->last_screenshot.data(), s_width, s_height);
+                    }
+                }
+                staging->Release();
+            }
+            back_buffer->Release();
+        }
+        display->screenshot_requested = false;
+        display->screenshot_path.clear();
+    }
+
     if (display->viewports)
     {
         distimgui_platform_update_windows();
@@ -325,4 +385,50 @@ extern "C" void distimgui_display_destroy(distimgui_display* display)
         g_initialised = false;
     }
     delete display;
+}
+
+extern "C" int distimgui_display_screenshot(distimgui_display* display, const char* path)
+{
+    if (display == nullptr || !display->open)
+    {
+        return 1;
+    }
+    display->screenshot_requested = true;
+    display->screenshot_path = path != nullptr ? path : "";
+    return 0;
+}
+
+extern "C" int distimgui_display_screenshot_rgba(const distimgui_display* display, unsigned char* rgba, int capacity, int* width, int* height)
+{
+    if (display == nullptr || display->last_screenshot.empty())
+    {
+        if (width != nullptr)
+        {
+            *width = 0;
+        }
+        if (height != nullptr)
+        {
+            *height = 0;
+        }
+        return 1;
+    }
+    if (width != nullptr)
+    {
+        *width = display->last_width;
+    }
+    if (height != nullptr)
+    {
+        *height = display->last_height;
+    }
+    const int required = static_cast<int>(display->last_screenshot.size());
+    if (rgba == nullptr || capacity <= 0)
+    {
+        return 0;
+    }
+    if (capacity < required)
+    {
+        return 2;
+    }
+    std::memcpy(rgba, display->last_screenshot.data(), display->last_screenshot.size());
+    return 0;
 }

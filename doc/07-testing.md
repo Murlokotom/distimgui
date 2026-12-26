@@ -19,26 +19,41 @@ live in `tests/golden/stb/frames.sha256` and `tests/golden/freetype/frames.sha25
   works; the selected rasterizer installs.
 - `golden_*`, `header_contract` (C++11 floor compile), `host_services_v5`, `isolated_plugin`,
   `isolated_plugin_no_host_imports` (the isolated DLL imports no host/imgui symbols),
-  `broker_gauge_test`, `broker_crash_test`, `broker_helper_test`,
+  `broker_gauge_test`, `broker_crash_test`, `broker_helper_test` (Windows),
   `tunnel_parity`, `tunnel_custom`.
 - `example_smoke`: starts `distimgui_demo` with `DISTIMGUI_DEMO_SMOKE=1` (hidden window, 8 frames).
   It requires a working display/OpenGL or backend in the environment.
 
-Skipped automatically when `IPLUGIN_SUPPORT=OFF`: all isolated-plugin and broker/tunnel tests.
+`IPLUGIN_SUPPORT=OFF` skips all isolated-plugin and broker/tunnel tests. On non-Windows platforms
+the broker tests are skipped (the broker transport is Windows only).
 
 ## Plugin repository tests
 
 Each plugin repository builds a common test source in every enabled mode:
 
 - `*_smoke_static`, `*_smoke_shared`, `*_smoke_iplugin` (plus broker tests for plugins that support
-  brokered execution, IPLUGIN only);
+  brokered execution, IPLUGIN only, Windows);
 - `*_no_host_imports` for the IPLUGIN DLL only;
-- `*_mode_parity`: runs every built mode and compares a functional signature (draw vertex counts,
-  texture counts and state round-trips), so STATIC/SHARED/IPLUGIN stay in parity.
+- `*_mode_parity`: runs every built mode and compares a functional signature; RichMd also compares
+  the exact geometry hash so its UI-tunnel shim layout (SameLine/Bullet/NewLine state) must match
+  direct Dear ImGui.
+
+## `usertest` automated smoke
+
+`usertest` (SEPARATED_SHARED + backend plugins OPENGL3_GLFW/DX11_WIN32 + three IPLUGIN DLLs via
+`add_subdirectory`, built on `distimgui::Runner`) supports:
+
+```bash
+usertest.exe --smoke
+```
+
+The hidden pass runs 40 frames and exercises runtime backend switching OpenGL → DX11 → OpenGL,
+runtime font rasterizer switching (`stb_truetype` ↔ `freetype`), plugin disable/enable,
+unload/reload, BMP screenshot capture on both backends (`usertest_smoke_dx11.bmp`,
+`usertest_smoke_opengl3.bmp`), `LastScreenshot` RGBA readback and final cleanup. Both screenshots
+are also useful for visual debugging of RichMd/ColorTextEdit/VisualNodeSystem rendering.
 
 ## Build matrix
-
-The recommended matrix (see CI workflow) is:
 
 | Configuration | Checks |
 |---|---|
@@ -50,6 +65,7 @@ The recommended matrix (see CI workflow) is:
 | `IPLUGIN_SUPPORT=OFF` | build succeeds; plugin infrastructure absent |
 | `INCLUDE_IMPLOT=OFF`/`INCLUDE_IMPLOT3D=OFF` | example checkboxes are no-ops, build succeeds |
 | each plugin repo against the installed package | STATIC/SHARED/IPLUGIN builds, tests, parity; `SHARED` rejected on `SINGLE_STATIC`; `IPLUGIN` rejected when support is off |
+| Linux (WSL Ubuntu 26.04) GCC/Clang | same configurations verified; broker omitted on Linux |
 
 ## Package smoke
 

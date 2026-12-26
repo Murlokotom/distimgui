@@ -20,8 +20,11 @@ instead of fixed packaging variants.
   downloaded into `CACHE_DIR` (`<build>/_vendor` by default). Dear ImGui 1.93.1 or newer is required.
 
 The public C contract compiles as C++11; shared and plugin builds use C++17 or newer (default C++20).
-See [doc/05-build-system.md](doc/05-build-system.md) for the complete option reference and
-[doc/10-build-variants-guide.md](doc/10-build-variants-guide.md) for recipes.
+See [doc/05-build-system.md](doc/05-build-system.md) for the complete option reference,
+[doc/10-build-variants-guide.md](doc/10-build-variants-guide.md) for recipes and installed results,
+[doc/16-plugin-isolation.md](doc/16-plugin-isolation.md) for plugin architecture/APIs and
+[doc/17-runner-and-display.md](doc/17-runner-and-display.md) for the `distimgui::Runner` helper,
+display helpers and screenshots.
 
 ## Requirements
 
@@ -65,13 +68,20 @@ target_link_libraries(app PRIVATE DistImgui::runtime)
 See [doc/15-installation.md](doc/15-installation.md) for the exported targets, plugin packages and
 installation layout.
 
-## Plugin repositories
+## Plugin repositories and usertest
 
-Three widget plugin repositories are built against the installed package and offer independent
-`STATIC`, `SHARED` and `IPLUGIN` modes with one shared header per plugin:
+Three widget plugin repositories are built against the installed package (or included in-tree via
+`add_subdirectory`) and offer independent `STATIC`, `SHARED` and `IPLUGIN` modes with one shared
+header per plugin:
 
 - `../DistImGuiColorTextEdit`
 - `../DistVisualNodeSystem`
 - `../DistImGuiRichMd`
 
-See [doc/16-plugin-isolation.md](doc/16-plugin-isolation.md).
+`../usertest` is an interactive example built with `add_subdirectory` on this project and the three
+plugins: `SEPARATED_SHARED` + backend plugins (`OPENGL3_GLFW` / `DX11_WIN32`) + three IPLUGIN DLLs,
+runtime driver/font switching, plugin load/unload and BMP screenshots, using the
+`distimgui::Runner` helper.
+
+See [doc/16-plugin-isolation.md](doc/16-plugin-isolation.md) and
+[doc/17-runner-and-display.md](doc/17-runner-and-display.md).

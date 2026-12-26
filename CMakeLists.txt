@@ -472,6 +472,7 @@ set(DISTIMGUI_NULL_RENDERER_SOURCES
     "${PROJECT_SOURCE_DIR}/modules/imgui_renderer_null/renderer_null.cpp"
     "${PROJECT_SOURCE_DIR}/modules/imgui_renderer_null/imgui_impl_null.cpp")
 set(DISTIMGUI_ABI_SOURCES "${PROJECT_SOURCE_DIR}/modules/dist_imgui_abi/compat.cpp" "${DISTIMGUI_ABI_HASH_SOURCE}")
+set(DISTIMGUI_SCREENSHOT_SOURCE "${PROJECT_SOURCE_DIR}/modules/dist_imgui_screenshot/screenshot_bmp.cpp")
 if(INCLUDE_IMPLOT)
     set(DISTIMGUI_IMPLOT_SOURCES
         "${PROJECT_SOURCE_DIR}/modules/imgui_ext_implot/ext_implot.cpp"
@@ -509,7 +510,9 @@ function(_distimgui_backend_compile_defs id lower combined out_defs)
         "distimgui_display_present=distimgui_backend_${lower}_display_present"
         "distimgui_display_size=distimgui_backend_${lower}_display_size"
         "distimgui_display_run=distimgui_backend_${lower}_display_run"
-        "distimgui_display_destroy=distimgui_backend_${lower}_display_destroy")
+        "distimgui_display_destroy=distimgui_backend_${lower}_display_destroy"
+        "distimgui_display_screenshot=distimgui_backend_${lower}_display_screenshot"
+        "distimgui_display_screenshot_rgba=distimgui_backend_${lower}_display_screenshot_rgba")
     if(combined)
         list(APPEND _defs
             "distimgui_platform_window_create=distimgui_backend_${lower}_platform_window_create"
@@ -602,7 +605,8 @@ else()
     if(NOT BACKEND_PLUGIN)
         string(TOLOWER "${DISTIMGUI_FIRST_BACKEND}" _lower)
         _distimgui_backend_compile_defs("${DISTIMGUI_FIRST_BACKEND}" "${_lower}" FALSE _backend_defs)
-        list(APPEND DISTIMGUI_RUNTIME_SOURCE_LIST ${DISTIMGUI_FIRST_DISPLAY} ${DISTIMGUI_FIRST_PLATFORM} ${DISTIMGUI_FIRST_RENDERER} ${DISTIMGUI_BACKEND_REGISTER_SOURCE})
+        list(APPEND DISTIMGUI_RUNTIME_SOURCE_LIST ${DISTIMGUI_FIRST_DISPLAY} ${DISTIMGUI_FIRST_PLATFORM} ${DISTIMGUI_FIRST_RENDERER}
+            ${DISTIMGUI_BACKEND_REGISTER_SOURCE} ${DISTIMGUI_SCREENSHOT_SOURCE})
         set(_source_defs "${_backend_defs};DISTIMGUI_BACKEND_ID=\"${DISTIMGUI_FIRST_BACKEND}\"")
         if(DISTIMGUI_FIRST_BACKEND_DEFS)
             list(APPEND _source_defs ${DISTIMGUI_FIRST_BACKEND_DEFS})
@@ -708,7 +712,7 @@ if(BACKEND_PLUGIN)
         string(TOLOWER "${_id}" _lower)
         set(_target "backend_${_lower}")
         add_library(${_target} SHARED
-            ${_display} ${_platform} ${_renderer} ${DISTIMGUI_BACKEND_REGISTER_SOURCE})
+            ${_display} ${_platform} ${_renderer} ${DISTIMGUI_BACKEND_REGISTER_SOURCE} ${DISTIMGUI_SCREENSHOT_SOURCE})
         distimgui_apply_common_props(${_target})
         _distimgui_backend_compile_defs("${_id}" "${_lower}" TRUE _backend_defs)
         set(_target_defs ${_backend_defs}
@@ -790,7 +794,7 @@ else()
         endif()
         # display module: renamed display entry points + registration shim
         set(_display_target "imgui_display_${_lower}")
-        add_library(${_display_target} SHARED ${DISTIMGUI_FIRST_DISPLAY} ${DISTIMGUI_BACKEND_REGISTER_SOURCE})
+        add_library(${_display_target} SHARED ${DISTIMGUI_FIRST_DISPLAY} ${DISTIMGUI_BACKEND_REGISTER_SOURCE} ${DISTIMGUI_SCREENSHOT_SOURCE})
         distimgui_apply_common_props(${_display_target})
         _distimgui_backend_compile_defs("${DISTIMGUI_FIRST_BACKEND}" "${_lower}" FALSE _backend_defs)
         target_compile_definitions(${_display_target} PRIVATE ${_backend_defs}

@@ -1,86 +1,304 @@
-# 16. Plugins: isolated plugins and three-mode widget plugins
+# 16. Plugins: isolated plugins, three-mode widget plugins and plugin APIs
 
-## 1. Isolated plugins (IPLUGIN)
+This document describes how plugins are organised on both sides:
 
-An isolated plugin is a DLL loaded through `dist_imgui_loader`. It is compiled without Dear ImGui
-source, links no host library, owns its heap and may use a different compiler than the host.
+- how an isolated plugin accesses the host's Dear ImGui context and functions;
+- how the host discovers, loads and calls plugin functions without including the plugin's header;
+- how the three plugin build modes (`STATIC`, `SHARED`, `IPLUGIN`) work;
+- how backend/font plugins and the broker fit into the same model.
 
-Its contract is the C ABI:
+## 1. Architecture at a glance
 
-- `distimgui_plugin_export_v1()` export descriptor (module id, version, compiler name, host services
-  range, init/shutdown/manifest callbacks, isolation `c-abi`);
-- host services version **5** (`include/host/distimgui_host.h`): memory, textures, IO, drawing,
-  clipboard, UI tunnel;
-- UI tunnel version **4** (`include/host/distimgui_ui_tunnel.h`) for Dear ImGui calls, including
-  child windows, tables, tabs, combos, style/font queries and text/input operations;
-- a static JSON manifest (`distimgui.plugin/1`) declaring widgets, capabilities and requirements;
-- the widget call tunnel: module tables are registered during `PluginInit` and called by name from
-  the host (`distimgui_call_*` / `distimgui::client::Call`).
+```mermaid
+flowchart LR
+    subgraph Host[Host application]
+        HC[Dear ImGui context<br/>runtime: imgui_core/widgets/demo]
+        HS[host services v5<br/>memory, textures, IO, draw, clipboard]
+        UT[UI tunnel v4<br/>ImGui operations on host context]
+        WT[widget tunnel<br/>name -> adapter table]
+        LD[dist_imgui_loader]
+        APP[application / distimgui::Runner]
+        APP --> LD
+        APP --> HC
+        HC --- HS
+        HS --- UT
+        WT --- LD
+        APP --> WT
+    end
 
-`IPLUGIN_SUPPORT=ON` builds `dist_imgui_loader`, `dist_imgui_host_services`,
-`dist_imgui_widget_tunnel`, `dist_imgui_broker_client`, `dist_imgui_abi`, the generated
-`imgui_widgets_tunnel` table and `distimgui_broker(.exe)`. In single modes these are part of the
-single runtime; in `SEPARATED_SHARED` they are separate static host libraries. With
-`IPLUGIN_SUPPORT=OFF` they are absent and an `IPLUGIN` plugin package fails at configure time.
+    subgraph Plugin[Isolated plugin DLL (IPLUGIN)]
+        PS[plugin logic<br/>upstream widget code]
+        SHIM[imgui_tunnel_shim.cpp<br/>fake ImGui API -> UI tunnel]
+        STATE[plugin state<br/>handles, own heap/CRT]
+        MAN[distimgui_plugin_export_v1<br/>init/shutdown/manifest]
+        PS --> SHIM
+        PS --> STATE
+        MAN --> PS
+    end
 
-### Broker
+    LD -->|dlopen/LoadLibrary| MAN
+    MAN -->|PluginInit(host services)| HS
+    SHIM -->|tunnel_ops / draw_text / get_frame_state| UT
+    WT -->|dispatch(module, function)| Plugin
+```
 
-`distimgui_broker` (Windows only; named shared memory and events) runs an isolated plugin out of
-process over shared memory; host-service and UI-tunnel calls travel through IPC, and a plugin crash
-is reported/restarted without taking the host down. The broker client is
-`DistImgui::dist_imgui_broker_client` (C) and `include/sdk/distimgui_broker_client.hpp`
-(C++17/20 helper). On Linux/other platforms the broker client and executable are not built and the
-broker tests are skipped; loader, host services, UI tunnel and widget tunnel remain available.
+An isolated plugin DLL:
 
-## 2. Widget plugin repositories: STATIC, SHARED, IPLUGIN
+- links **no** `imgui` or `dist_imgui` library (checked by `no_host_imports` tests);
+- compiles upstream code against the host's Dear ImGui **headers** for types, enums and inline
+  helpers only; no Dear ImGui `.cpp` is compiled into the plugin;
+- receives one pointer to the host services table during `PluginInit`;
+- talks to the host's real Dear ImGui context only through the UI tunnel (version 4) inside host
+  services v5;
+- registers a table of widget functions (widget tunnel) that the host can call by name;
+- owns its heap and C++ runtime (may use another compiler than the host).
 
-Every plugin repository (`DistImGuiColorTextEdit`, `DistVisualNodeSystem`, `DistImGuiRichMd`)
-provides three independent options, all `ON` by default, with distinct library names and CMake
-targets:
+## 2. How an isolated plugin accesses the host ImGui context and functions
 
-| Option | Output | Requirements | Public header macro |
-|---|---|---|---|
-| `STATIC` | `libdistimgui_<name>_static.a` | host compiler ID/version/CRT/ABI; any packing | `DISTIMGUI<NAME>_STATIC` |
-| `SHARED` | `libdistimgui_<name>_shared.dll` + import lib | host shared packing (`SINGLE_SHARED` or `SEPARATED_SHARED`), same compiler/CRT/ABI | `DISTIMGUI<NAME>_SHARED` |
-| `IPLUGIN` | `libdistimgui_<name>_iplugin.dll` | host `IPLUGIN_SUPPORT=ON`; cross-compiler allowed | `DISTIMGUI<NAME>_IPLUGIN` |
+### 2.1 Host services and UI tunnel
 
-Macro names: `DISTIMGUICOLORTEXTEDIT_*`, `DISTVISUALNODESYSTEM_*`, `DISTIMGUIRICHMD_*`.
+`include/host/distimgui_host.h` defines `distimgui_host_services` (version 5). Important parts:
 
-All three modes use **one shared public header** per plugin (for example
-`distimgui_richmd/richmd.hpp`). At most one mode macro may be defined; if none is defined the header
-defaults to `IPLUGIN` (calls become no-ops/default values when the plugin is not loaded). `STATIC`
-and `SHARED` require the linked library (a missing library is a link error, not a no-op).
+- `user` — opaque host pointer passed back to every callback;
+- `version`, `struct_size` — checked by `PluginInit`;
+- `ui` — pointer to `distimgui_ui_tunnel` (version 4) with functions such as `get_frame_state`,
+  `begin_child`, `end_child`, `draw_rect_filled`, `draw_text`, `calc_text_size`,
+  `push_font_id`, `pop_font`, `get_style`, `get_font_baked_ascent`, `text_unformatted`,
+  `text_wrapped`, `same_line`, `new_line`, `bullet`, `separator`, `dummy`, `indent`, `unindent`,
+  `table_*`, `combo_*`, `button`, `invisible_button`, `text_link`, `image`, ...;
+- `texture_create`, `texture_update`, `texture_destroy`, `draw_image` — texture pipeline;
+- `io_get_clipboard`, `io_set_clipboard`, `get_time`, `get_cursor_screen_pos`, `invisible_button`,
+  `calc_text_size`, ... — host-service shortcuts used by plugins.
 
-Common header API additions in every mode:
+The host implements these callbacks in `src/host_services/ui_tunnel.cpp` and
+`src/host_services/host_services.cpp` using the real Dear ImGui context of the host frame.
 
-- `Available()`: true in `STATIC`/`SHARED`; `IPLUGIN` checks that the module is registered/loaded;
-- `Initialize()`: returns true in `STATIC`/`SHARED`; `IPLUGIN` returns `Available()`;
-- `Shutdown()`: no-op in all modes (the library stays loaded).
+### 2.2 Plugin-side shim (`imgui_tunnel_shim.cpp`)
 
-Frame and current-window semantics are preserved in every mode: `ShowEditor`/`ShowArea`/
-`RenderDocument` draw in the host's current window at the current cursor position using the host's
-Dear ImGui context. In `STATIC`/`SHARED` the unmodified upstream code calls Dear ImGui directly
-through the host runtime; in `IPLUGIN` the same code is compiled against the UI tunnel shim and
-executes on the host through host services.
+Upstream widget libraries (`TextEditor.cpp`, `VisualNodeSystem.cpp`, `imgui_rich_md`) call
+`ImGui::...` functions and read a few fields of `ImGuiContext`, `ImGuiWindow`, `ImGuiIO`,
+`ImGuiStyle`. In `IPLUGIN` mode the plugin provides these symbols itself in
+`src/imgui_tunnel_shim.cpp`:
 
-### Plugin CMake validation and packages
+- a fake `ImGuiContext` / `ImGuiWindow` / `ImFontAtlas` / `ImFontBaked` storage (raw aligned
+  storage, no Dear ImGui constructors), plus a fake `GImGui` pointer hidden inside the DLL;
+- at `ImGuiTunnel_BeginFrame()` it snapshots the host frame state through
+  `get_frame_state`: `ImGuiIO` fields, style, fonts, current window rect/scroll/work rect,
+  clip rect, mouse/keyboard state, input text queue, viewport and hovered window;
+- each `ImGui::` call in the shim forwards to the corresponding UI-tunnel callback, which executes
+  on the host's real context and current window;
+- fake `ImFont` handles map to host font IDs registered with `font_add_from_memory`; `PushFont`
+  pushes the host font with the requested size;
+- draw list methods (`ImDrawList::AddLine`, `AddText`, `AddRectFilled`, `AddImage`, ...) forward to
+  host `draw_*` callbacks; `ImDrawList::VtxBuffer.Size` is emulated for RichMd table alignment;
+- a few layout fields read by upstream code must stay in sync with the host: `ImGuiWindow::DC.IsSameLine`
+  is tracked on `SameLine`/`Bullet`/`NewLine`/item calls so RichMd's `line_is_open()` and block
+  separators behave exactly like direct Dear ImGui (without this, list items and heading underlines
+  merged into one line);
+- at `ImGuiTunnel_EndFrame()` it copies `WantCaptureMouse` back to the host.
 
-Each plugin exports installed targets for every enabled mode:
+```mermaid
+sequenceDiagram
+    participant App as Host frame
+    participant Plugin as Plugin DLL
+    participant Shim as imgui_tunnel_shim
+    participant HostUI as Host UI tunnel
 
-- `DistImGuiColorTextEdit::plugin_static`, `::plugin_shared`, `::plugin_iplugin`
-- `DistVisualNodeSystem::plugin_static`, `::plugin_shared`, `::plugin_iplugin`
-- `DistImGuiRichMd::plugin_static`, `::plugin_shared`, `::plugin_iplugin`
+    App->>Plugin: distimgui::client::Call("richmd","RenderDocument")
+    Plugin->>Shim: ImGuiTunnel_BeginFrame()
+    Shim->>HostUI: get_frame_state()
+    HostUI-->>Shim: window, style, fonts, input, mouse
+    Plugin->>Shim: ImGui::Text / SameLine / Bullet / AddLine
+    Shim->>HostUI: text_unformatted / same_line / bullet / draw_line
+    HostUI->>App: real Dear ImGui calls on host context
+    Plugin->>Shim: ImGuiTunnel_EndFrame()
+    Shim->>HostUI: set_want_capture_mouse()
+    HostUI-->>App: return call result
+```
 
-The exported targets propagate the corresponding mode compile definition. Configure-time validation
-compares `DistImgui_PACKING`, `DistImgui_IPLUGIN_SUPPORT`, `DistImgui_CXX_COMPILER_ID` and
-`DistImgui_CXX_COMPILER_VERSION` and fails with a clear message when incompatible.
+### 2.3 Plugin lifecycle exports
 
-### Plugin examples and tests
+Each isolated plugin exports `distimgui_plugin_export_v1()` returning a static
+`distimgui_plugin_export` (`include/host/distimgui_plugin.h`):
 
-Each enabled mode builds its own example executable from one common source
-(`<name>_demo_static`, `<name>_demo_shared`, `<name>_demo_iplugin`) and its own test executable
-(`*_smoke_static`, `*_smoke_shared`, `*_smoke_iplugin`). The IPLUGIN DLL is also checked with
-`tools/check_isolated.py` (`no_host_imports`: it must not import `imgui` or `dist_imgui` symbols).
-A `*_mode_parity` test runs all built modes and compares their functional signatures. Broker tests
-run for IPLUGIN only. All plugin tests build and run against an installed distimgui package
-(`SINGLE_SHARED` + `OPENGL3_GLFW` + `IPLUGIN_SUPPORT=ON` is the reference configuration).
+- `isolation = DISTIMGUI_PLUGIN_ISOLATION_C_ABI`;
+- `services_min = services_max = 5` (host services v5 with UI tunnel v4);
+- `module_id`, `display_name`, `module_version`, `compiler`;
+- `init(host, &state, &reason)`, `shutdown(state)`, `manifest()`;
+- optional callbacks for other isolation modes.
+
+`PluginInit` validates the host services version/size/UI tunnel version, sets the shim host,
+creates plugin state, installs texture callbacks if needed, and registers the widget table with
+`host->tunnel_register(host->user, module_name, entries, count)`.
+
+## 3. How the host accesses plugin functions
+
+### 3.1 Loading and lifetime
+
+```cpp
+distimgui_plugin_handle* plugin = distimgui_loader_plugin_open("libdistimgui_richmd_iplugin.dll");
+if (!plugin) { /* distimgui_loader_error() */ }
+
+const char* reason = nullptr;
+if (distimgui_loader_plugin_init(plugin, distimgui_host_services_instance(), &reason) != DISTIMGUI_PLUGIN_OK) {
+    /* reason: version/services/format refusal */
+}
+const distimgui_plugin_info* info = distimgui_loader_plugin_info(plugin);       // identity/compiler/state
+const char* manifest = distimgui_loader_plugin_manifest(plugin);               // JSON manifest
+distimgui_loader_plugin_shutdown(plugin);                                      // unregisters tunnel module
+distimgui_loader_plugin_close(plugin);
+```
+
+The loader is `include/loader/distimgui_loader.h` (`dist_imgui_loader`). It checks the export
+descriptor and ABI/services contract. On shutdown the loader unregisters the plugin's tunnel
+module (`distimgui_tunnel_unregister_module(info->module_id)`), so unloading a DLL never leaves
+stale function pointers or module-name pointers in the widget-tunnel registry.
+
+### 3.2 Widget tunnel without the plugin header
+
+The host does not need to compile against the plugin's public header. The widget tunnel is
+name-addressed and has a header-only C++ helper class:
+
+- `include/sdk/distimgui_client.hpp` — `distimgui::client::Call`;
+- `include/tunnel/distimgui_tunnel.h` — C API (`distimgui_call_*`, `distimgui_call_describe`);
+- `include/sdk/distimgui_manifest.hpp` — JSON manifest parser (`distimgui::manifest::Document`)
+  for discovering module/function names, slot kinds, arities and capabilities at runtime.
+
+```cpp
+#include "sdk/distimgui_client.hpp"
+#include "sdk/distimgui_manifest.hpp"
+
+// Optional discovery: list functions and signatures from the plugin manifest
+distimgui::manifest::Document doc;
+std::string parse_error;
+if (distimgui::manifest::parse(distimgui_loader_plugin_manifest(plugin), doc, &parse_error)) {
+    for (const auto& widget : doc.widgets) {
+        // widget.module, widget.name, widget.slots, widget.min_args, widget.max_args, widget.returns
+    }
+}
+
+// Call a function by (module, function) with positional typed slots
+distimgui::client::Call call("richmd", "RenderDocument");
+call.i(&context).str("##doc").str(markdown);
+int result = 0;
+if (call.exec(&result) != DISTIMGUI_CALL_OK) {
+    std::fprintf(stderr, "call failed: %s\n", call.error());
+}
+
+// Another example: the gauge plugin's acme/Gauge
+distimgui::client::Call gauge("acme", "Gauge");
+gauge.str("gauge").f(&value).v2(size_xy).v4(color_rgba);
+int clicked = 0;
+gauge.exec(&clicked);
+```
+
+Slot kinds: `INT`, `FLOAT`, `DOUBLE`, `BOOL`, `STR`, `BUF` (buffer + capacity), `VEC2`, `VEC4`,
+`FLOATS`, `DOUBLES`, `INTS`, `PTR`. Every slot is a pointer; output parameters are written back
+into the caller's variables. `Call::describe(module, function, &signature)` returns arity and slot
+kinds without calling the function. Errors are returned as `DISTIMGUI_CALL_*` codes
+(`NO_BACKEND`, `UNKNOWN_FUNCTION`, `TOO_FEW_ARGS`, `TOO_MANY_ARGS`, `KIND_MISMATCH`), never as
+crashes.
+
+`distimgui::client::Call` is the recommended helper for calling plugin functions when the plugin
+header is not available or when the host wants to be independent of a specific plugin. When the
+plugin header *is* available, the plugin's own free functions (for example
+`RichMd::RenderDocument`) are thin wrappers around the same tunnel call.
+
+### 3.3 Broker (Windows)
+
+`distimgui_broker` (built on Windows when `IPLUGIN_SUPPORT=ON`) runs an isolated plugin in a
+separate process over named shared memory and events. Host-service/UI-tunnel calls are forwarded
+over IPC; a plugin crash is reported and can be restarted without taking the host down. The client
+is `DistImgui::dist_imgui_broker_client` and `include/sdk/distimgui_broker_client.hpp`. On Linux
+the broker executable/client are omitted and broker tests are skipped; loader, host services, UI
+tunnel and widget tunnel remain available.
+
+## 4. Widget plugin repositories: STATIC, SHARED, IPLUGIN
+
+Every widget plugin repository (`DistImGuiColorTextEdit`, `DistVisualNodeSystem`,
+`DistImGuiRichMd`) builds the same upstream code in three independent modes:
+
+| Mode | Option | Output | How the plugin calls Dear ImGui | Requirements |
+|---|---|---|---|---|
+| Static | `STATIC` | `libdistimgui_<name>_static.a` | directly, through the host static/shared runtime | same compiler ID/version/CRT/ABI; any host packing |
+| Shared | `SHARED` | `libdistimgui_<name>_shared.dll` + import lib | directly, through the host shared runtime | same compiler/CRT/ABI; host `SINGLE_SHARED` or `SEPARATED_SHARED` |
+| Isolated | `IPLUGIN` | `libdistimgui_<name>_iplugin.dll` | C ABI + host services v5 + UI tunnel v4 | host `IPLUGIN_SUPPORT=ON`; cross-compiler allowed |
+
+```mermaid
+flowchart TB
+    subgraph Header[One public header per plugin]
+        M{Mode macro}
+        M -->|DISTIMGUI_NAME_STATIC| S[static C++ API -> distimgui_*_invoke in archive]
+        M -->|DISTIMGUI_NAME_SHARED| H[direct C++ API -> plugin DLL import lib]
+        M -->|DISTIMGUI_NAME_IPLUGIN or none| I[tunnel client -> distimgui::client::Call]
+    end
+    S --> R[Host Dear ImGui runtime]
+    H --> R
+    I --> WT[Host widget tunnel -> plugin module]
+```
+
+### 4.1 One shared header, mode macros and lifecycle
+
+Each plugin has one public header (for example `distimgui_richmd/richmd.hpp`). At most one mode
+macro may be defined; if none is defined the header defaults to `IPLUGIN`:
+
+- `DISTIMGUICOLORTEXTEDIT_STATIC` / `_SHARED` / `_IPLUGIN`;
+- `DISTVISUALNODESYSTEM_STATIC` / `_SHARED` / `_IPLUGIN`;
+- `DISTIMGUIRICHMD_STATIC` / `_SHARED` / `_IPLUGIN`.
+
+`STATIC`/`SHARED` headers call the linked library directly (`distimgui_*_invoke`), so the library is
+mandatory: missing library is a link error, not a no-op. `IPLUGIN` headers call the widget tunnel;
+calls return defaults/no-ops when the plugin is not loaded.
+
+All modes provide:
+
+- `Available()` — true in STATIC/SHARED; in IPLUGIN checks whether the module is registered;
+- `Initialize()` — returns true in STATIC/SHARED; in IPLUGIN returns `Available()`;
+- `Shutdown()` — no-op in all modes (the library stays loaded).
+
+Frame and current-window semantics are identical in all modes: `ShowEditor`, `ShowArea` and
+`RenderDocument` draw in the host's current window at the current cursor position.
+
+### 4.2 CMake validation, packages and installation
+
+Plugin CMake validates the host package at configure time:
+
+- `STATIC`/`SHARED`: `DistImgui_CXX_COMPILER_ID` and `DistImgui_CXX_COMPILER_VERSION` must match;
+- `SHARED`: `DistImgui_PACKING` must be `SINGLE_SHARED` or `SEPARATED_SHARED`;
+- `IPLUGIN`: `DistImgui_IPLUGIN_SUPPORT` must be `ON`.
+
+Installed targets:
+
+- `DistImGuiColorTextEdit::plugin_static`, `::plugin_shared`, `::plugin_iplugin`;
+- `DistVisualNodeSystem::plugin_static`, `::plugin_shared`, `::plugin_iplugin`;
+- `DistImGuiRichMd::plugin_static`, `::plugin_shared`, `::plugin_iplugin`.
+
+Each target propagates the mode compile definition and its dependencies (`DistImgui::runtime`,
+FreeType/MicroTeX archives for RichMd, X11 for VisualNodeSystem on Linux). The plugin package
+config uses `find_dependency(DistImgui CONFIG)`.
+
+The plugin repositories can also be included in-tree with `add_subdirectory`; when
+`DistImgui::runtime` already exists, their CMake skips `find_package(DistImgui)` and uses the
+in-tree targets/variables (as in `usertest`).
+
+### 4.3 Examples and tests
+
+Each enabled mode builds its own demo (`<name>_demo_static`, `_shared`, `_iplugin`) from one common
+source and its own tests (`*_smoke_static`, `_shared`, `_iplugin`). `*_no_host_imports` verifies the
+IPLUGIN DLL imports no `imgui`/`dist_imgui` symbols. `*_mode_parity` runs every built mode and
+compares a functional signature; RichMd additionally includes the exact geometry hash (its tunnel
+shim must match direct Dear ImGui layout).
+
+## 5. Backend and font plugins
+
+- **`BACKEND_PLUGIN=ON`** (shared packing only): each selected backend pair becomes one unisolated
+  DLL `libbackend<renderer>_<platform>` with an anchor export. Consumers link the DLL target; an
+  interface `-u`/`--undefined` + `--no-as-needed` option forces the loader to load it and run its
+  static registrar. `distimgui_backend_count/name/current/select` switch at runtime.
+- **`FONT_PLUGIN=ON`** (shared packing only): both `stb_truetype` and `freetype` are built as
+  unisolated façade DLLs. The font atlas stays in core; the runtime owns the rasterizer registry
+  (`distimgui_fonts_register/select/apply`). Default is `stb_truetype`; `Runner::RequestFontDriver`
+  or `distimgui_fonts_select` switches at runtime.
+
+See `doc/17-runner-and-display.md` for the C++ `Runner` helper that manages the window, backend and
+font switching, plugin load/unload and screenshots.

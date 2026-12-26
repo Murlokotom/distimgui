@@ -60,6 +60,16 @@ extern "C"
     /* Shuts the renderer, platform and window down and releases the module state. */
     void distimgui_display_destroy(distimgui_display* display);
 
+    /* Schedules a screenshot of the frame being rendered: the next distimgui_display_present() captures
+     * the image (RGBA8, top-left origin). When path is not null it is also written as an uncompressed
+     * 24-bit BMP. The last captured image stays available through distimgui_display_screenshot_rgba(). */
+    int distimgui_display_screenshot(distimgui_display* display, const char* path);
+
+    /* Copies the last captured RGBA8 image (width * height * 4 bytes) into rgba.
+     * With rgba == null or capacity == 0 it only returns the dimensions. Returns 0 on success,
+     * 1 when no screenshot was captured, 2 when the buffer is too small (dimensions are still written). */
+    int distimgui_display_screenshot_rgba(const distimgui_display* display, unsigned char* rgba, int capacity, int* width, int* height);
+
 #ifdef __cplusplus
 }
 #endif

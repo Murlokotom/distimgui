@@ -2,17 +2,21 @@
 
 ```
 include/
-  dist/       public runtime interfaces (display, fonts, backend, demo, plot wrappers, module ABI)
+  dist/       public runtime interfaces (display, fonts, backend, demo, plot wrappers, module ABI,
+              screenshot/BMP helper)
   host/       host services v5, UI tunnel v4, broker protocol, C ABI plugin descriptor
   loader/     isolated plugin loader API
   tunnel/     widget call tunnel API
-  sdk/        header-only C++ helpers (tunnel client, manifest parser, broker client, plugin SDK)
+  sdk/        header-only C++ helpers: distimgui_runner.hpp (Runner), distimgui_client.hpp (Call),
+              distimgui_manifest.hpp (manifest discovery), distimgui_sdk.hpp,
+              distimgui_broker_client.hpp
   renderer/   renderer capability struct
   custom/     example custom widget header
   vulkan/     Vulkan helper header
 modules/
   dist_imgui_abi/              ABI hash, version, profile and feature query
-  dist_imgui_backend/          backend registry and runtime display dispatcher
+  dist_imgui_backend/          backend registry and runtime display dispatcher (incl. screenshots)
+  dist_imgui_screenshot/       uncompressed BMP writer shared by display backends
   imgui_demo/                  demo window helper compiled into the runtime
   imgui_fonts_stb/             stb_truetype rasterizer registration
   imgui_fonts_freetype/        FreeType rasterizer registration
@@ -23,20 +27,22 @@ modules/
   imgui_renderer_gl3/          OpenGL 3 renderer module
   imgui_renderer_dx11/         Direct3D 11 renderer module
   imgui_renderer_vulkan/       Vulkan renderer module
-  imgui_display_glfw_gl3/      combined display for OPENGL3_GLFW
-  imgui_display_win32_dx11/    combined display for DX11_WIN32
+  imgui_display_glfw_gl3/      combined display for OPENGL3_GLFW (screenshot via glReadPixels)
+  imgui_display_win32_dx11/    combined display for DX11_WIN32 (screenshot via D3D11 staging)
   imgui_display_glfw_vulkan/   combined display for VULKAN_GLFW
   imgui_ext_implot/            ImPlot wrapper
   imgui_ext_implot3d/          ImPlot3D wrapper
   imgui_custom_widgets/        custom widget example used by tunnel tests
 src/
-  loader/          C ABI plugin loader
+  loader/          C ABI plugin loader (also unregisters tunnel module on shutdown)
   host_services/   host services v5 and UI tunnel v4
   widget_tunnel/   widget call tunnel registry and client
-  broker_client/   out-of-process plugin broker client
-  broker/          broker executable sources
+  broker_client/   out-of-process plugin broker client (Windows)
+  broker/          broker executable sources (Windows)
 examples/          demo application (runtime API, backend selection, demo windows)
 tests/             golden hosts, isolated-plugin, broker, tunnel and registry tests
+usertest/          interactive SEPARATED_SHARED + backend plugins + 3 IPLUGIN plugins example,
+                   built on distimgui::Runner (add_subdirectory)
 tools/
   configure.py     configuration-addressed build directory wrapper
   gen_tunnel.py    generated Dear ImGui tunnel table (libclang)

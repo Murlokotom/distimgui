@@ -164,6 +164,34 @@ extern "C" void distimgui_display_destroy(distimgui_display* display)
     }
 }
 
+extern "C" int distimgui_display_screenshot(distimgui_display* display, const char* path)
+{
+    BackendRegistry& registry = Registry();
+    if (registry.current < 0 || registry.current >= registry.count || registry.entries[registry.current].screenshot == nullptr)
+    {
+        return 1;
+    }
+    return registry.entries[registry.current].screenshot(display, path);
+}
+
+extern "C" int distimgui_display_screenshot_rgba(const distimgui_display* display, unsigned char* rgba, int capacity, int* width, int* height)
+{
+    BackendRegistry& registry = Registry();
+    if (registry.current < 0 || registry.current >= registry.count || registry.entries[registry.current].screenshot_rgba == nullptr)
+    {
+        if (width != nullptr)
+        {
+            *width = 0;
+        }
+        if (height != nullptr)
+        {
+            *height = 0;
+        }
+        return 1;
+    }
+    return registry.entries[registry.current].screenshot_rgba(display, rgba, capacity, width, height);
+}
+
 extern "C" int distimgui_renderer_caps(distimgui_render_caps* out)
 {
     if (out == nullptr)

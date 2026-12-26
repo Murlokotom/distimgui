@@ -7,3 +7,4 @@
 - `STATIC`/`SHARED` plugins are compiled with the host package's C++ standard (at least C++17);
   `IPLUGIN` plugins use C++17 independently.
 - The standard-library broker helper header compiles as C++17 and newer.
+- `distimgui::Runner` and `distimgui::client::Call` are header-only C++11 helpers in `include/sdk/`.

@@ -44,7 +44,12 @@ Each plugin repository builds a common test source in every enabled mode:
 `add_subdirectory`, built on `distimgui::Runner`) supports:
 
 ```bash
-usertest.exe --smoke
+# build and install (default prefix: usertest/exec/debug)
+cmake --build build
+cmake --install build
+
+# run the installed binary
+usertest/exec/debug/bin/usertest.exe --smoke
 ```
 
 The hidden pass runs 40 frames and exercises runtime backend switching OpenGL → DX11 → OpenGL,

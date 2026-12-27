@@ -203,8 +203,9 @@ on `../distributed_imgui` and the three plugin repositories:
   linked C/C++ runtime inside each DLL (host runtime and `usertest.exe` use GCC);
 - `distimgui::Runner` manages the window, visual driver combo, font driver combo, plugin
   load/unload/draw checkboxes and BMP screenshots;
-- all `.exe`/`.dll` are written to `usertest/exec/debug`; `--smoke` runs a hidden automated pass
-  (OpenGL ↔ DX11, font switch, plugin unload/reload, two screenshots).
+- libraries, plugins and the executable are installed by CMake (`cmake --install build`, default
+  prefix `usertest/exec/debug`; binaries in `bin/`, libraries/packages in `lib/`); `--smoke` runs
+  a hidden automated pass (OpenGL ↔ DX11, font switch, plugin unload/reload, two screenshots).
 
 See `usertest/README.md` and `usertest/main.cpp`.
 

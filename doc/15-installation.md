@@ -83,9 +83,11 @@ On Windows, shared builds need the runtime DLLs next to the executable or on `PA
   third-party runtime DLLs (`glfw3.dll`, `libfreetype-6.dll` and its dependencies) must also be
   reachable (for example `C:\msys64\ucrt64\bin` on `PATH`).
 
-In-tree tests and examples copy the built project DLLs automatically. `usertest` writes every
-executable/DLL into `usertest/exec/debug` and its VS Code launch configuration adds
-`C:\msys64\ucrt64\bin` to `PATH`.
+In-tree tests and examples copy the built project DLLs automatically. `usertest` installs
+distimgui, its Clang-built plugins and `usertest.exe` through the CMake install rules
+(`cmake --install build`, default prefix `usertest/exec/debug`): executables and DLLs go to
+`bin/`, import/static libraries and CMake packages to `lib/`, headers to `include/`. Its VS Code
+launch configuration runs the build+install task and adds `C:\msys64\ucrt64\bin` to `PATH`.
 
 ## 5. Plugin packages
 

@@ -179,6 +179,10 @@ add_subdirectory(../DistVisualNodeSystem DistVisualNodeSystem)
 add_subdirectory(../DistImGuiRichMd DistImGuiRichMd)
 ```
 
+`usertest` enables `DISTIMGUI_ENABLE_INSTALL` and installs distimgui, the three Clang-built
+plugins and `usertest.exe` with `cmake --install build` (default prefix `usertest/exec/debug`;
+binaries in `bin/`, libraries and CMake packages in `lib/`).
+
 See `doc/17-runner-and-display.md` for the `distimgui::Runner` helper used by `usertest` (window,
 backend/font switching, plugin load/unload, screenshots).
 

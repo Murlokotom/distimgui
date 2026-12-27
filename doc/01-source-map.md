@@ -4,7 +4,7 @@
 include/
   dist/       public runtime interfaces (display, fonts, backend, demo, plot wrappers, module ABI,
               screenshot/BMP helper)
-  host/       host services v5, UI tunnel v4, broker protocol, C ABI plugin descriptor
+  host/       host services v6, UI tunnel v5, broker protocol, C ABI plugin descriptor
   loader/     isolated plugin loader API
   tunnel/     widget call tunnel API
   sdk/        header-only C++ helpers: distimgui_runner.hpp (Runner), distimgui_client.hpp (Call),
@@ -35,7 +35,7 @@ modules/
   imgui_custom_widgets/        custom widget example used by tunnel tests
 src/
   loader/          C ABI plugin loader (also unregisters tunnel module on shutdown)
-  host_services/   host services v5 and UI tunnel v4
+  host_services/   host services v6 and UI tunnel v5
   widget_tunnel/   widget call tunnel registry and client
   broker_client/   out-of-process plugin broker client (Windows)
   broker/          broker executable sources (Windows)

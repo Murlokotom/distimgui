@@ -25,7 +25,7 @@ extern "C"
 {
 #endif
 
-#define DISTIMGUI_UI_TUNNEL_VERSION 4u
+#define DISTIMGUI_UI_TUNNEL_VERSION 5u
 
     /* RGBA colour passed by value through the UI tunnel (ColorPicker4). */
     typedef struct distimgui_color_rgba
@@ -392,6 +392,100 @@ extern "C"
                                int32_t text_length,
                                float wrap_width,
                                const float* clip_rect);
+
+        /* --- added in UI tunnel version 5: Lua-friendly widgets, menus and table setup --- */
+        void (*push_id_str)(void* user, const char* str);
+        distimgui_float_result (*slider_float)(
+            void* user, const char* label, float value, float min_value, float max_value, const char* format, int32_t flags);
+        distimgui_int_result (*slider_int)(
+            void* user, const char* label, int32_t value, int32_t min_value, int32_t max_value, const char* format, int32_t flags);
+        distimgui_float4_result (*slider_float_n)(void* user,
+                                                  const char* label,
+                                                  int32_t components,
+                                                  float v0,
+                                                  float v1,
+                                                  float v2,
+                                                  float v3,
+                                                  float min_value,
+                                                  float max_value,
+                                                  const char* format,
+                                                  int32_t flags);
+        distimgui_float4_result (*input_float_n)(void* user,
+                                                 const char* label,
+                                                 int32_t components,
+                                                 float v0,
+                                                 float v1,
+                                                 float v2,
+                                                 float v3,
+                                                 float step,
+                                                 float step_fast,
+                                                 const char* format,
+                                                 int32_t flags);
+        void (*progress_bar)(void* user, float fraction, float width, float height, const char* overlay);
+        int32_t (*radio_button)(void* user, const char* label, int32_t active);
+        int32_t (*tree_node_ex)(void* user, const char* label, int32_t flags);
+        void (*tree_pop)(void* user);
+        int32_t (*begin_main_menu_bar)(void* user);
+        void (*end_main_menu_bar)(void* user);
+        int32_t (*begin_menu_bar)(void* user);
+        void (*end_menu_bar)(void* user);
+        void (*separator_text)(void* user, const char* label);
+        void (*push_style_var_float)(void* user, int32_t idx, float val);
+        void (*push_style_var_x)(void* user, int32_t idx, float val_x);
+        void (*push_style_var_y)(void* user, int32_t idx, float val_y);
+        int32_t (*input_text_multiline)(void* user, const char* label, const char* initial_text, float width, float height, int32_t flags);
+        distimgui_color_rgba (*color_edit4)(void* user, const char* label, distimgui_color_rgba col, int32_t flags);
+        distimgui_color_rgba (*color_edit3)(void* user, const char* label, distimgui_color_rgba col, int32_t flags);
+        int32_t (*begin_list_box)(void* user, const char* label, float width, float height);
+        void (*end_list_box)(void* user);
+        void (*table_setup_column)(void* user, const char* label, int32_t flags, float init_width_or_weight, uint32_t user_id);
+        void (*table_headers_row)(void* user);
+        void (*table_header)(void* user, const char* label);
+        int32_t (*table_get_column_count)(void* user);
+        int32_t (*table_get_column_index)(void* user);
+        int32_t (*table_get_row_index)(void* user);
+        int32_t (*table_get_column_flags)(void* user, int32_t column_n);
+        void (*table_set_column_enabled)(void* user, int32_t column_n, int32_t v);
+        void (*table_setup_scroll_freeze)(void* user, int32_t cols, int32_t rows);
+        void (*table_set_bg_color)(void* user, int32_t target, uint32_t color, int32_t column_n);
+        void (*table_angled_headers_row)(void* user);
+        void (*set_next_item_allow_overlap)(void* user);
+        void (*set_next_window_collapsed)(void* user, int32_t collapsed, int32_t cond);
+        int32_t (*table_set_column_index)(void* user, int32_t column_n);
+        const char* (*table_get_column_name)(void* user, int32_t column_n);
+        void (*push_item_width)(void* user, float item_width);
+        void (*pop_item_width)(void* user);
+        float (*calc_item_width)(void* user);
+        void (*push_text_wrap_pos)(void* user, float wrap_local_pos_x);
+        void (*pop_text_wrap_pos)(void* user);
+        void (*set_scroll_from_pos_x)(void* user, float local_x, float center_x_ratio);
+        void (*set_scroll_from_pos_y)(void* user, float local_y, float center_y_ratio);
+        void (*set_next_window_scroll)(void* user, float scroll_x, float scroll_y);
+        int32_t (*is_item_edited)(void* user);
+        int32_t (*is_item_activated)(void* user);
+        int32_t (*is_item_deactivated_after_edit)(void* user);
+        int32_t (*get_key_pressed_amount)(void* user, int32_t key, float repeat_delay, float repeat_rate);
+        const char* (*get_style_color_name)(void* user, int32_t idx);
+        void (*plot_lines)(void* user,
+                           const char* label,
+                           const float* values,
+                           int32_t values_count,
+                           int32_t values_offset,
+                           const char* overlay_text,
+                           float scale_min,
+                           float scale_max,
+                           float graph_size_x,
+                           float graph_size_y);
+        void (*plot_histogram)(void* user,
+                               const char* label,
+                               const float* values,
+                               int32_t values_count,
+                               int32_t values_offset,
+                               const char* overlay_text,
+                               float scale_min,
+                               float scale_max,
+                               float graph_size_x,
+                               float graph_size_y);
     } distimgui_ui_tunnel;
 
     /* The single UI tunnel table. Valid for the lifetime of the process. */

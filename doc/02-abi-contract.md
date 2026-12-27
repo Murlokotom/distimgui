@@ -26,6 +26,6 @@ against the host services and UI tunnel version contract.
 - `STATIC` and `SHARED` plugins share the host's Dear ImGui objects: they must be built with the
   same compiler ID/version, CRT and ABI, and `SHARED` requires a shared host runtime
   (`SINGLE_SHARED` or `SEPARATED_SHARED`). The plugin CMake packages validate this at configure time.
-- `IPLUGIN` plugins use only the C ABI, host services v5 and UI tunnel v4; they work with every host
+- `IPLUGIN` plugins use only the C ABI, host services (v6 extends the v5 table append-only) and UI tunnel v5 (v5 extends v4 append-only); they work with every host
   packing mode when `IPLUGIN_SUPPORT=ON`, and may be built by a different compiler.
 - Host services version is 5; UI tunnel version is 4.

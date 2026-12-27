@@ -5,6 +5,7 @@
 #include "host/distimgui_host.h"
 #include "host/distimgui_host_services.h"
 #include "host/distimgui_ui_tunnel.h"
+#include "loader/distimgui_loader.h"
 #include "tunnel/distimgui_tunnel.h"
 
 #include <cstdio>
@@ -907,6 +908,111 @@ void HostIoSetFramebufferScale(void* /*user*/, float scale_x, float scale_y)
     }
 }
 
+/* ------------------------------------------------------------------ services version 6: module host */
+
+void* HostPluginOpen(void* /*user*/, const char* path, const char** out_reason)
+{
+    if (out_reason != nullptr)
+    {
+        *out_reason = "";
+    }
+    if (path == nullptr)
+    {
+        if (out_reason != nullptr)
+        {
+            *out_reason = "plugin path is null";
+        }
+        return nullptr;
+    }
+    distimgui_plugin_handle* plugin = distimgui_loader_plugin_open(path);
+    if (plugin == nullptr)
+    {
+        if (out_reason != nullptr)
+        {
+            *out_reason = distimgui_loader_error();
+        }
+        return nullptr;
+    }
+    const char* reason = nullptr;
+    const int32_t code = distimgui_loader_plugin_init(plugin, distimgui_host_services_instance(), &reason);
+    if (code != DISTIMGUI_PLUGIN_OK)
+    {
+        distimgui_loader_plugin_close(plugin);
+        if (out_reason != nullptr)
+        {
+            *out_reason = reason != nullptr && reason[0] != '\0' ? reason : "plugin init failed";
+        }
+        return nullptr;
+    }
+    return plugin;
+}
+
+void HostPluginClose(void* /*user*/, void* plugin)
+{
+    if (plugin != nullptr)
+    {
+        distimgui_plugin_handle* handle = static_cast<distimgui_plugin_handle*>(plugin);
+        distimgui_loader_plugin_shutdown(handle);
+        distimgui_loader_plugin_close(handle);
+    }
+}
+
+const char* HostPluginModuleId(void* /*user*/, void* plugin)
+{
+    if (plugin == nullptr)
+    {
+        return "";
+    }
+    const distimgui_plugin_info* info = distimgui_loader_plugin_info(static_cast<distimgui_plugin_handle*>(plugin));
+    return info != nullptr && info->module_id != nullptr ? info->module_id : "";
+}
+
+const char* HostPluginManifest(void* /*user*/, void* plugin)
+{
+    if (plugin == nullptr)
+    {
+        return "";
+    }
+    const char* manifest = distimgui_loader_plugin_manifest(static_cast<distimgui_plugin_handle*>(plugin));
+    return manifest != nullptr ? manifest : "";
+}
+
+int32_t HostPluginCall(void* /*user*/, void* plugin, const char* module, const char* function, distimgui_arg* args, uint32_t count, int* result)
+{
+    if (plugin == nullptr)
+    {
+        return DISTIMGUI_CALL_UNKNOWN_FUNCTION;
+    }
+    if (module == nullptr || module[0] == '\0')
+    {
+        const distimgui_plugin_info* info = distimgui_loader_plugin_info(static_cast<distimgui_plugin_handle*>(plugin));
+        module = info != nullptr ? info->module_id : nullptr;
+    }
+    if (module == nullptr || function == nullptr)
+    {
+        return DISTIMGUI_CALL_UNKNOWN_FUNCTION;
+    }
+    return distimgui_tunnel_dispatch(module, function, args, count, result);
+}
+
+int32_t HostPluginDescribe(void* /*user*/, void* plugin, const char* module, const char* function, distimgui_signature* out)
+{
+    if (plugin == nullptr || out == nullptr)
+    {
+        return DISTIMGUI_CALL_UNKNOWN_FUNCTION;
+    }
+    if (module == nullptr || module[0] == '\0')
+    {
+        const distimgui_plugin_info* info = distimgui_loader_plugin_info(static_cast<distimgui_plugin_handle*>(plugin));
+        module = info != nullptr ? info->module_id : nullptr;
+    }
+    if (module == nullptr || function == nullptr)
+    {
+        return DISTIMGUI_CALL_UNKNOWN_FUNCTION;
+    }
+    return distimgui_tunnel_describe(module, function, out);
+}
+
 const distimgui_host_services g_services = {
     sizeof(distimgui_host_services),
     DISTIMGUI_HOST_SERVICES_VERSION,
@@ -953,6 +1059,12 @@ const distimgui_host_services g_services = {
     &HostIoSetClipboard,
     &HostDrawMesh,
     distimgui_host_ui_tunnel(),
+    &HostPluginOpen,
+    &HostPluginClose,
+    &HostPluginModuleId,
+    &HostPluginManifest,
+    &HostPluginCall,
+    &HostPluginDescribe,
 };
 }  // namespace
 

@@ -1908,6 +1908,470 @@ void UiDrawTextFont(void* /*user*/,
     draw->AddText(font, size, ImVec2(x, y), col, begin, end, wrap_width, clip_ptr);
 }
 
+/* ------------------------------------------------------------------ UI tunnel version 5 */
+
+void UiPushIdStr(void* /*user*/, const char* str)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::PushID(str != nullptr ? str : "");
+    }
+}
+
+distimgui_float_result
+UiSliderFloat(void* /*user*/, const char* label, float value, float min_value, float max_value, const char* format, int32_t flags)
+{
+    distimgui_float_result result = {value, 0};
+    if (Context() != nullptr)
+    {
+        float current = value;
+        result.changed =
+            ImGui::SliderFloat(label, &current, min_value, max_value, format != nullptr ? format : "%.3f", static_cast<ImGuiSliderFlags>(flags)) ? 1
+                                                                                                                                                 : 0;
+        result.value = current;
+    }
+    return result;
+}
+
+distimgui_int_result
+UiSliderInt(void* /*user*/, const char* label, int32_t value, int32_t min_value, int32_t max_value, const char* format, int32_t flags)
+{
+    distimgui_int_result result = {value, 0};
+    if (Context() != nullptr)
+    {
+        int current = value;
+        result.changed =
+            ImGui::SliderInt(label, &current, min_value, max_value, format != nullptr ? format : "%d", static_cast<ImGuiSliderFlags>(flags)) ? 1 : 0;
+        result.value = current;
+    }
+    return result;
+}
+
+distimgui_float4_result UiSliderFloatN(void* /*user*/,
+                                       const char* label,
+                                       int32_t components,
+                                       float v0,
+                                       float v1,
+                                       float v2,
+                                       float v3,
+                                       float min_value,
+                                       float max_value,
+                                       const char* format,
+                                       int32_t flags)
+{
+    distimgui_float4_result result = {{v0, v1, v2, v3}, 0};
+    if (Context() == nullptr || components < 1 || components > 4)
+    {
+        return result;
+    }
+    float values[4] = {v0, v1, v2, v3};
+    result.changed = ImGui::SliderScalarN(label,
+                                          ImGuiDataType_Float,
+                                          values,
+                                          components,
+                                          &min_value,
+                                          &max_value,
+                                          format != nullptr ? format : "%.3f",
+                                          static_cast<ImGuiSliderFlags>(flags))
+                       ? 1
+                       : 0;
+    for (int i = 0; i < 4; i++)
+    {
+        result.value[i] = values[i];
+    }
+    return result;
+}
+
+distimgui_float4_result UiInputFloatN(void* /*user*/,
+                                      const char* label,
+                                      int32_t components,
+                                      float v0,
+                                      float v1,
+                                      float v2,
+                                      float v3,
+                                      float step,
+                                      float step_fast,
+                                      const char* format,
+                                      int32_t flags)
+{
+    distimgui_float4_result result = {{v0, v1, v2, v3}, 0};
+    if (Context() == nullptr || components < 1 || components > 4)
+    {
+        return result;
+    }
+    float values[4] = {v0, v1, v2, v3};
+    result.changed = ImGui::InputScalarN(label,
+                                         ImGuiDataType_Float,
+                                         values,
+                                         components,
+                                         &step,
+                                         &step_fast,
+                                         format != nullptr ? format : "%.3f",
+                                         static_cast<ImGuiInputTextFlags>(flags))
+                       ? 1
+                       : 0;
+    for (int i = 0; i < 4; i++)
+    {
+        result.value[i] = values[i];
+    }
+    return result;
+}
+
+void UiProgressBar(void* /*user*/, float fraction, float width, float height, const char* overlay)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::ProgressBar(fraction, ImVec2(width, height), overlay != nullptr && overlay[0] != '\0' ? overlay : nullptr);
+    }
+}
+
+int32_t UiRadioButton(void* /*user*/, const char* label, int32_t active)
+{
+    return Context() != nullptr && ImGui::RadioButton(label, active != 0) ? 1 : 0;
+}
+
+int32_t UiTreeNodeEx(void* /*user*/, const char* label, int32_t flags)
+{
+    return Context() != nullptr && ImGui::TreeNodeEx(label, static_cast<ImGuiTreeNodeFlags>(flags)) ? 1 : 0;
+}
+
+void UiTreePop(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::TreePop();
+    }
+}
+
+int32_t UiBeginMainMenuBar(void* /*user*/)
+{
+    return Context() != nullptr && ImGui::BeginMainMenuBar() ? 1 : 0;
+}
+
+void UiEndMainMenuBar(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::EndMainMenuBar();
+    }
+}
+
+int32_t UiBeginMenuBar(void* /*user*/)
+{
+    return Context() != nullptr && ImGui::BeginMenuBar() ? 1 : 0;
+}
+
+void UiEndMenuBar(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::EndMenuBar();
+    }
+}
+
+void UiSeparatorText(void* /*user*/, const char* label)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SeparatorText(label != nullptr ? label : "");
+    }
+}
+
+void UiPushStyleVarFloat(void* /*user*/, int32_t idx, float val)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::PushStyleVar(static_cast<ImGuiStyleVar>(idx), val);
+    }
+}
+
+void UiPushStyleVarX(void* /*user*/, int32_t idx, float val_x)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::PushStyleVarX(static_cast<ImGuiStyleVar>(idx), val_x);
+    }
+}
+
+void UiPushStyleVarY(void* /*user*/, int32_t idx, float val_y)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::PushStyleVarY(static_cast<ImGuiStyleVar>(idx), val_y);
+    }
+}
+
+int32_t UiInputTextMultiline(void* /*user*/, const char* label, const char* initial_text, float width, float height, int32_t flags)
+{
+    if (Context() == nullptr || label == nullptr)
+    {
+        return 0;
+    }
+    const ImGuiID id = ImGui::GetID(label);
+    std::vector<char>& buffer = g_input_texts[id];
+    const char* initial = initial_text != nullptr ? initial_text : "";
+    const size_t initial_length = std::strlen(initial);
+    const size_t wanted = initial_length + 1024u;
+    if (buffer.empty() || buffer.size() < wanted)
+    {
+        buffer.resize(wanted, 0);
+    }
+    if (ImGui::GetActiveID() != id)
+    {
+        std::memset(buffer.data(), 0, buffer.size());
+        std::memcpy(buffer.data(), initial, initial_length);
+    }
+    ImGuiInputTextFlags clean_flags = static_cast<ImGuiInputTextFlags>(flags);
+    clean_flags &= ~(ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory |
+                     ImGuiInputTextFlags_CallbackAlways | ImGuiInputTextFlags_CallbackCharFilter | ImGuiInputTextFlags_CallbackEdit);
+    const bool changed = ImGui::InputTextMultiline(label, buffer.data(), buffer.size(), ImVec2(width, height), clean_flags);
+    g_last_input_text = id;
+    return changed ? 1 : 0;
+}
+
+distimgui_color_rgba UiColorEdit4(void* /*user*/, const char* label, distimgui_color_rgba col, int32_t flags)
+{
+    float values[4] = {col.r, col.g, col.b, col.a};
+    if (Context() != nullptr)
+    {
+        ImGui::ColorEdit4(label, values, static_cast<ImGuiColorEditFlags>(flags));
+    }
+    distimgui_color_rgba result = {values[0], values[1], values[2], values[3]};
+    return result;
+}
+
+distimgui_color_rgba UiColorEdit3(void* /*user*/, const char* label, distimgui_color_rgba col, int32_t flags)
+{
+    float values[3] = {col.r, col.g, col.b};
+    if (Context() != nullptr)
+    {
+        ImGui::ColorEdit3(label, values, static_cast<ImGuiColorEditFlags>(flags));
+    }
+    distimgui_color_rgba result = {values[0], values[1], values[2], col.a};
+    return result;
+}
+
+int32_t UiBeginListBox(void* /*user*/, const char* label, float width, float height)
+{
+    return Context() != nullptr && ImGui::BeginListBox(label, ImVec2(width, height)) ? 1 : 0;
+}
+
+void UiEndListBox(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::EndListBox();
+    }
+}
+
+void UiTableSetupColumn(void* /*user*/, const char* label, int32_t flags, float init_width_or_weight, uint32_t user_id)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::TableSetupColumn(label, static_cast<ImGuiTableColumnFlags>(flags), init_width_or_weight, static_cast<ImGuiID>(user_id));
+    }
+}
+
+void UiTableHeadersRow(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::TableHeadersRow();
+    }
+}
+
+void UiTableHeader(void* /*user*/, const char* label)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::TableHeader(label);
+    }
+}
+
+int32_t UiTableGetColumnCount(void* /*user*/)
+{
+    return Context() != nullptr ? ImGui::TableGetColumnCount() : 0;
+}
+
+int32_t UiTableGetColumnIndex(void* /*user*/)
+{
+    return Context() != nullptr ? ImGui::TableGetColumnIndex() : 0;
+}
+
+int32_t UiTableGetRowIndex(void* /*user*/)
+{
+    return Context() != nullptr ? ImGui::TableGetRowIndex() : 0;
+}
+
+int32_t UiTableGetColumnFlags(void* /*user*/, int32_t column_n)
+{
+    return Context() != nullptr ? static_cast<int32_t>(ImGui::TableGetColumnFlags(column_n)) : 0;
+}
+
+void UiTableSetColumnEnabled(void* /*user*/, int32_t column_n, int32_t v)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::TableSetColumnEnabled(column_n, v != 0);
+    }
+}
+
+void UiTableSetupScrollFreeze(void* /*user*/, int32_t cols, int32_t rows)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::TableSetupScrollFreeze(cols, rows);
+    }
+}
+
+void UiTableSetBgColor(void* /*user*/, int32_t target, uint32_t color, int32_t column_n)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::TableSetBgColor(static_cast<ImGuiTableBgTarget>(target), static_cast<ImU32>(color), column_n);
+    }
+}
+
+void UiTableAngledHeadersRow(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::TableAngledHeadersRow();
+    }
+}
+
+void UiSetNextItemAllowOverlap(void* /*user*/)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SetNextItemAllowOverlap();
+    }
+}
+
+void UiSetNextWindowCollapsed(void* /*user*/, int32_t collapsed, int32_t cond)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SetNextWindowCollapsed(collapsed != 0, static_cast<ImGuiCond>(cond));
+    }
+}
+
+int32_t UiTableSetColumnIndex(void* /*user*/, int32_t column_n)
+{
+    return Context() != nullptr && ImGui::TableSetColumnIndex(column_n) ? 1 : 0;
+}
+
+const char* UiTableGetColumnName(void* /*user*/, int32_t column_n)
+{
+    return Context() != nullptr ? ImGui::TableGetColumnName(column_n) : "";
+}
+
+void UiPushItemWidth(void* /*user*/, float item_width)
+{
+    if (Context() != nullptr)
+        ImGui::PushItemWidth(item_width);
+}
+
+void UiPopItemWidth(void* /*user*/)
+{
+    if (Context() != nullptr)
+        ImGui::PopItemWidth();
+}
+
+float UiCalcItemWidth(void* /*user*/)
+{
+    return Context() != nullptr ? ImGui::CalcItemWidth() : 0.0f;
+}
+
+void UiPushTextWrapPos(void* /*user*/, float wrap_local_pos_x)
+{
+    if (Context() != nullptr)
+        ImGui::PushTextWrapPos(wrap_local_pos_x);
+}
+
+void UiPopTextWrapPos(void* /*user*/)
+{
+    if (Context() != nullptr)
+        ImGui::PopTextWrapPos();
+}
+
+void UiSetScrollFromPosX(void* /*user*/, float local_x, float center_x_ratio)
+{
+    if (Context() != nullptr)
+        ImGui::SetScrollFromPosX(local_x, center_x_ratio);
+}
+
+void UiSetScrollFromPosY(void* /*user*/, float local_y, float center_y_ratio)
+{
+    if (Context() != nullptr)
+        ImGui::SetScrollFromPosY(local_y, center_y_ratio);
+}
+
+void UiSetNextWindowScroll(void* /*user*/, float scroll_x, float scroll_y)
+{
+    if (Context() != nullptr)
+        ImGui::SetNextWindowScroll(ImVec2(scroll_x, scroll_y));
+}
+
+int32_t UiIsItemEdited(void* /*user*/)
+{
+    return Context() != nullptr && ImGui::IsItemEdited() ? 1 : 0;
+}
+
+int32_t UiIsItemActivated(void* /*user*/)
+{
+    return Context() != nullptr && ImGui::IsItemActivated() ? 1 : 0;
+}
+
+int32_t UiIsItemDeactivatedAfterEdit(void* /*user*/)
+{
+    return Context() != nullptr && ImGui::IsItemDeactivatedAfterEdit() ? 1 : 0;
+}
+
+int32_t UiGetKeyPressedAmount(void* /*user*/, int32_t key, float repeat_delay, float repeat_rate)
+{
+    return Context() != nullptr ? ImGui::GetKeyPressedAmount(static_cast<ImGuiKey>(key), repeat_delay, repeat_rate) : 0;
+}
+
+const char* UiGetStyleColorName(void* /*user*/, int32_t idx)
+{
+    return Context() != nullptr ? ImGui::GetStyleColorName(static_cast<ImGuiCol>(idx)) : "";
+}
+
+void UiPlotLines(void* /*user*/,
+                 const char* label,
+                 const float* values,
+                 int32_t values_count,
+                 int32_t values_offset,
+                 const char* overlay_text,
+                 float scale_min,
+                 float scale_max,
+                 float graph_size_x,
+                 float graph_size_y)
+{
+    if (Context() != nullptr && values != nullptr && values_count > 0)
+    {
+        ImGui::PlotLines(label, values, values_count, values_offset, overlay_text, scale_min, scale_max, ImVec2(graph_size_x, graph_size_y));
+    }
+}
+
+void UiPlotHistogram(void* /*user*/,
+                     const char* label,
+                     const float* values,
+                     int32_t values_count,
+                     int32_t values_offset,
+                     const char* overlay_text,
+                     float scale_min,
+                     float scale_max,
+                     float graph_size_x,
+                     float graph_size_y)
+{
+    if (Context() != nullptr && values != nullptr && values_count > 0)
+    {
+        ImGui::PlotHistogram(label, values, values_count, values_offset, overlay_text, scale_min, scale_max, ImVec2(graph_size_x, graph_size_y));
+    }
+}
+
 const distimgui_ui_tunnel g_ui_tunnel = {
     sizeof(distimgui_ui_tunnel),
     DISTIMGUI_UI_TUNNEL_VERSION,
@@ -2106,6 +2570,58 @@ const distimgui_ui_tunnel g_ui_tunnel = {
     &UiDrawEllipseFilled,
     &UiDrawTriangleFilled,
     &UiDrawTextFont,
+    &UiPushIdStr,
+    &UiSliderFloat,
+    &UiSliderInt,
+    &UiSliderFloatN,
+    &UiInputFloatN,
+    &UiProgressBar,
+    &UiRadioButton,
+    &UiTreeNodeEx,
+    &UiTreePop,
+    &UiBeginMainMenuBar,
+    &UiEndMainMenuBar,
+    &UiBeginMenuBar,
+    &UiEndMenuBar,
+    &UiSeparatorText,
+    &UiPushStyleVarFloat,
+    &UiPushStyleVarX,
+    &UiPushStyleVarY,
+    &UiInputTextMultiline,
+    &UiColorEdit4,
+    &UiColorEdit3,
+    &UiBeginListBox,
+    &UiEndListBox,
+    &UiTableSetupColumn,
+    &UiTableHeadersRow,
+    &UiTableHeader,
+    &UiTableGetColumnCount,
+    &UiTableGetColumnIndex,
+    &UiTableGetRowIndex,
+    &UiTableGetColumnFlags,
+    &UiTableSetColumnEnabled,
+    &UiTableSetupScrollFreeze,
+    &UiTableSetBgColor,
+    &UiTableAngledHeadersRow,
+    &UiSetNextItemAllowOverlap,
+    &UiSetNextWindowCollapsed,
+    &UiTableSetColumnIndex,
+    &UiTableGetColumnName,
+    &UiPushItemWidth,
+    &UiPopItemWidth,
+    &UiCalcItemWidth,
+    &UiPushTextWrapPos,
+    &UiPopTextWrapPos,
+    &UiSetScrollFromPosX,
+    &UiSetScrollFromPosY,
+    &UiSetNextWindowScroll,
+    &UiIsItemEdited,
+    &UiIsItemActivated,
+    &UiIsItemDeactivatedAfterEdit,
+    &UiGetKeyPressedAmount,
+    &UiGetStyleColorName,
+    &UiPlotLines,
+    &UiPlotHistogram,
 };
 }  // namespace
 

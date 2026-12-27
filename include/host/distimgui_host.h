@@ -35,7 +35,7 @@ extern "C"
      * fields are appended and covered by struct_size. Version 5 appends `ui`, the UI tunnel for
      * third-party widget plugins (host/distimgui_ui_tunnel.h). */
     struct distimgui_ui_tunnel;
-#define DISTIMGUI_HOST_SERVICES_VERSION 5u
+#define DISTIMGUI_HOST_SERVICES_VERSION 6u
 
     typedef struct distimgui_texture_desc
     {
@@ -209,6 +209,20 @@ extern "C"
         /* UI tunnel: runs the Dear ImGui operations of a third-party widget plugin on the host's
          * context (host/distimgui_ui_tunnel.h). Null in a host without version 5. */
         const struct distimgui_ui_tunnel* ui;
+
+        /* ------------------------------------------------------------------ services version 6 */
+
+        /* Isolated plugin loading and call-by-name from inside another plugin. A host without
+         * IPLUGIN support leaves these pointers null. plugin_open() opens the library, checks its
+         * ABI/services contract and runs its init() with the host's services table. The returned
+         * handle is opaque and stays owned by the host. plugin_call()/plugin_describe() address
+         * functions registered by the loaded plugin in the host widget-tunnel registry. */
+        void* (*plugin_open)(void* user, const char* path, const char** out_reason);
+        void (*plugin_close)(void* user, void* plugin);
+        const char* (*plugin_module_id)(void* user, void* plugin);
+        const char* (*plugin_manifest)(void* user, void* plugin);
+        int32_t (*plugin_call)(void* user, void* plugin, const char* module, const char* function, distimgui_arg* args, uint32_t count, int* result);
+        int32_t (*plugin_describe)(void* user, void* plugin, const char* module, const char* function, distimgui_signature* out);
     } distimgui_host_services;
 
 #ifdef __cplusplus

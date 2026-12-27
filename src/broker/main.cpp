@@ -646,6 +646,12 @@ const distimgui_host_services g_services = {
     &ShimIoSetClipboard,
     nullptr,
     distimgui_broker_ui_tunnel(),
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
 };
 
 /* Rebuild the C frame mirror from the serialized frame block and present it. */

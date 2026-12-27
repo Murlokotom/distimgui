@@ -142,14 +142,14 @@ With `FONT_PLUGIN=OFF`: fonts are built into the single runtime, or are ordinary
 ## 6. Isolated plugin support
 
 `IPLUGIN_SUPPORT=ON` builds `tools/gen_tunnel.py` output (`imgui_widgets_tunnel`), loader, host
-services v5, UI tunnel v4 and widget tunnel. On Windows it also builds the broker client and
+services v6, UI tunnel v5 and widget tunnel. On Windows it also builds the broker client and
 `distimgui_broker.exe` (named shared memory and events; on Linux/other platforms broker
 client/executable are omitted and broker tests are skipped).
 
 In single modes these are folded into the single library (except the broker executable); in
 `SEPARATED_SHARED` they are separate static libraries. `OFF` removes them from build and install;
 an `IPLUGIN` plugin configured against such a package fails at configure time. The fixed contracts
-are host services v5 and UI tunnel v4.
+are host services v6 and UI tunnel v5.
 
 ## 7. Third-party sources
 

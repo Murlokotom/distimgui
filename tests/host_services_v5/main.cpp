@@ -60,8 +60,10 @@ int main()
     CHECK(distimgui_renderer_caps(&caps) == 0, "null renderer caps");
     distimgui_host_services_set_render_caps(&caps);
     const distimgui_host_services* services = distimgui_host_services_instance();
-    CHECK(services->version == 5u, "services version 5");
-    CHECK(services->ui != nullptr && services->ui->struct_size == sizeof(distimgui_ui_tunnel), "UI tunnel attached");
+    CHECK(services->version == 6u, "services version 6");
+    CHECK(services->ui != nullptr && services->ui->struct_size == sizeof(distimgui_ui_tunnel) && services->ui->version == DISTIMGUI_UI_TUNNEL_VERSION,
+          "UI tunnel v5 attached");
+    CHECK(services->plugin_open != nullptr && services->plugin_call != nullptr && services->plugin_describe != nullptr, "v6 module host present");
     CHECK(services->io_get_state != nullptr && services->draw_mesh != nullptr && services->io_get_clipboard != nullptr &&
               services->io_set_clipboard != nullptr,
           "version 4 entries are present");

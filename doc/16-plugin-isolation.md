@@ -13,8 +13,8 @@ This document describes how plugins are organised on both sides:
 flowchart LR
     subgraph Host[Host application]
         HC[Dear ImGui context<br/>runtime: imgui_core/widgets/demo]
-        HS[host services v5<br/>memory, textures, IO, draw, clipboard]
-        UT[UI tunnel v4<br/>ImGui operations on host context]
+        HS[host services v6<br/>memory, textures, IO, draw, clipboard, module host]
+        UT[UI tunnel v5<br/>ImGui operations on host context]
         WT[widget tunnel<br/>name -> adapter table]
         LD[dist_imgui_loader]
         APP[application / distimgui::Runner]
@@ -48,8 +48,8 @@ An isolated plugin DLL:
 - compiles upstream code against the host's Dear ImGui **headers** for types, enums and inline
   helpers only; no Dear ImGui `.cpp` is compiled into the plugin;
 - receives one pointer to the host services table during `PluginInit`;
-- talks to the host's real Dear ImGui context only through the UI tunnel (version 4) inside host
-  services v5;
+- talks to the host's real Dear ImGui context only through the UI tunnel (version 5; v4 subset remains compatible) inside host
+  services v6 (v5 plugin range remains compatible);
 - registers a table of widget functions (widget tunnel) that the host can call by name;
 - owns its heap and C++ runtime, linked statically into the DLL on Windows (`-static` /
   `-static-libgcc -static-libstdc++`; no `libstdc++-6.dll`, `libgcc_s_seh-1.dll` or
@@ -63,7 +63,7 @@ An isolated plugin DLL:
 
 - `user` — opaque host pointer passed back to every callback;
 - `version`, `struct_size` — checked by `PluginInit`;
-- `ui` — pointer to `distimgui_ui_tunnel` (version 4) with functions such as `get_frame_state`,
+- `ui` — pointer to `distimgui_ui_tunnel` (current version 5) with functions such as `get_frame_state`,
   `begin_child`, `end_child`, `draw_rect_filled`, `draw_text`, `calc_text_size`,
   `push_font_id`, `pop_font`, `get_style`, `get_font_baked_ascent`, `text_unformatted`,
   `text_wrapped`, `same_line`, `new_line`, `bullet`, `separator`, `dummy`, `indent`, `unindent`,
@@ -123,7 +123,7 @@ Each isolated plugin exports `distimgui_plugin_export_v1()` returning a static
 `distimgui_plugin_export` (`include/host/distimgui_plugin.h`):
 
 - `isolation = DISTIMGUI_PLUGIN_ISOLATION_C_ABI`;
-- `services_min = services_max = 5` (host services v5 with UI tunnel v4);
+- `services_min` / `services_max` declare the accepted host-services range (v5 plugins remain accepted by the v6 loader);
 - `module_id`, `display_name`, `module_version`, `compiler`;
 - `init(host, &state, &reason)`, `shutdown(state)`, `manifest()`;
 - optional callbacks for other isolation modes.
@@ -214,6 +214,30 @@ is `DistImgui::dist_imgui_broker_client` and `include/sdk/distimgui_broker_clien
 the broker executable/client are omitted and broker tests are skipped; loader, host services, UI
 tunnel and widget tunnel remain available.
 
+### 3.4 Host services v6: nested isolated plugin host
+
+Host services version 6 appends a module-host interface to the host services table (older v5
+plugins remain compatible; the loader accepts plugins whose declared range includes v5):
+
+- `plugin_open(user, path, &reason)` opens an isolated plugin, checks its ABI/services contract,
+  runs its `init()` with the host services table and returns an opaque handle;
+- `plugin_close(user, plugin)` shuts down and closes a plugin loaded that way;
+- `plugin_module_id` / `plugin_manifest` expose the plugin identity and manifest;
+- `plugin_call(user, plugin, module, function, args, count, result)` and `plugin_describe(...)`
+  call/describe functions registered by the plugin in the host widget-tunnel registry.
+
+This lets an isolated plugin (for example a scripting module) load other C-ABI plugins and call
+functions by name without the plugin header. A host without IPLUGIN support leaves the new pointers
+null; the broker process currently leaves them null as well.
+
+### 3.5 UI tunnel v5
+
+UI tunnel version 5 appends the remaining basic Dear ImGui operations needed for parity between
+direct and isolated modes: sliders, array inputs, progress/radio buttons, menu bars, tree nodes,
+table setup/column helpers, list boxes, style/layout helpers, item queries and plots. Existing v4
+widget plugins keep working because the table is append-only and plugin code checks the tunnel
+version.
+
 ## 4. Widget plugin repositories: STATIC, SHARED, IPLUGIN
 
 Widget plugin projects build the same upstream code in three independent modes:
@@ -222,7 +246,7 @@ Widget plugin projects build the same upstream code in three independent modes:
 |---|---|---|---|---|
 | Static | `STATIC` | `libdistimgui_<name>_static.a` | directly, through the host static/shared runtime | same compiler ID/version/CRT/ABI; any host packing |
 | Shared | `SHARED` | `libdistimgui_<name>_shared.dll` + import lib | directly, through the host shared runtime | same compiler/CRT/ABI; host `SINGLE_SHARED` or `SEPARATED_SHARED` |
-| Isolated | `IPLUGIN` | `libdistimgui_<name>_iplugin.dll` | C ABI + host services v5 + UI tunnel v4 | host `IPLUGIN_SUPPORT=ON`; cross-compiler allowed |
+| Isolated | `IPLUGIN` | `libdistimgui_<name>_iplugin.dll` | C ABI + host services v6 + UI tunnel v5 | host `IPLUGIN_SUPPORT=ON`; cross-compiler allowed |
 
 ```mermaid
 flowchart TB

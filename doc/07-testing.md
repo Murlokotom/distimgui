@@ -58,6 +58,17 @@ unload/reload, BMP screenshot capture on both backends (`usertest_smoke_dx11.bmp
 `usertest_smoke_opengl3.bmp`), `LastScreenshot` RGBA readback and final cleanup. Both screenshots
 are also useful for visual debugging of RichMd/ColorTextEdit/VisualNodeSystem rendering.
 
+### Plugin-mode microbenchmark
+
+`usertest/benchmark` is a standalone CMake project that builds the three plugin repositories in
+`STATIC`, `SHARED` and `IPLUGIN` modes (host compiler) and measures, through the public headers:
+scalar API calls (`GetLineCount`, `GetNodeCount`, `GetHeadingCount`), ColorTextEdit `GetText`, and
+full frames rendered through the null renderer. It consumes an installed `DistImgui` package and
+installs its executables/plugins with CMake (`cmake --install`). For representative numbers build
+both `DistImgui` and the benchmark as `Release`; the `IPLUGIN` path adds roughly 2× scalar call
+overhead and 1.1-1.35× frame cost compared with `STATIC`/`SHARED` on the reference machine, while
+`STATIC` and `SHARED` direct calls are indistinguishable.
+
 ## Build matrix
 
 | Configuration | Checks |

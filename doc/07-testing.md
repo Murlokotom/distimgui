@@ -34,40 +34,9 @@ Each plugin repository builds a common test source in every enabled mode:
 - `*_smoke_static`, `*_smoke_shared`, `*_smoke_iplugin` (plus broker tests for plugins that support
   brokered execution, IPLUGIN only, Windows);
 - `*_no_host_imports` for the IPLUGIN DLL only;
-- `*_mode_parity`: runs every built mode and compares a functional signature; RichMd also compares
-  the exact geometry hash so its UI-tunnel shim layout (SameLine/Bullet/NewLine state) must match
-  direct Dear ImGui.
-
-## `usertest` automated smoke
-
-`usertest` (SEPARATED_SHARED + backend plugins OPENGL3_GLFW/DX11_WIN32 + three IPLUGIN DLLs via
-`add_subdirectory`, built on `distimgui::Runner`) supports:
-
-```bash
-# build and install (default prefix: usertest/exec/debug)
-cmake --build build
-cmake --install build
-
-# run the installed binary
-usertest/exec/debug/bin/usertest.exe --smoke
-```
-
-The hidden pass runs 40 frames and exercises runtime backend switching OpenGL → DX11 → OpenGL,
-runtime font rasterizer switching (`stb_truetype` ↔ `freetype`), plugin disable/enable,
-unload/reload, BMP screenshot capture on both backends (`usertest_smoke_dx11.bmp`,
-`usertest_smoke_opengl3.bmp`), `LastScreenshot` RGBA readback and final cleanup. Both screenshots
-are also useful for visual debugging of RichMd/ColorTextEdit/VisualNodeSystem rendering.
-
-### Plugin-mode microbenchmark
-
-`usertest/benchmark` is a standalone CMake project that builds the three plugin repositories in
-`STATIC`, `SHARED` and `IPLUGIN` modes (host compiler) and measures, through the public headers:
-scalar API calls (`GetLineCount`, `GetNodeCount`, `GetHeadingCount`), ColorTextEdit `GetText`, and
-full frames rendered through the null renderer. It consumes an installed `DistImgui` package and
-installs its executables/plugins with CMake (`cmake --install`). For representative numbers build
-both `DistImgui` and the benchmark as `Release`; the `IPLUGIN` path adds roughly 2× scalar call
-overhead and 1.1-1.35× frame cost compared with `STATIC`/`SHARED` on the reference machine, while
-`STATIC` and `SHARED` direct calls are indistinguishable.
+- `*_mode_parity`: runs every built mode and compares a functional signature; a plugin with
+  layout-sensitive upstream code can additionally compare an exact geometry hash so its UI-tunnel
+  shim layout (SameLine/Bullet/NewLine state) must match direct Dear ImGui.
 
 ## Build matrix
 

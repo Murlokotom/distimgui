@@ -8,11 +8,11 @@ Completed:
 - configuration-addressed `Build<16 hex>` wrapper;
 - three-mode plugin repositories (`STATIC`/`SHARED`/`IPLUGIN`) with CMake package validation,
   per-mode examples/tests and parity checks;
-- plugin-side UI-tunnel shim parity fixes (fake `ImGuiWindow::DC.IsSameLine` tracking, RichMd exact
+- plugin-side UI-tunnel shim parity fixes (fake `ImGuiWindow::DC.IsSameLine` tracking and exact
   geometry parity between direct and isolated modes);
 - display screenshot support (BMP/RGBA capture in OpenGL and D3D11 displays, dispatched per backend);
-- `distimgui::Runner` helper (HelloImGui-style window/frame runner, runtime backend and font
-  switching, plugin load/unload, screenshots) and `usertest` example built with `add_subdirectory`;
+- `distimgui::Runner` helper (header-only window/frame runner, runtime backend and font
+  switching, plugin load/unload, screenshots);
 - Linux GCC/Clang compilation and tests (Windows-only broker omitted).
 
 Follow-up ideas (not part of the current contract):

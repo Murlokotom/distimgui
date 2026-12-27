@@ -53,8 +53,7 @@ An isolated plugin DLL:
 - registers a table of widget functions (widget tunnel) that the host can call by name;
 - owns its heap and C++ runtime, linked statically into the DLL on Windows (`-static` /
   `-static-libgcc -static-libstdc++`; no `libstdc++-6.dll`, `libgcc_s_seh-1.dll` or
-  `libwinpthread-1.dll` imports), and may use another compiler than the host. The `usertest`
-  project builds its three plugins with Clang against a GCC host as a stricter isolation check.
+  `libwinpthread-1.dll` imports), and may use another compiler than the host.
 
 ## 2. How an isolated plugin accesses the host ImGui context and functions
 
@@ -78,7 +77,7 @@ The host implements these callbacks in `src/host_services/ui_tunnel.cpp` and
 
 ### 2.2 Plugin-side shim (`imgui_tunnel_shim.cpp`)
 
-Upstream widget libraries (`TextEditor.cpp`, `VisualNodeSystem.cpp`, `imgui_rich_md`) call
+Upstream widget code calls
 `ImGui::...` functions and read a few fields of `ImGuiContext`, `ImGuiWindow`, `ImGuiIO`,
 `ImGuiStyle`. In `IPLUGIN` mode the plugin provides these symbols itself in
 `src/imgui_tunnel_shim.cpp`:
@@ -93,11 +92,10 @@ Upstream widget libraries (`TextEditor.cpp`, `VisualNodeSystem.cpp`, `imgui_rich
 - fake `ImFont` handles map to host font IDs registered with `font_add_from_memory`; `PushFont`
   pushes the host font with the requested size;
 - draw list methods (`ImDrawList::AddLine`, `AddText`, `AddRectFilled`, `AddImage`, ...) forward to
-  host `draw_*` callbacks; `ImDrawList::VtxBuffer.Size` is emulated for RichMd table alignment;
+  host `draw_*` callbacks; `ImDrawList::VtxBuffer.Size` is emulated where upstream code reads it;
 - a few layout fields read by upstream code must stay in sync with the host: `ImGuiWindow::DC.IsSameLine`
-  is tracked on `SameLine`/`Bullet`/`NewLine`/item calls so RichMd's `line_is_open()` and block
-  separators behave exactly like direct Dear ImGui (without this, list items and heading underlines
-  merged into one line);
+  is tracked on `SameLine`/`Bullet`/`NewLine`/item calls so upstream line/block state behaves
+  exactly like direct Dear ImGui (without this, list items and heading separators can merge);
 - at `ImGuiTunnel_EndFrame()` it copies `WantCaptureMouse` back to the host.
 
 ```mermaid
@@ -107,7 +105,7 @@ sequenceDiagram
     participant Shim as imgui_tunnel_shim
     participant HostUI as Host UI tunnel
 
-    App->>Plugin: distimgui::client::Call("richmd","RenderDocument")
+    App->>Plugin: distimgui::client::Call("mywidget","Draw")
     Plugin->>Shim: ImGuiTunnel_BeginFrame()
     Shim->>HostUI: get_frame_state()
     HostUI-->>Shim: window, style, fonts, input, mouse
@@ -139,7 +137,7 @@ creates plugin state, installs texture callbacks if needed, and registers the wi
 ### 3.1 Loading and lifetime
 
 ```cpp
-distimgui_plugin_handle* plugin = distimgui_loader_plugin_open("libdistimgui_richmd_iplugin.dll");
+distimgui_plugin_handle* plugin = distimgui_loader_plugin_open("libdistimgui_mywidget_iplugin.dll");
 if (!plugin) { /* distimgui_loader_error() */ }
 
 const char* reason = nullptr;
@@ -181,8 +179,8 @@ if (distimgui::manifest::parse(distimgui_loader_plugin_manifest(plugin), doc, &p
 }
 
 // Call a function by (module, function) with positional typed slots
-distimgui::client::Call call("richmd", "RenderDocument");
-call.i(&context).str("##doc").str(markdown);
+distimgui::client::Call call("mywidget", "Draw");
+call.i(&handle).str("##widget").f(&value);
 int result = 0;
 if (call.exec(&result) != DISTIMGUI_CALL_OK) {
     std::fprintf(stderr, "call failed: %s\n", call.error());
@@ -204,8 +202,8 @@ crashes.
 
 `distimgui::client::Call` is the recommended helper for calling plugin functions when the plugin
 header is not available or when the host wants to be independent of a specific plugin. When the
-plugin header *is* available, the plugin's own free functions (for example
-`RichMd::RenderDocument`) are thin wrappers around the same tunnel call.
+plugin header *is* available, the plugin's own free functions are thin wrappers around the same
+tunnel call.
 
 ### 3.3 Broker (Windows)
 
@@ -218,8 +216,7 @@ tunnel and widget tunnel remain available.
 
 ## 4. Widget plugin repositories: STATIC, SHARED, IPLUGIN
 
-Every widget plugin repository (`DistImGuiColorTextEdit`, `DistVisualNodeSystem`,
-`DistImGuiRichMd`) builds the same upstream code in three independent modes:
+Widget plugin projects build the same upstream code in three independent modes:
 
 | Mode | Option | Output | How the plugin calls Dear ImGui | Requirements |
 |---|---|---|---|---|
@@ -242,12 +239,10 @@ flowchart TB
 
 ### 4.1 One shared header, mode macros and lifecycle
 
-Each plugin has one public header (for example `distimgui_richmd/richmd.hpp`). At most one mode
+Each plugin has one public header (for example `distimgui_<name>/<name>.hpp`). At most one mode
 macro may be defined; if none is defined the header defaults to `IPLUGIN`:
 
-- `DISTIMGUICOLORTEXTEDIT_STATIC` / `_SHARED` / `_IPLUGIN`;
-- `DISTVISUALNODESYSTEM_STATIC` / `_SHARED` / `_IPLUGIN`;
-- `DISTIMGUIRICHMD_STATIC` / `_SHARED` / `_IPLUGIN`.
+- `DISTIMGUI<NAME>_STATIC` / `_SHARED` / `_IPLUGIN` (one set per plugin).
 
 `STATIC`/`SHARED` headers call the linked library directly (`distimgui_*_invoke`), so the library is
 mandatory: missing library is a link error, not a no-op. `IPLUGIN` headers call the widget tunnel;
@@ -259,8 +254,8 @@ All modes provide:
 - `Initialize()` — returns true in STATIC/SHARED; in IPLUGIN returns `Available()`;
 - `Shutdown()` — no-op in all modes (the library stays loaded).
 
-Frame and current-window semantics are identical in all modes: `ShowEditor`, `ShowArea` and
-`RenderDocument` draw in the host's current window at the current cursor position.
+Frame and current-window semantics are identical in all modes: plugin draw calls render in the
+host's current window at the current cursor position.
 
 ### 4.2 CMake validation, packages and installation
 
@@ -272,25 +267,23 @@ Plugin CMake validates the host package at configure time:
 
 Installed targets:
 
-- `DistImGuiColorTextEdit::plugin_static`, `::plugin_shared`, `::plugin_iplugin`;
-- `DistVisualNodeSystem::plugin_static`, `::plugin_shared`, `::plugin_iplugin`;
-- `DistImGuiRichMd::plugin_static`, `::plugin_shared`, `::plugin_iplugin`.
+- `<Package>::plugin_static`, `<Package>::plugin_shared`, `<Package>::plugin_iplugin`.
 
-Each target propagates the mode compile definition and its dependencies (`DistImgui::runtime`,
-FreeType/MicroTeX archives for RichMd, X11 for VisualNodeSystem on Linux). The plugin package
-config uses `find_dependency(DistImgui CONFIG)`.
+Each target propagates the mode compile definition and its dependencies (`DistImgui::runtime`
+and any upstream libraries the plugin needs). The plugin package config uses
+`find_dependency(DistImgui CONFIG)`.
 
-The plugin repositories can also be included in-tree with `add_subdirectory`; when
-`DistImgui::runtime` already exists, their CMake skips `find_package(DistImgui)` and uses the
-in-tree targets/variables (as in `usertest`).
+Plugin projects can also be included in-tree with `add_subdirectory`; when `DistImgui::runtime`
+already exists, their CMake skips `find_package(DistImgui)` and uses the in-tree targets and
+variables.
 
 ### 4.3 Examples and tests
 
 Each enabled mode builds its own demo (`<name>_demo_static`, `_shared`, `_iplugin`) from one common
 source and its own tests (`*_smoke_static`, `_shared`, `_iplugin`). `*_no_host_imports` verifies the
 IPLUGIN DLL imports no `imgui`/`dist_imgui` symbols. `*_mode_parity` runs every built mode and
-compares a functional signature; RichMd additionally includes the exact geometry hash (its tunnel
-shim must match direct Dear ImGui layout).
+compares a functional signature; layout-sensitive plugins can additionally compare an exact
+geometry hash so their tunnel shim matches direct Dear ImGui layout.
 
 ## 5. Backend and font plugins
 

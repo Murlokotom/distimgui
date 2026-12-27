@@ -133,8 +133,8 @@ forwards those calls through UI tunnel v4 to the host's real context. The shim k
 `ImGuiContext`/`ImGuiWindow`/font storage in sync with host snapshots (`get_frame_state`) and must
 mirror layout state read directly by upstream code. In particular, `ImGuiWindow::DC.IsSameLine`
 is updated on `SameLine`/`Bullet`/`NewLine`/item calls; without it block separators and list
-lines in `imgui_rich_md` merge in plugin mode. The RichMd mode-parity test now compares the exact
-geometry hash between direct and isolated builds. See `doc/16-plugin-isolation.md`.
+lines can merge in plugin mode. Mode-parity tests can compare the exact geometry hash between
+direct and isolated builds. See `doc/16-plugin-isolation.md`.
 
 ## 6. Test
 

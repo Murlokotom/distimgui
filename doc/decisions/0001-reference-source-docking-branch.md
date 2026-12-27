@@ -9,7 +9,7 @@ The build target needs docking and multi-viewport support, so the plain `master`
 sufficient. At the same time, the reference tree is used for `file:line` citations throughout the
 documentation, so a single unambiguous primary tree is required.
 
-Measured difference between the two release tags (full table in `analysis/VERSIONS.md`):
+Measured difference between the two release tags:
 
 | Fact | master `v1.93.1` | docking `v1.93.1-docking` |
 |---|---|---|
@@ -26,25 +26,23 @@ The version number is identical, which makes the two builds indistinguishable by
 
 ## Decision
 
-`analysis/imgui/` is **Dear ImGui `v1.93.1-docking`** (commit `144727fad6ded3055d388dadc4072c9c25ee1891`)
-and is the only source tree used to build modules. The `master` tree is kept read-only as a
-reference at `analysis/imgui-1.93.1-master/` (commit `1ddd7ee13d12cf2663ca175141e38398fab39711`).
+The primary source tree is **Dear ImGui `v1.93.1-docking`** (commit
+`144727fad6ded3055d388dadc4072c9c25ee1891`) and is the only source tree used to build modules.
+The plain `master` tree (commit `1ddd7ee13d12cf2663ca175141e38398fab39711`) is kept only as a
+read-only comparison reference.
 
 Compatibility between modules is never decided by `IMGUI_VERSION_NUM`; it is decided by an ABI
 hash computed over the header bytes.
 
 ## Consequences
 
-- Every `file:line` reference in `doc/**` and `agents/**` points to the docking tree unless
-  explicitly stated otherwise.
+- Every `file:line` reference in `doc/**` points to the docking tree unless explicitly stated
+  otherwise.
 - The ABI hash must not be derived from `IMGUI_VERSION_NUM`, otherwise a master-built module would
   be accepted by a docking core and fail at runtime.
 - Mixing modules built against master with a docking core is forbidden, including third-party
   add-ons (they must be rebuilt, not re-used as prebuilt binaries).
-- `analysis/hello_imgui/external/imgui` is populated with the docking tree, while hello_imgui
-  upstream targets master: hello_imgui is kept as a **reference implementation**, not as a
-  supported build target. This limitation is documented in `analysis/VERSIONS.md`.
-- Cost: two trees to keep in sync on every update (see `agents/sources.md` §4), about 7.9 MB extra.
+- Cost: two trees to keep in sync on every update, about 7.9 MB extra.
 
 ## Alternatives
 

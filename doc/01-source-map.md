@@ -41,8 +41,6 @@ src/
   broker/          broker executable sources (Windows)
 examples/          demo application (runtime API, backend selection, demo windows)
 tests/             golden hosts, isolated-plugin, broker, tunnel and registry tests
-usertest/          interactive SEPARATED_SHARED + backend plugins + 3 IPLUGIN plugins example,
-                   built on distimgui::Runner (add_subdirectory)
 tools/
   configure.py     configuration-addressed build directory wrapper
   gen_tunnel.py    generated Dear ImGui tunnel table (libclang)

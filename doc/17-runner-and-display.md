@@ -11,9 +11,8 @@
    `distimgui::manifest::Document` for plugin discovery.
 3. **ImGui internals** compiled once into the runtime (`SINGLE_*` / `imgui_runtime`).
 
-`Runner` is a small header-only C++11 class inspired by HelloImGui's `RunnerParams` /
-`HelloImGui::Run`. It owns the ImGui context, font rasterizer selection, display/window, visual
-backend selection, isolated plugins and screenshot requests.
+`Runner` is a small header-only C++11 class. It owns the ImGui context, font rasterizer
+selection, display/window, visual backend selection, isolated plugins and screenshot requests.
 
 ```mermaid
 flowchart TD
@@ -171,7 +170,7 @@ with the error in `Error()`.
 
 ```cpp
 std::string error;
-if (!runner.LoadPlugin("libdistimgui_richmd_iplugin.dll", &error)) {
+if (!runner.LoadPlugin("libdistimgui_mywidget_iplugin.dll", &error)) {
     // error explains the refusal (services mismatch, bad ABI, missing file, ...)
 }
 const distimgui_plugin_info* info = runner.PluginInfo(path);
@@ -193,27 +192,11 @@ int w = 0, h = 0;
 if (runner.LastScreenshot(rgba, &w, &h)) { /* RGBA8, top-left origin */ }
 ```
 
-## 4. Complete example
-
-The repository's `usertest` project is a complete interactive example built with `add_subdirectory`
-on `../distributed_imgui` and the three plugin repositories:
-
-- `SEPARATED_SHARED=ON`, `BACKEND_PLUGIN=ON`, `BACKEND=OPENGL3_GLFW;DX11_WIN32`;
-- three plugins built as `IPLUGIN` DLLs by a nested CMake project with Clang and a statically
-  linked C/C++ runtime inside each DLL (host runtime and `usertest.exe` use GCC);
-- `distimgui::Runner` manages the window, visual driver combo, font driver combo, plugin
-  load/unload/draw checkboxes and BMP screenshots;
-- libraries, plugins and the executable are installed by CMake (`cmake --install build`, default
-  prefix `usertest/exec/debug`; binaries in `bin/`, libraries/packages in `lib/`); `--smoke` runs
-  a hidden automated pass (OpenGL ↔ DX11, font switch, plugin unload/reload, two screenshots).
-
-See `usertest/README.md` and `usertest/main.cpp`.
-
-## 5. In-tree `add_subdirectory`
+## 4. In-tree `add_subdirectory`
 
 Every public target is also available as an in-tree alias matching the installed package namespace
 (`DistImgui::runtime`, `DistImgui::imgui_fonts_stb`, `DistImgui::backend_opengl3_glfw`, ...).
-A parent project can therefore include `../distributed_imgui` and the plugin repositories directly:
+A parent project can therefore include `distributed_imgui` and widget plugin projects directly:
 
 ```cmake
 set(SEPARATED_SHARED ON CACHE BOOL "" FORCE)
@@ -225,9 +208,8 @@ add_subdirectory(../distributed_imgui distributed_imgui)
 set(STATIC OFF CACHE BOOL "" FORCE)
 set(SHARED OFF CACHE BOOL "" FORCE)
 set(IPLUGIN ON CACHE BOOL "" FORCE)
-add_subdirectory(../DistImGuiRichMd DistImGuiRichMd)
+add_subdirectory(path/to/widget_plugin widget_plugin)
 ```
 
 The plugin CMake projects detect existing `DistImgui::runtime`/variables and skip
-`find_package(DistImgui)`; they use the in-tree targets and include directories. See `usertest` for
-the full setup (including `DistImgui_*` variables and `DISTIMGUICT_IMGUI_INCLUDE_DIR`).
+`find_package(DistImgui)`; they use the in-tree targets and include directories.

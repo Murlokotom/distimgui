@@ -10,8 +10,8 @@ Until now the application created the window and its graphics context and passed
 "swap the renderer" case awkward: the application had to know how to create both an OpenGL context
 and a Direct3D swap chain, and the platform module could not decide anything about the surface.
 
-hello_imgui solves this the other way round: the backend owns the window, and the application only
-describes what it wants. That is also what makes a renderer genuinely swappable — the module, not
+The opposite design lets the backend own the window while the application only describes what it
+wants. That is also what makes a renderer genuinely swappable — the module, not
 the application, is responsible for the surface.
 
 A Win32-native attempt at the hot-swap demo also showed the cost of the old split: the Win32 backend
@@ -52,7 +52,7 @@ existing HWND and returns an error from `window_create()` — documented, not si
 
 ## Alternatives
 
-- **Renderer owns the window** (closest to hello_imgui's "backend" bundling). Rejected: it merges
+- **Renderer owns the window** (a common "backend" bundling approach). Rejected: it merges
   platform and renderer, which ADR 0004 deliberately separated.
 - **Keep the application-owned window.** Rejected: it forces every driver switch to be an
   application-level operation and leaks the toolkit into the host.

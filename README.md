@@ -67,21 +67,3 @@ target_link_libraries(app PRIVATE DistImgui::runtime)
 
 See [doc/15-installation.md](doc/15-installation.md) for the exported targets, plugin packages and
 installation layout.
-
-## Plugin repositories and usertest
-
-Three widget plugin repositories are built against the installed package (or included in-tree via
-`add_subdirectory`) and offer independent `STATIC`, `SHARED` and `IPLUGIN` modes with one shared
-header per plugin:
-
-- `../DistImGuiColorTextEdit`
-- `../DistVisualNodeSystem`
-- `../DistImGuiRichMd`
-
-`../usertest` is an interactive example built with `add_subdirectory` on this project and the three
-plugins: `SEPARATED_SHARED` + backend plugins (`OPENGL3_GLFW` / `DX11_WIN32`) + three IPLUGIN DLLs,
-runtime driver/font switching, plugin load/unload and BMP screenshots, using the
-`distimgui::Runner` helper.
-
-See [doc/16-plugin-isolation.md](doc/16-plugin-isolation.md) and
-[doc/17-runner-and-display.md](doc/17-runner-and-display.md).

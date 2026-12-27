@@ -70,7 +70,7 @@ target_link_libraries(app PRIVATE DistImgui::runtime)
 
 In-tree builds expose the same `DistImgui::` aliases as the installed package, plus the plain
 target names (`distimgui`, `imgui_runtime`, `imgui_core`, `imgui_fonts_stb`, ...). Plugin
-repositories detect `DistImgui::runtime` and skip `find_package` (see `usertest`).
+projects detect `DistImgui::runtime` and skip `find_package`.
 
 ## 4. Runtime DLLs
 
@@ -83,20 +83,18 @@ On Windows, shared builds need the runtime DLLs next to the executable or on `PA
   third-party runtime DLLs (`glfw3.dll`, `libfreetype-6.dll` and its dependencies) must also be
   reachable (for example `C:\msys64\ucrt64\bin` on `PATH`).
 
-In-tree tests and examples copy the built project DLLs automatically. `usertest` installs
-distimgui, its Clang-built plugins and `usertest.exe` through the CMake install rules
-(`cmake --install build`, default prefix `usertest/exec/debug`): executables and DLLs go to
-`bin/`, import/static libraries and CMake packages to `lib/`, headers to `include/`. Its VS Code
-launch configuration runs the build+install task and adds `C:\msys64\ucrt64\bin` to `PATH`.
+In-tree tests and examples copy the built project DLLs automatically. Applications that install
+shared builds should install executables/DLLs to `bin/` and import/static libraries and CMake
+packages to `lib/` (for example with `cmake --install build --prefix <prefix>`).
 
 ## 5. Plugin packages
 
-The plugin repositories install their own CMake packages into the same prefix:
+Widget plugin projects install their own CMake packages into the same prefix:
 
 ```cmake
 find_package(DistImgui CONFIG REQUIRED)
-find_package(DistImGuiColorTextEdit CONFIG REQUIRED)  # or DistVisualNodeSystem / DistImGuiRichMd
-target_link_libraries(app PRIVATE DistImGuiColorTextEdit::plugin_iplugin)
+find_package(MyPlugin CONFIG REQUIRED)
+target_link_libraries(app PRIVATE MyPlugin::plugin_iplugin)
 ```
 
 Each plugin exports `<Package>::plugin_static`, `<Package>::plugin_shared`,

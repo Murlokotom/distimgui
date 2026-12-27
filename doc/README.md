@@ -8,7 +8,7 @@ All product documentation is written in English.
 | [01-source-map.md](01-source-map.md) | Source layout and module map |
 | [02-abi-contract.md](02-abi-contract.md) | Module boundary contract, single owner and ABI hash |
 | [05-build-system.md](05-build-system.md) | **Normative build options, packing modes, plugins, variants, sources and install** |
-| [07-testing.md](07-testing.md) | Golden demo, parity, plugin tests, usertest and CI |
+| [07-testing.md](07-testing.md) | Golden demo, parity, plugin tests and CI |
 | [08-risks.md](08-risks.md) | Risk register |
 | [09-roadmap.md](09-roadmap.md) | Current scope and follow-up ideas |
 | [10-build-variants-guide.md](10-build-variants-guide.md) | **Practical recipes**: how to enable each variant and what is installed |
@@ -17,5 +17,5 @@ All product documentation is written in English.
 | [14-compatibility-matrix.md](14-compatibility-matrix.md) | Supported packings, backends, plugin modes and platforms |
 | [15-installation.md](15-installation.md) | Installing and consuming distimgui and plugin packages (layout per variant) |
 | [16-plugin-isolation.md](16-plugin-isolation.md) | **Plugin architecture**: host context/tunnel shim, calling plugins without headers, three plugin modes, broker |
-| [17-runner-and-display.md](17-runner-and-display.md) | **Runner helper and display/screenshot API** (HelloImGui-style application helper) |
+| [17-runner-and-display.md](17-runner-and-display.md) | **Runner helper and display/screenshot API** (C++ application helper) |
 | [decisions/README.md](decisions/README.md) | Architecture Decision Records |

@@ -160,9 +160,9 @@ executable or on `PATH`. Plugin repositories are configured with
 
 ### 4.1 In-tree `add_subdirectory`
 
-A parent project can include `../distributed_imgui` and the plugin repositories directly; in-tree
+A parent project can include `distributed_imgui` and widget plugin projects directly; in-tree
 `DistImgui::*` aliases match the installed target names, and plugin CMake skips `find_package` when
-`DistImgui::runtime` already exists. `usertest/CMakeLists.txt` is a complete example:
+`DistImgui::runtime` already exists:
 
 ```cmake
 set(SEPARATED_SHARED ON CACHE BOOL "" FORCE)
@@ -174,23 +174,18 @@ add_subdirectory(../distributed_imgui distributed_imgui)
 set(STATIC OFF CACHE BOOL "" FORCE)
 set(SHARED OFF CACHE BOOL "" FORCE)
 set(IPLUGIN ON CACHE BOOL "" FORCE)
-add_subdirectory(../DistImGuiColorTextEdit DistImGuiColorTextEdit)
-add_subdirectory(../DistVisualNodeSystem DistVisualNodeSystem)
-add_subdirectory(../DistImGuiRichMd DistImGuiRichMd)
+add_subdirectory(path/to/widget_plugin widget_plugin)
 ```
 
-`usertest` enables `DISTIMGUI_ENABLE_INSTALL` and installs distimgui, the three Clang-built
-plugins and `usertest.exe` with `cmake --install build` (default prefix `usertest/exec/debug`;
-binaries in `bin/`, libraries and CMake packages in `lib/`).
+A parent project can install its own targets together with distimgui and the plugin through
+`cmake --install build`; enabling `DISTIMGUI_ENABLE_INSTALL` includes distimgui's install rules.
+See `doc/17-runner-and-display.md` for the `distimgui::Runner` helper (window, backend/font
+switching, plugin load/unload, screenshots).
 
-See `doc/17-runner-and-display.md` for the `distimgui::Runner` helper used by `usertest` (window,
-backend/font switching, plugin load/unload, screenshots).
+## 5. Widget plugins
 
-## 5. Plugin repositories
-
-Each plugin (`DistImGuiColorTextEdit`, `DistVisualNodeSystem`, `DistImGuiRichMd`) has independent
-options `STATIC`, `SHARED`, `IPLUGIN` (all `ON` by default) and produces distinct library names and
-CMake targets:
+Each widget plugin has independent options `STATIC`, `SHARED`, `IPLUGIN` (all `ON` by default) and
+produces distinct library names and CMake targets:
 
 | Mode | Output | Installed target | Requirements |
 |---|---|---|---|
@@ -216,4 +211,4 @@ mode as `<name>_demo_static`, `<name>_demo_shared`, `<name>_demo_iplugin`; tests
   exists for the platform.
 - **Linux `gen_tunnel.py` fails `No module named 'clang'`**: install `python3-clang` (and
   `libclang-dev`), set `DISTIMGUI_LIBCLANG` to the directory containing `libclang.so`.
-- **Linux plugin VisualNodeSystem link error `XOpenDisplay`**: install `libx11-dev`.
+- **Linux widget plugin link error `XOpenDisplay`**: install `libx11-dev`.

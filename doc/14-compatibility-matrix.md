@@ -24,11 +24,11 @@
 | Name | Status | Platform | Requirements |
 |---|---|---|---|
 | `OPENGL3_GLFW` | available | Windows/Linux | GLFW 3, OpenGL |
+| `OPENGL2_GLFW` | available | Windows/Linux | GLFW 3, OpenGL (legacy 2.1 context) |
 | `VULKAN_GLFW` | available when found | Windows/Linux | GLFW 3, Vulkan |
 | `DX11_WIN32` | available | Windows | Win32, D3D11/DXGI/D3DCompiler |
-| `DX12_WIN32` | recognized, not implemented | Windows | ignored with warning |
-| `OPENGL3_WIN32` | recognized, not implemented | Windows | ignored with warning |
-| `OPENGL2_GLFW` | recognized, not implemented | Windows/Linux | ignored with warning |
+| `DX12_WIN32` | available | Windows | Win32, D3D12/DXGI/D3DCompiler (WARP fallback) |
+| `OPENGL3_WIN32` | available | Windows | Win32, WGL 3.2 core, OpenGL |
 | `NULL` | always built | all | not a `BACKEND` value; headless tests only |
 
 ## 3. Plugin modes

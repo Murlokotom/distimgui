@@ -8,9 +8,9 @@ instead of fixed packaging variants.
 - **Packing modes**: `SINGLE_STATIC`, `SINGLE_SHARED` (default), `SEPARATED_SHARED`.
 - **Optional libraries**: `INCLUDE_IMPLOT` and `INCLUDE_IMPLOT3D` can be built into the single
   runtime or as separate shared libraries in `SEPARATED_SHARED`.
-- **Backends**: canonical `RENDERER_PLATFORM` names such as `OPENGL3_GLFW`, `DX11_WIN32`,
-  `VULKAN_GLFW`; an optional `BACKEND_PLUGIN=ON` turns each selected backend into a separate
-  non-isolated plugin DLL with runtime selection.
+- **Backends**: canonical `RENDERER_PLATFORM` pairs `OPENGL3_GLFW`, `OPENGL2_GLFW`, `OPENGL3_WIN32`,
+  `DX11_WIN32`, `DX12_WIN32` and `VULKAN_GLFW`; an optional `BACKEND_PLUGIN=ON` turns each selected
+  backend into a separate non-isolated plugin DLL with runtime selection.
 - **Fonts**: `stb_truetype` and `freetype` rasterizers are built into the single runtime, as
   ordinary modules in `SEPARATED_SHARED`, or as non-isolated font façade plugins with
   `FONT_PLUGIN=ON`.
@@ -18,6 +18,10 @@ instead of fixed packaging variants.
   tunnel, UI tunnel, broker client and `distimgui_broker`.
 - **Sources**: provide `IMGUI_DIR`, `IMPLOT_DIR`, `IMPLOT3D_DIR`; otherwise the pinned archives are
   downloaded into `CACHE_DIR` (`<build>/_vendor` by default). Dear ImGui 1.93.1 or newer is required.
+- **Examples and template**: `example/simple/` (demo app), `example/hard/` (multi-plugin showcase)
+  and `template/` (minimal `STATIC`/`SHARED`/`IPLUGIN` plugin project). Standalone example and
+  template projects fetch their external projects with `FetchContent` and install a self-contained
+  `exec/<Debug|Release>/bin` directory with runtime dependencies copied on Windows.
 
 The public C contract compiles as C++11; shared and plugin builds use C++17 or newer (default C++20).
 See [doc/05-build-system.md](doc/05-build-system.md) for the complete option reference,
@@ -55,6 +59,13 @@ Third-party sources are not committed. Without `IMGUI_DIR`/`IMPLOT_DIR`/`IMPLOT3
 downloads the pinned archives into `CACHE_DIR` and verifies their sha256.
 
 ## Installing
+
+```bash
+cmake --install Build<16 hex>
+```
+
+The default install prefix is `exec/<Debug|Release>` inside the repository; on Windows the install
+step also copies the missing MinGW/GLFW/FreeType DLLs into `bin/`. A custom prefix still works:
 
 ```bash
 cmake --install Build<16 hex> --prefix /opt/distimgui

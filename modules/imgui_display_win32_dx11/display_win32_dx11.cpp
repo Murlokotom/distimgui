@@ -39,6 +39,7 @@ ID3D11RenderTargetView* g_render_target = nullptr;
 int g_back_width = 0;
 int g_back_height = 0;
 bool g_initialised = false;
+bool g_destroying_window = false;
 
 LRESULT WINAPI WndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
@@ -56,7 +57,10 @@ LRESULT WINAPI WndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
             }
             break;
         case WM_DESTROY:
-            PostQuitMessage(0);
+            if (!g_destroying_window)
+            {
+                PostQuitMessage(0);
+            }
             return 0;
         default:
             break;
@@ -217,7 +221,9 @@ void DestroyWindowAndDevice()
     }
     if (g_hwnd != nullptr)
     {
+        g_destroying_window = true;
         DestroyWindow(g_hwnd);
+        g_destroying_window = false;
         g_hwnd = nullptr;
     }
     g_back_width = 0;

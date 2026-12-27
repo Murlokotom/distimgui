@@ -24,6 +24,7 @@ extern "C"
 #define DISTIMGUI_NATIVE_TEXTURE_GLUINT 1u
 #define DISTIMGUI_NATIVE_TEXTURE_D3D11_SRV 2u
 #define DISTIMGUI_NATIVE_TEXTURE_VK_DESCRIPTOR 3u
+#define DISTIMGUI_NATIVE_TEXTURE_D3D12_GPU_DESCRIPTOR 4u
 
 /* Capability flags reported by the host's current renderer. */
 #define DISTIMGUI_RENDER_FLAG_TEXTURE_UPDATES 1u /* texture_update() is honoured */

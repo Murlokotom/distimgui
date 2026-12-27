@@ -21,8 +21,11 @@ live in `tests/golden/stb/frames.sha256` and `tests/golden/freetype/frames.sha25
   `isolated_plugin_no_host_imports` (the isolated DLL imports no host/imgui symbols),
   `broker_gauge_test`, `broker_crash_test`, `broker_helper_test` (Windows),
   `tunnel_parity`, `tunnel_custom`.
-- `example_smoke`: starts `distimgui_demo` with `DISTIMGUI_DEMO_SMOKE=1` (hidden window, 8 frames).
-  It requires a working display/OpenGL or backend in the environment.
+- `example_smoke`: starts `example/simple`'s `distimgui_demo` with `DISTIMGUI_DEMO_SMOKE=1` (hidden
+  window, 8 frames). It requires a working display backend in the environment. Standalone
+  `example/simple`, `example/hard` and `template` projects provide `--smoke` /
+  `DISTIMGUI_DEMO_SMOKE=1` hidden runs and install self-contained binaries into
+  `exec/<Debug|Release>/bin`.
 
 `IPLUGIN_SUPPORT=OFF` skips all isolated-plugin and broker/tunnel tests. On non-Windows platforms
 the broker tests are skipped (the broker transport is Windows only).
@@ -45,7 +48,7 @@ Each plugin repository builds a common test source in every enabled mode:
 | `SINGLE_SHARED` (default) GCC / Clang | full tests, example smoke, golden stb/freetype |
 | `SINGLE_STATIC` | same tests, static registration |
 | `SEPARATED_SHARED` | separate runtime/font/display/implot DLLs, full tests |
-| `BACKEND_PLUGIN=ON` with multiple backends | backend plugins register and select; example links both |
+| `BACKEND_PLUGIN=ON` with multiple backends | backend plugins register and select; example links all selected (OPENGL3_GLFW, OPENGL2_GLFW, OPENGL3_WIN32, DX11_WIN32, DX12_WIN32, VULKAN_GLFW) |
 | `FONT_PLUGIN=ON` | both font façade plugins register and select |
 | `IPLUGIN_SUPPORT=OFF` | build succeeds; plugin infrastructure absent |
 | `INCLUDE_IMPLOT=OFF`/`INCLUDE_IMPLOT3D=OFF` | example checkboxes are no-ops, build succeeds |

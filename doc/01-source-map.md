@@ -25,10 +25,14 @@ modules/
   imgui_platform_glfw/         GLFW platform module
   imgui_platform_win32/        Win32 platform module
   imgui_renderer_gl3/          OpenGL 3 renderer module
+  imgui_renderer_gl2/          OpenGL 2 legacy renderer module
   imgui_renderer_dx11/         Direct3D 11 renderer module
+  imgui_renderer_dx12/         Direct3D 12 renderer module
   imgui_renderer_vulkan/       Vulkan renderer module
-  imgui_display_glfw_gl3/      combined display for OPENGL3_GLFW (screenshot via glReadPixels)
-  imgui_display_win32_dx11/    combined display for DX11_WIN32 (screenshot via D3D11 staging)
+  imgui_display_glfw_gl3/      combined GLFW display for OPENGL3_GLFW and OPENGL2_GLFW (glReadPixels)
+  imgui_display_win32_gl3/     combined Win32/WGL display for OPENGL3_WIN32 (glReadPixels)
+  imgui_display_win32_dx11/    combined Win32 display for DX11_WIN32 (D3D11 staging screenshot)
+  imgui_display_win32_dx12/    combined Win32 display for DX12_WIN32 (D3D12 readback screenshot)
   imgui_display_glfw_vulkan/   combined display for VULKAN_GLFW
   imgui_ext_implot/            ImPlot wrapper
   imgui_ext_implot3d/          ImPlot3D wrapper
@@ -39,14 +43,17 @@ src/
   widget_tunnel/   widget call tunnel registry and client
   broker_client/   out-of-process plugin broker client (Windows)
   broker/          broker executable sources (Windows)
-examples/          demo application (runtime API, backend selection, demo windows)
+example/simple/    demo application (runtime API, backend selection, demo windows)
+example/hard/      multi-plugin example (Lua-driven isolated widget plugins)
+template/          minimal plugin template with STATIC, SHARED and IPLUGIN modes
 tests/             golden hosts, isolated-plugin, broker, tunnel and registry tests
 tools/
   configure.py     configuration-addressed build directory wrapper
   gen_tunnel.py    generated Dear ImGui tunnel table (libclang)
   check_isolated.py, check_links.py, scan_secrets.py
 cmake/
-  vendor_pins.cmake, DistImguiConfig.cmake.in, check_shared_crt.cmake
+  vendor_pins.cmake, DistImguiConfig.cmake.in, check_shared_crt.cmake,
+  DistImguiRuntimeDeps.cmake (install-time Windows runtime DLL copy)
 third_party/fonts/ test font (Hack-Regular.ttf)
 ```
 

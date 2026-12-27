@@ -145,6 +145,9 @@ pinned archives into `CACHE_DIR` (default `<build>/_vendor`) and verifies hashes
 
 ## 4. Installing and consuming
 
+`cmake --install Build<16 hex>` installs to `<repo>/exec/<Debug|Release>` by default and copies
+missing Windows runtime DLLs next to the installed binaries. Use `--prefix` for another location.
+
 ```bash
 cmake --install Build<16 hex> --prefix E:/prefix/distimgui
 ```
@@ -203,8 +206,9 @@ mode as `<name>_demo_static`, `<name>_demo_shared`, `<name>_demo_iplugin`; tests
   shared packing mode, or disable the plugin's `SHARED` option.
 - **`IPLUGIN requires ... IPLUGIN_SUPPORT=ON`**: rebuild/reinstall distimgui with
   `-DIPLUGIN_SUPPORT=ON`.
-- **Missing DLL at runtime (0xc0000135)**: add `<prefix>/bin` (and `C:\msys64\ucrt64\bin` for MinGW
-  runtime libraries/FreeType/GLFW) to `PATH` or copy the DLLs next to the executable.
+- **Missing DLL at runtime (0xc0000135)**: rebuild and run `cmake --install` (the install step copies
+  MinGW/FreeType/GLFW dependencies into `<prefix>/bin`), or add `<prefix>/bin` and
+  `C:\msys64\ucrt64\bin` to `PATH`.
 - **Font rasterizer not registered**: link the font targets (`DistImgui::imgui_fonts_stb`,
   `DistImgui::imgui_fonts_freetype`) or use `SINGLE_SHARED` without `FONT_PLUGIN`.
 - **No usable backend**: install GLFW/OpenGL (or Vulkan/Win32 SDK on Windows) or pass a backend that

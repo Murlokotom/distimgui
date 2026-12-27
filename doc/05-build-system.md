@@ -118,9 +118,10 @@ Canonical names use an underscore between renderer and platform:
   auto-selection of the first registered backend. `distimgui_backend_*` in
   `include/dist/distimgui_backend.h` list/select backends at runtime.
 - `NULL` is not a `BACKEND` value; the headless null backend is always built for tests.
-- Implemented backends: `OPENGL3_GLFW`, `DX11_WIN32` (Windows), `VULKAN_GLFW` when GLFW+Vulkan are
-  available. `DX12_WIN32`, `OPENGL3_WIN32`, `OPENGL2_GLFW` are recognized but currently unavailable
-  and ignored.
+- Implemented backends: `OPENGL3_GLFW` and `OPENGL2_GLFW` (GLFW + OpenGL), `OPENGL3_WIN32` (Win32 +
+  OpenGL), `DX11_WIN32` and `DX12_WIN32` (Win32 + Direct3D), and `VULKAN_GLFW` when GLFW + Vulkan
+  are available. Each display implements creation, frame pumping, presentation, resizing,
+  fullscreen and BMP/RGBA screenshot capture.
 
 ## 5. Backend and font plugins
 

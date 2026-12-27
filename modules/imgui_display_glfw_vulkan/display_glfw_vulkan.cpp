@@ -8,10 +8,14 @@
 #include "dist/distimgui_display.h"
 #include "dist/distimgui_platform.h"
 #include "dist/distimgui_renderer.h"
+#include "dist/distimgui_screenshot.h"
 #include "vulkan/distimgui_vulkan.h"
 
 #include <GLFW/glfw3.h>
 #include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
 #include <vulkan/vulkan.h>
 
 struct distimgui_display
@@ -19,6 +23,11 @@ struct distimgui_display
     bool open;
     bool viewports;
     bool should_close;
+    bool screenshot_requested = false;
+    std::string screenshot_path;
+    std::vector<unsigned char> last_screenshot;
+    int last_width = 0;
+    int last_height = 0;
 };
 
 namespace
@@ -255,7 +264,21 @@ bool BeginFrame()
     return true;
 }
 
-void PresentFrame()
+uint32_t FindMemoryType(uint32_t type_filter, VkMemoryPropertyFlags properties)
+{
+    VkPhysicalDeviceMemoryProperties memory = {};
+    vkGetPhysicalDeviceMemoryProperties(g_physical, &memory);
+    for (uint32_t i = 0; i < memory.memoryTypeCount; i++)
+    {
+        if ((type_filter & (1u << i)) != 0u && (memory.memoryTypes[i].propertyFlags & properties) == properties)
+        {
+            return i;
+        }
+    }
+    return 0;
+}
+
+void PresentFrame(distimgui_display* display)
 {
     if (g_frame == nullptr)
     {
@@ -263,6 +286,80 @@ void PresentFrame()
     }
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), g_frame->CommandBuffer);
     vkCmdEndRenderPass(g_frame->CommandBuffer);
+
+    VkBuffer readback_buffer = VK_NULL_HANDLE;
+    VkDeviceMemory readback_memory = VK_NULL_HANDLE;
+    bool screenshot_copy = false;
+    const int capture_width = g_main.Width;
+    const int capture_height = g_main.Height;
+    if (display != nullptr && display->screenshot_requested && capture_width > 0 && capture_height > 0)
+    {
+        const VkDeviceSize buffer_size = static_cast<VkDeviceSize>(capture_width) * static_cast<VkDeviceSize>(capture_height) * 4u;
+        VkBufferCreateInfo buffer_info = {};
+        buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+        buffer_info.size = buffer_size;
+        buffer_info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        if (vkCreateBuffer(g_device, &buffer_info, nullptr, &readback_buffer) == VK_SUCCESS)
+        {
+            VkMemoryRequirements requirements = {};
+            vkGetBufferMemoryRequirements(g_device, readback_buffer, &requirements);
+            VkMemoryAllocateInfo allocation = {};
+            allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+            allocation.allocationSize = requirements.size;
+            allocation.memoryTypeIndex =
+                FindMemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+            if (vkAllocateMemory(g_device, &allocation, nullptr, &readback_memory) == VK_SUCCESS &&
+                vkBindBufferMemory(g_device, readback_buffer, readback_memory, 0) == VK_SUCCESS)
+            {
+                VkImageMemoryBarrier barrier = {};
+                barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+                barrier.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+                barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+                barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                barrier.image = g_frame->Backbuffer;
+                barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                barrier.subresourceRange.levelCount = 1;
+                barrier.subresourceRange.layerCount = 1;
+                barrier.srcAccessMask = 0;
+                barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+                vkCmdPipelineBarrier(g_frame->CommandBuffer,
+                                     VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                     VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                     0,
+                                     0,
+                                     nullptr,
+                                     0,
+                                     nullptr,
+                                     1,
+                                     &barrier);
+                VkBufferImageCopy region = {};
+                region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                region.imageSubresource.layerCount = 1;
+                region.imageExtent.width = static_cast<uint32_t>(capture_width);
+                region.imageExtent.height = static_cast<uint32_t>(capture_height);
+                region.imageExtent.depth = 1;
+                vkCmdCopyImageToBuffer(
+                    g_frame->CommandBuffer, g_frame->Backbuffer, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback_buffer, 1, &region);
+                barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+                barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+                barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+                barrier.dstAccessMask = 0;
+                vkCmdPipelineBarrier(g_frame->CommandBuffer,
+                                     VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                     VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                                     0,
+                                     0,
+                                     nullptr,
+                                     0,
+                                     nullptr,
+                                     1,
+                                     &barrier);
+                screenshot_copy = true;
+            }
+        }
+    }
     vkEndCommandBuffer(g_frame->CommandBuffer);
 
     const ImGui_ImplVulkanH_FrameSemaphores& semaphores = g_main.FrameSemaphores[g_main.SemaphoreIndex];
@@ -279,7 +376,62 @@ void PresentFrame()
     if (vkQueueSubmit(g_queue, 1, &submit_info, g_frame->Fence) != VK_SUCCESS)
     {
         std::fprintf(stderr, "vulkan display: submit failed\n");
+        if (readback_buffer != VK_NULL_HANDLE)
+        {
+            vkDestroyBuffer(g_device, readback_buffer, nullptr);
+        }
+        if (readback_memory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(g_device, readback_memory, nullptr);
+        }
         return;
+    }
+
+    if (display != nullptr && display->screenshot_requested)
+    {
+        if (screenshot_copy && readback_memory != VK_NULL_HANDLE && vkWaitForFences(g_device, 1, &g_frame->Fence, VK_TRUE, UINT64_MAX) == VK_SUCCESS)
+        {
+            void* mapped = nullptr;
+            if (vkMapMemory(g_device, readback_memory, 0, VK_WHOLE_SIZE, 0, &mapped) == VK_SUCCESS && mapped != nullptr)
+            {
+                const int width = capture_width;
+                const int height = capture_height;
+                display->last_screenshot.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4u);
+                const unsigned char* source = static_cast<const unsigned char*>(mapped);
+                const bool bgra = g_main.SurfaceFormat.format == VK_FORMAT_B8G8R8A8_UNORM || g_main.SurfaceFormat.format == VK_FORMAT_B8G8R8A8_SRGB;
+                if (bgra)
+                {
+                    for (std::size_t i = 0; i < static_cast<std::size_t>(width) * static_cast<std::size_t>(height); i++)
+                    {
+                        display->last_screenshot[i * 4u + 0u] = source[i * 4u + 2u];
+                        display->last_screenshot[i * 4u + 1u] = source[i * 4u + 1u];
+                        display->last_screenshot[i * 4u + 2u] = source[i * 4u + 0u];
+                        display->last_screenshot[i * 4u + 3u] = source[i * 4u + 3u];
+                    }
+                }
+                else
+                {
+                    std::memcpy(display->last_screenshot.data(), source, display->last_screenshot.size());
+                }
+                vkUnmapMemory(g_device, readback_memory);
+                display->last_width = width;
+                display->last_height = height;
+                if (!display->screenshot_path.empty())
+                {
+                    distimgui_save_bmp_rgba(display->screenshot_path.c_str(), display->last_screenshot.data(), width, height);
+                }
+            }
+        }
+        display->screenshot_requested = false;
+        display->screenshot_path.clear();
+    }
+    if (readback_buffer != VK_NULL_HANDLE)
+    {
+        vkDestroyBuffer(g_device, readback_buffer, nullptr);
+    }
+    if (readback_memory != VK_NULL_HANDLE)
+    {
+        vkFreeMemory(g_device, readback_memory, nullptr);
     }
 
     VkPresentInfoKHR present_info = {};
@@ -419,7 +571,7 @@ extern "C" void distimgui_display_present(distimgui_display* display)
     {
         return;
     }
-    PresentFrame();
+    PresentFrame(display);
     if (display->viewports)
     {
         distimgui_platform_update_windows();
@@ -499,4 +651,50 @@ extern "C" int distimgui_display_is_fullscreen(const distimgui_display* display)
         return 0;
     }
     return distimgui_platform_is_fullscreen();
+}
+
+extern "C" int distimgui_display_screenshot(distimgui_display* display, const char* path)
+{
+    if (display == nullptr || !display->open)
+    {
+        return 1;
+    }
+    display->screenshot_requested = true;
+    display->screenshot_path = path != nullptr ? path : "";
+    return 0;
+}
+
+extern "C" int distimgui_display_screenshot_rgba(const distimgui_display* display, unsigned char* rgba, int capacity, int* width, int* height)
+{
+    if (display == nullptr || display->last_screenshot.empty())
+    {
+        if (width != nullptr)
+        {
+            *width = 0;
+        }
+        if (height != nullptr)
+        {
+            *height = 0;
+        }
+        return 1;
+    }
+    if (width != nullptr)
+    {
+        *width = display->last_width;
+    }
+    if (height != nullptr)
+    {
+        *height = display->last_height;
+    }
+    const int required = static_cast<int>(display->last_screenshot.size());
+    if (rgba == nullptr || capacity <= 0)
+    {
+        return 0;
+    }
+    if (capacity < required)
+    {
+        return 2;
+    }
+    std::memcpy(rgba, display->last_screenshot.data(), display->last_screenshot.size());
+    return 0;
 }

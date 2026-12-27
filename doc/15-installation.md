@@ -3,8 +3,15 @@
 ## 1. Install
 
 ```bash
+cmake --install Build<16 hex>
 cmake --install Build<16 hex> --prefix /path/prefix
 ```
+
+Without `--prefix` the installation goes to `<repo>/exec/<Debug|Release>` (the build type defaults
+to `Debug` when empty). On Windows the install script resolves the installed executables and DLLs
+with `file(GET_RUNTIME_DEPENDENCIES)` and copies missing non-system dependencies (MinGW C/C++
+runtime, GLFW, FreeType and its transitive libraries) into `bin/`, so the installed programs run
+without adding `C:\msys64\ucrt64\bin` to `PATH`.
 
 ### 1.1 Layout by variant
 
@@ -80,12 +87,14 @@ On Windows, shared builds need the runtime DLLs next to the executable or on `PA
   are enabled);
 - `SEPARATED_SHARED`: `libimgui_runtime.dll`, font DLLs, backend/display DLLs, `libimplot*.dll`;
 - MinGW runtime libraries (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`) and
-  third-party runtime DLLs (`glfw3.dll`, `libfreetype-6.dll` and its dependencies) must also be
-  reachable (for example `C:\msys64\ucrt64\bin` on `PATH`).
+  third-party runtime DLLs (`glfw3.dll`, `libfreetype-6.dll`, `libharfbuzz-0.dll`, `zlib1.dll`,
+  `libpng16-16.dll`, ...).
 
-In-tree tests and examples copy the built project DLLs automatically. Applications that install
-shared builds should install executables/DLLs to `bin/` and import/static libraries and CMake
-packages to `lib/` (for example with `cmake --install build --prefix <prefix>`).
+`cmake --install` copies all of them into the prefix's `bin/` (via
+`cmake/DistImguiRuntimeDeps.cmake`), so an installed tree is self-contained. In-tree tests and
+examples copy the built project DLLs automatically. Standalone example and template projects in
+this repository fetch their external dependencies with `FetchContent` and install into the same
+`<repo>/exec/<Debug|Release>` layout.
 
 ## 5. Plugin packages
 

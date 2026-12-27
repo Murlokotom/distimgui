@@ -112,9 +112,15 @@ extern "C" int distimgui_platform_window_create(const distimgui_window_desc* des
 
     if (description != nullptr && description->create_gl_context != 0)
     {
+#if defined(DISTIMGUI_GL_LEGACY)
+        // OpenGL 2 renderer: request a legacy compatibility context for the fixed-function pipeline.
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
+#else
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+#endif
     }
     else
     {

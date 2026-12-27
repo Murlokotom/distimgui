@@ -50,16 +50,21 @@ flowchart TD
 Screenshots are taken at the end of `distimgui_display_present`, after the renderer has drawn the
 frame and before the swap chain is presented, so the image matches the presented frame:
 
-- **OpenGL (`OPENGL3_GLFW`)** reads the back buffer with `glReadPixels` and flips rows to top-left;
-- **Direct3D 11 (`DX11_WIN32`)** copies the swap-chain back buffer to a staging texture and maps it.
+- **OpenGL (`OPENGL3_GLFW`, `OPENGL2_GLFW`, `OPENGL3_WIN32`)** read the back buffer with
+  `glReadPixels` and flip rows to top-left;
+- **Direct3D 11 (`DX11_WIN32`)** copies the swap-chain back buffer to a staging texture and maps it;
+- **Direct3D 12 (`DX12_WIN32`)** copies the back buffer into a readback buffer with a row-pitch
+  alignment of 256 bytes and maps it;
+- **Vulkan (`VULKAN_GLFW`)** transitions the acquired swap-chain image to transfer source, copies it
+  into a host-visible buffer, restores the present layout and converts B8G8R8A8 to RGBA8.
 
-On window resize or a fullscreen/windowed switch the D3D11 display releases the render target,
-calls `IDXGISwapChain::ResizeBuffers` and recreates the render target to match the new client size;
-without this the back buffer keeps its old size and both rendering/fonts and mouse coordinates
-drift. Fullscreen geometry (windowed position/size, and maximized state on GLFW) is saved on entry
-and restored on exit.
+On window resize or a fullscreen/windowed switch the D3D11 and D3D12 displays wait for queued
+frames, release the render targets, call `IDXGISwapChain::ResizeBuffers` and recreate them to match
+the new client size; without this the back buffer keeps its old size and both rendering/fonts and
+mouse coordinates drift. Fullscreen geometry (windowed position/size, and maximized state on GLFW)
+is saved on entry and restored on exit.
 
-Both display modules share `dist/distimgui_screenshot.h` (`distimgui_save_bmp_rgba`) for BMP output.
+All display modules share `dist/distimgui_screenshot.h` (`distimgui_save_bmp_rgba`) for BMP output.
 In backend-plugin builds the screenshot functions are exported/renamed like all other display
 entry points and dispatched by the runtime backend registry.
 

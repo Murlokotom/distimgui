@@ -1,25 +1,25 @@
 # Hard example (`usertest`)
 
-Интерактивный тест distimgui `SEPARATED_SHARED` + четыре изолированных плагина
-(`DistImGuiLua`, `DistImGuiColorTextEdit`, `DistVisualNodeSystem`, `DistImGuiRichMd`) в режиме
-`IPLUGIN`: весь UI трёх виджет-плагинов создаётся и отрисовывается Lua-скриптом `usertest.lua`
-через `DistImGuiLua`.
+Interactive test of distimgui `SEPARATED_SHARED` + four isolated plugins
+(`DistImGuiLua`, `DistImGuiColorTextEdit`, `DistVisualNodeSystem`, `DistImGuiRichMd`) in
+`IPLUGIN` mode: all UI of the three widget plugins is created and drawn by the Lua script
+`usertest.lua` through `DistImGuiLua`.
 
-## Внешние проекты и FetchContent
+## External projects and FetchContent
 
-Все внешние проекты подключаются через `FetchContent`:
+All external projects are included through `FetchContent`:
 
-- `DistImgui` — `SEPARATED_SHARED=ON`, `BACKEND_PLUGIN=ON`, бэкенды
+- `DistImgui` — `SEPARATED_SHARED=ON`, `BACKEND_PLUGIN=ON`, backends
   `OPENGL3_GLFW;DX11_WIN32`, `IPLUGIN_SUPPORT=ON`;
-- `DistImGuiLua` — только `IPLUGIN=ON` (плагин загружается через `distimgui::Runner`, скрипт
-  `usertest.lua` подключается через `DistImGuiLua::LoadFile`);
-- `DistImGuiColorTextEdit`, `DistVisualNodeSystem`, `DistImGuiRichMd` — только `IPLUGIN=ON`.
+- `DistImGuiLua` — `IPLUGIN=ON` only (the plugin is loaded through `distimgui::Runner`, the script
+  `usertest.lua` is loaded through `DistImGuiLua::LoadFile`);
+- `DistImGuiColorTextEdit`, `DistVisualNodeSystem`, `DistImGuiRichMd` — `IPLUGIN=ON` only.
 
-Репозитории по умолчанию берутся с GitHub (`*_GIT_REPOSITORY`, `*_GIT_TAG` — cache-переменные).
-Если проект конфигурируется внутри checkout-а `distributed_imgui`, сам `distimgui` берётся из
-родительского дерева автоматически; соседние checkout-ы плагинов (`../../../DistImGuiLua` и т.д.)
-подхватываются, если они существуют. Для явного указания локальных путей используются стандартные
-override-переменные `FetchContent`:
+Repositories are fetched from GitHub by default (`*_GIT_REPOSITORY`, `*_GIT_TAG` cache variables).
+When the project is configured inside a `distributed_imgui` checkout, `distimgui` itself is taken
+from the enclosing tree automatically; sibling plugin checkouts (`../../../DistImGuiLua`, etc.)
+are picked up when present. Local paths can be selected explicitly with the standard
+`FetchContent` override variables:
 
 ```powershell
 cmake -S example/hard -B build/hard -G Ninja -DCMAKE_BUILD_TYPE=Debug `
@@ -30,20 +30,20 @@ cmake -S example/hard -B build/hard -G Ninja -DCMAKE_BUILD_TYPE=Debug `
   -DFETCHCONTENT_SOURCE_DIR_DISTIMGUIRICHMD=E:/Projects/newimgui/DistImGuiRichMd
 ```
 
-Хост-код `main.cpp` не вызывает API трёх виджет-плагинов напрямую: он загружает `DistImGuiLua`,
-разрешает скрипту `usertest` нативные модули и загружает плагины через
-`DistImGuiLua::LoadNativeModule`; в каждом кадре выполняется `DistImGuiLua::ExecScript("usertest")`.
-Lua-скрипт находит модули в `distimgui.modules` по `module_id` (`colortextedit`,
-`visualnodesystem`, `richmd`), создаёт объекты (редактор, область графа, контекст Markdown),
-рисует окна через `imgui.*` и вызывает функции плагинов.
+The host code in `main.cpp` does not call the three widget plugin APIs directly: it loads
+`DistImGuiLua`, enables native modules for the `usertest` script and loads the plugins through
+`DistImGuiLua::LoadNativeModule`; each frame it executes `DistImGuiLua::ExecScript("usertest")`.
+The Lua script finds modules in `distimgui.modules` by `module_id` (`colortextedit`,
+`visualnodesystem`, `richmd`), creates objects (editor, node area, Markdown context), draws windows
+through `imgui.*` and calls plugin functions.
 
-## Сборка, установка, запуск
+## Build, install, run
 
-Префикс установки по умолчанию — `<repo>/exec/<Debug|Release>` (два уровня выше `example/hard`).
-`cmake --install` кладёт в `exec/<Debug|Release>/bin` исполняемый файл, `usertest.lua`, все
-runtime- и plugin-DLL, а также недостающие системные библиотеки MinGW/GLFW/FreeType (скрипт
-`cmake/DistImguiRuntimeDeps.cmake` сканирует установленные бинарники и копирует зависимости).
-После установки приложение запускается без добавления `C:\msys64\ucrt64\bin` в `PATH`.
+The default install prefix is `<repo>/exec/<Debug|Release>` (two levels above `example/hard`).
+`cmake --install` places the executable, `usertest.lua`, all runtime and plugin DLLs, and the
+missing MinGW/GLFW/FreeType system libraries into `exec/<Debug|Release>/bin` (the script
+`cmake/DistImguiRuntimeDeps.cmake` scans the installed binaries and copies their dependencies).
+After installation the application runs without adding `C:\msys64\ucrt64\bin` to `PATH`.
 
 ```powershell
 cmake --build build/hard
@@ -51,38 +51,37 @@ cmake --install build/hard
 .\exec\Debug\bin\usertest.exe
 ```
 
-Автоматическая скрытая проверка (переключение OpenGL ↔ DX11, переключение шрифтов,
-выгрузка/загрузка Lua-модуля, ресайз окна, скриншоты `usertest_smoke_dx11.bmp` и
-`usertest_smoke_opengl3.bmp`):
+Automated hidden check (OpenGL and DX11 switching, font switching, unloading and loading a Lua
+module, window resize, screenshots `usertest_smoke_dx11.bmp` and `usertest_smoke_opengl3.bmp`):
 
 ```powershell
 .\exec\Debug\bin\usertest.exe --smoke
 ```
 
-Также поддерживается выбор стартового бэкенда: `--backend DX11_WIN32` или `--backend OPENGL3_GLFW`.
+The initial backend can also be selected: `--backend DX11_WIN32` or `--backend OPENGL3_GLFW`.
 
-## Что в окне
+## What is in the window
 
-- **Visual driver** — выбор активного бэкенда (`OPENGL3_GLFW` / `DX11_WIN32`); переключение
-  происходит в рантайме: окно и рендерер пересоздаются, контекст Dear ImGui и плагины сохраняются.
-- **Font driver** — выбор растрового драйвера шрифтов (`stb_truetype` / `freetype`) в рантайме.
-- **Plugins via DistImGuiLua** — статус трёх плагинов, загруженных через
+- **Visual driver** — select the active backend (`OPENGL3_GLFW` / `DX11_WIN32`); switching happens
+  at runtime: the window and renderer are recreated while the Dear ImGui context and plugins are
+  preserved.
+- **Font driver** — select the font rasterizer (`stb_truetype` / `freetype`) at runtime.
+- **Plugins via DistImGuiLua** — status of the three plugins loaded through
   `DistImGuiLua::LoadNativeModule`:
-  - `Loaded` — загрузить/выгрузить нативный модуль для скрипта (`LoadNativeModule` /
-    `UnloadNativeModule`); при выгрузке Lua-скрипт сбрасывает состояние плагина, при загрузке —
-    пересоздаёт;
-  - кнопки `Load all` / `Unload all`.
-- **Fullscreen (F11)** — переключение оконный/полноэкранный режим; перед входом запоминаются
-  позиция и размер окна, при выходе восстанавливаются.
-- **Screenshot** — сохраняет кадр в BMP (`usertest_screenshot_N.bmp` рядом с exe) через
-  `distimgui_display_screenshot`; поддерживается обоими бэкендами.
-- **Show Dear ImGui demo** — стандартное демо Dear ImGui.
-- Окна плагинов (создаются и рисуются скриптом `usertest.lua`):
-  - `ImGuiColorTextEdit plugin (Lua)` — редактор с Undo/Redo, Read-only, Line numbers, Word wrap,
-    MiniMap, Whitespaces, выбором языка, палитрой, Tab 2/4, маркерами, Squiggles, Copy/Cut/Paste,
-    Select all, Focus, ScrollToLine и сбросом текста;
-  - `DistImGuiRichMd plugin (Lua)` — документ Markdown с таблицей, кодом и LaTeX-формулами;
-    режимы Document/Inline/Raw/Folding, Foldable headings, Selectable text, ScrollToHeading;
-  - `VisualNodeSystem plugin (Lua)` — граф из двух узлов с соединением, Zoom +/-,
-    CenterViewOnAllElements, UnselectAll, Clear/Rebuild, стили узлов, JSON-сериализация и
-    контекстное меню, добавляющее узел.
+  - `Loaded` — load/unload a native module for the script (`LoadNativeModule` /
+    `UnloadNativeModule`); on unload the Lua script resets the plugin state, on load it recreates it;
+  - `Load all` / `Unload all` buttons.
+- **Fullscreen (F11)** — toggle windowed/fullscreen mode; the window position and size are saved
+  before entering and restored on exit.
+- **Screenshot** — saves a frame to BMP (`usertest_screenshot_N.bmp` next to the exe) through
+  `distimgui_display_screenshot`; supported by both backends.
+- **Show Dear ImGui demo** — the standard Dear ImGui demo.
+- Plugin windows (created and drawn by `usertest.lua`):
+  - `ImGuiColorTextEdit plugin (Lua)` — editor with Undo/Redo, Read-only, Line numbers, Word wrap,
+    MiniMap, Whitespaces, language selection, palette, Tab 2/4, markers, Squiggles, Copy/Cut/Paste,
+    Select all, Focus, ScrollToLine and text reset;
+  - `DistImGuiRichMd plugin (Lua)` — Markdown document with a table, code and LaTeX formulas;
+    Document/Inline/Raw/Folding modes, Foldable headings, Selectable text, ScrollToHeading;
+  - `VisualNodeSystem plugin (Lua)` — graph of two nodes with a connection, Zoom +/-, 
+    CenterViewOnAllElements, UnselectAll, Clear/Rebuild, node styles, JSON serialization and a
+    context menu that adds a node.

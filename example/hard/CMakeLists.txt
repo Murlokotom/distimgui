@@ -140,8 +140,10 @@ FetchContent_Declare(DistImGuiRichMd
 FetchContent_MakeAvailable(DistImGuiRichMd)
 
 add_executable(usertest main.cpp)
-target_compile_definitions(usertest PRIVATE DISTIMGUILUA_IPLUGIN=1)
-target_include_directories(usertest PRIVATE "${distimguilua_SOURCE_DIR}/include")
+target_compile_definitions(usertest PRIVATE DISTIMGUILUA_IPLUGIN=1 DISTIMGUICOLORTEXTEDIT_IPLUGIN=1)
+target_include_directories(usertest PRIVATE
+    "${distimguilua_SOURCE_DIR}/include"
+    "${DistImGuiColorTextEdit_SOURCE_DIR}/include")
 target_compile_options(usertest PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(usertest PRIVATE
     DistImgui::runtime

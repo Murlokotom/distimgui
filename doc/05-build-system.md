@@ -9,7 +9,7 @@
 | `SEPARATED_SHARED` | `OFF` | Core+widgets runtime DLL plus separate font/backend/plot DLLs; plugin infrastructure as static host libraries |
 | `INCLUDE_IMPLOT` | `ON` | Build ImPlot (merged in single modes, separate DLL in `SEPARATED_SHARED`) |
 | `INCLUDE_IMPLOT3D` | `ON` | Build ImPlot3D (independent of ImPlot) |
-| `BACKEND` | `OPENGL3_GLFW` | Canonical `RENDERER_PLATFORM` backend name(s), comma or semicolon separated |
+| `BACKEND` | `DX11_WIN32` (Windows), `OPENGL3_GLFW` (other) | Canonical `RENDERER_PLATFORM` backend name(s), comma or semicolon separated |
 | `BACKEND_PLUGIN` | `OFF` | Build each selected backend as a non-isolated plugin DLL with registration and runtime selection |
 | `FONT_PLUGIN` | `OFF` | Build `stb_truetype` and `freetype` font façade plugins |
 | `IPLUGIN_SUPPORT` | `ON` | Build isolated-plugin infrastructure: loader, host services, widget tunnel, UI tunnel, broker client and (Windows) `distimgui_broker` |
@@ -22,6 +22,11 @@
 | `DISTIMGUI_BUILD_TESTS` | `ON` | Build golden hosts and plugin/tunnel/registry tests |
 | `DISTIMGUI_ENABLE_INSTALL` | `ON` | Generate install rules and the CMake package |
 | `DISTIMGUI_LIBCLANG` | `C:/msys64/ucrt64/bin` | Directory containing libclang for `gen_tunnel.py` (Linux: e.g. `/usr/lib/llvm-21/lib`) |
+| `DISTIMGUI_IMCONFIG_DRAW_IDX_32` | `ON` | Generated helper imconfig defines `ImDrawIdx` as `unsigned int` (32-bit); `OFF` keeps Dear ImGui's 16-bit `unsigned short`. Affects plugin ABI |
+| `DISTIMGUI_IMCONFIG_WCHAR32` | `OFF` | Define `IMGUI_USE_WCHAR32` (32-bit `ImWchar`, Unicode planes 1-16). Affects plugin ABI |
+| `DISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS` | `OFF` | Define `IMGUI_DISABLE_DEBUG_TOOLS` (host debug tools/metrics windows stripped). Does not change plugin ABI |
+| `DISTIMGUI_IMCONFIG_USE_LEGACY_CRC32_ADLER` | `OFF` | Define `IMGUI_USE_LEGACY_CRC32_ADLER` (legacy `.ini` checksums). Does not change plugin ABI |
+| `DISTIMGUI_IMCONFIG_DISABLE_SSE` | `OFF` | Define `IMGUI_DISABLE_SSE` (portable math path). Does not change plugin ABI |
 
 ## 2. Packing modes and priority
 
@@ -98,10 +103,18 @@ flowchart TD
 | Custom sources | `-DIMGUI_DIR=... -DIMPLOT_DIR=... -DIMPLOT3D_DIR=...` | Uses the given directories (validated; ImGui >= 1.93.1); headers copied from there on install |
 | Offline/cache | `-DCACHE_DIR=<dir>` | Pinned archives downloaded once into shared cache and verified by SHA-256 |
 | Static C++11 | `-DSINGLE_SHARED=OFF -DSINGLE_STATIC=ON -DDISTIMGUI_CXX_STANDARD=11` | C++11 floor build (public header contract test still C++11) |
+| 16-bit draw indices | `-DDISTIMGUI_IMCONFIG_DRAW_IDX_32=OFF` | Generated imconfig leaves `ImDrawIdx` as `unsigned short`; host and plugins must be rebuilt together |
+| Variant imconfig | `-DDISTIMGUI_IMCONFIG_WCHAR32=ON -DDISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS=ON ...` | Other supported Dear ImGui compile-time options (see `doc/10-build-variants-guide.md`) |
 | Linux GCC/Clang | `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++` | Same options; broker omitted; `lib*.so`; GLFW/OpenGL/FreeType/X11 dev packages required |
 
 Each variant is independent of the others: for instance `SEPARATED_SHARED=ON` + `BACKEND_PLUGIN=ON`
 + `FONT_PLUGIN=ON` + `INCLUDE_IMPLOT=OFF` is a valid configuration.
+
+Dear ImGui compile-time options are centralized in a generated helper imconfig included through
+`IMGUI_USER_CONFIG="distimgui_imconfig.h"`. Every `DistImgui` target propagates the exported
+`DistImgui::imgui_config` interface target; plugin builds must link it too (including `IPLUGIN`,
+which includes Dear ImGui headers for types and draw structures). See
+`doc/10-build-variants-guide.md` for the option classification and plugin impact.
 
 ## 4. Backends
 

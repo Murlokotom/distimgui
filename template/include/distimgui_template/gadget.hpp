@@ -32,6 +32,12 @@
 #include "sdk/distimgui_client.hpp"
 #endif
 
+#if defined(DISTIMGUI_TEMPLATE_SHARED) && (defined(__GNUC__) || defined(__clang__))
+#define DISTIMGUI_TEMPLATE_API __attribute__((visibility("default")))
+#else
+#define DISTIMGUI_TEMPLATE_API
+#endif
+
 namespace DistImGuiTemplate
 {
 /** Tunnel module name registered by the isolated plugin. */
@@ -48,7 +54,7 @@ inline bool Available()
 }
 
 /** Draws the gadget in the current Dear ImGui window; returns 1 when clicks or amount changed. */
-int Gadget(int* clicks, float* value);
+DISTIMGUI_TEMPLATE_API int Gadget(int* clicks, float* value);
 #else
 /** True when the isolated plugin has registered its widget table. */
 inline bool Available()

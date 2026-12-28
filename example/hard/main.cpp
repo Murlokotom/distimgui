@@ -1,12 +1,14 @@
 // usertest: interactive test application for distimgui SEPARATED_SHARED + backend plugins
 // (OPENGL3_GLFW / DX11_WIN32) + the three IPLUGIN widget plugins, driven by DistImGuiLua.
 //
-// The host only configures distimgui::Runner, loads the DistImGuiLua IPLUGIN and the three widget
-// plugins through DistImGuiLua's C++ module API, and executes usertest.lua every frame. All plugin
-// UI and plugin API calls live in usertest.lua.
+// The host configures distimgui::Runner, loads the DistImGuiLua IPLUGIN and the three widget
+// plugins through DistImGuiLua's C++ module API, executes usertest.lua every frame, and draws the
+// script debugger window with DistImGuiColorTextEdit and DistImGuiLua's debug API. The plugin UI
+// and plugin API calls live in usertest.lua.
 //
 // Run with --smoke for a hidden automated pass that also resizes the window on both backends.
 
+#include "distimgui_colortextedit/colortextedit.hpp"
 #include "distimgui_lua/lua.hpp"
 
 #include "imgui.h"
@@ -15,10 +17,13 @@
 #include "sdk/distimgui_runner.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -49,8 +54,25 @@ struct NativePluginSlot
     std::string error;
 };
 
+struct DebugState
+{
+    bool window_open = false;
+    int editor = 0;
+    std::string path;
+    std::array<char, 256> watched = {"state"};
+    int line = 1;
+    bool enabled = false;
+    bool applied_enabled = false;
+    int applied_line = 0;
+    std::string applied_watched;
+    std::string status;
+    std::string marker_key;
+    DistImGuiLua::ScriptDebugSnapshot snapshot;
+};
+
 struct App
 {
+    DebugState debug;
     bool smoke = false;
     bool show_demo = false;
     int frames = 0;
@@ -229,7 +251,7 @@ bool LoadNativePlugin(App& app, NativePluginSlot& slot)
     return true;
 }
 
-void UnloadNativePlugin(App& app, NativePluginSlot& slot)
+void UnloadNativePlugin(App& /*app*/, NativePluginSlot& slot)
 {
     if (slot.handle <= 0)
     {
@@ -262,6 +284,286 @@ void AddPlugin(App& app, const char* title, const char* module_id, const char* d
     slot.module_id = module_id;
     slot.dll_stem = dll_stem;
     app.plugins.push_back(slot);
+}
+
+bool ReadTextFile(const std::string& path, std::string& out)
+{
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+    {
+        return false;
+    }
+    out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    return true;
+}
+
+bool WriteTextFile(const std::string& path, const std::string& text)
+{
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (!file)
+    {
+        return false;
+    }
+    file.write(text.data(), static_cast<std::streamsize>(text.size()));
+    return static_cast<bool>(file);
+}
+
+bool SaveDebugScript(App& app, std::string* error)
+{
+    if (app.debug.editor == 0)
+    {
+        if (error != nullptr)
+        {
+            *error = "script editor is not available";
+        }
+        return false;
+    }
+    const std::string text = ImGuiColorTextEdit::GetText(app.debug.editor);
+    if (!WriteTextFile(app.debug.path, text))
+    {
+        if (error != nullptr)
+        {
+            *error = "cannot write " + app.debug.path;
+        }
+        return false;
+    }
+    return true;
+}
+
+void RefreshDebugMarker(App& app)
+{
+    if (app.debug.editor == 0)
+    {
+        return;
+    }
+    const int line_count = ImGuiColorTextEdit::GetLineCount(app.debug.editor);
+    const int line = app.debug.line;
+    std::string key = std::to_string(line) + ":" + std::to_string(app.debug.enabled ? 1 : 0) + ":" +
+                      std::to_string(app.debug.applied_enabled ? 1 : 0) + ":" + std::to_string(line_count);
+    if (key == app.debug.marker_key)
+    {
+        return;
+    }
+    app.debug.marker_key = key;
+    ImGuiColorTextEdit::ClearMarkers(app.debug.editor);
+    if (line >= 1 && line <= line_count)
+    {
+        const bool active = app.debug.enabled && app.debug.applied_enabled && app.debug.applied_line == line;
+        const ImU32 background = active ? IM_COL32(255, 196, 64, 90) : IM_COL32(160, 160, 160, 45);
+        ImGuiColorTextEdit::AddMarker(app.debug.editor,
+                                      line - 1,
+                                      background,
+                                      background,
+                                      active ? "Active debug capture line" : "Debug capture line (not applied)",
+                                      active ? "Values are captured after this line" : "Press Apply & reload to activate");
+    }
+}
+
+void EnsureDebugEditor(App& app)
+{
+    if (!ImGuiColorTextEdit::Available())
+    {
+        app.debug.editor = 0;
+        app.debug.marker_key.clear();
+        return;
+    }
+    if (!app.debug.window_open || app.debug.editor != 0)
+    {
+        return;
+    }
+    std::string text;
+    if (!ReadTextFile(app.debug.path, text))
+    {
+        return;
+    }
+    app.debug.editor = ImGuiColorTextEdit::CreateEditor();
+    if (app.debug.editor == 0)
+    {
+        return;
+    }
+    ImGuiColorTextEdit::SetText(app.debug.editor, text.c_str());
+    ImGuiColorTextEdit::SetLanguage(app.debug.editor, "Lua");
+    ImGuiColorTextEdit::SetDarkPalette(app.debug.editor);
+    ImGuiColorTextEdit::SetShowLineNumbersEnabled(app.debug.editor, 1);
+    ImGuiColorTextEdit::SetShowMiniMapEnabled(app.debug.editor, 1);
+    ImGuiColorTextEdit::SetTabSize(app.debug.editor, 4);
+    ImGuiColorTextEdit::SetReadOnlyEnabled(app.debug.editor, 0);
+    app.debug.marker_key.clear();
+}
+
+void DrawDebugger(App& app)
+{
+    EnsureDebugEditor(app);
+    if (!app.debug.window_open)
+    {
+        return;
+    }
+    ImGui::SetNextWindowPos(ImVec2(20.0f, 560.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(960.0f, 520.0f), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("usertest script debugger", &app.debug.window_open))
+    {
+        ImGui::End();
+        return;
+    }
+
+    const bool editor_ready = app.debug.editor != 0 && ImGuiColorTextEdit::Available();
+    if (!editor_ready)
+    {
+        ImGui::TextDisabled("DistImGuiColorTextEdit plugin is not loaded; load or reload it to edit usertest.lua.");
+    }
+
+    ImGui::TextUnformatted("usertest.lua");
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Enable debug capture", &app.debug.enabled))
+    {
+        if (!app.debug.enabled)
+        {
+            app.debug.applied_enabled = false;
+        }
+    }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(120.0f);
+    ImGui::InputInt("Line", &app.debug.line);
+    if (app.debug.line < 1)
+    {
+        app.debug.line = 1;
+    }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(360.0f);
+    ImGui::InputText("Watched variables", app.debug.watched.data(), app.debug.watched.size());
+
+    if (ImGui::Button("Use cursor line") && editor_ready)
+    {
+        int cursor_line = 0;
+        int cursor_index = 0;
+        ImGuiColorTextEdit::GetCursorPosition(app.debug.editor, &cursor_line, &cursor_index);
+        app.debug.line = cursor_line + 1;
+        app.debug.status = "debug line set to cursor line " + std::to_string(app.debug.line);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Save") && editor_ready)
+    {
+        std::string error;
+        app.debug.status = SaveDebugScript(app, &error) ? "saved " + app.debug.path : error;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Apply & reload") && editor_ready)
+    {
+        std::string error;
+        if (!SaveDebugScript(app, &error))
+        {
+            app.debug.status = error;
+        }
+        else if (DistImGuiLua::ScriptReloadFileDebug("usertest", app.debug.path.c_str(), app.debug.enabled, app.debug.line, app.debug.watched.data()))
+        {
+            app.debug.applied_enabled = app.debug.enabled;
+            app.debug.applied_line = app.debug.enabled ? app.debug.line : 0;
+            app.debug.applied_watched = app.debug.enabled ? app.debug.watched.data() : "";
+            app.debug.status = "applied and reloaded (Lua environment and native modules preserved)";
+            app.debug.marker_key.clear();
+        }
+        else
+        {
+            app.debug.status = std::string("apply failed: ") + DistImGuiLua::LastError();
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Disable debug"))
+    {
+        if (DistImGuiLua::ScriptSetDebug("usertest", false, 0, ""))
+        {
+            app.debug.enabled = false;
+            app.debug.applied_enabled = false;
+            app.debug.applied_line = 0;
+            app.debug.status = "debug instrumentation disabled (environment preserved)";
+            app.debug.marker_key.clear();
+        }
+        else
+        {
+            app.debug.status = std::string("disable failed: ") + DistImGuiLua::LastError();
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Reload file") && editor_ready)
+    {
+        std::string text;
+        if (ReadTextFile(app.debug.path, text))
+        {
+            ImGuiColorTextEdit::SetText(app.debug.editor, text.c_str());
+            app.debug.status = "editor reloaded from " + app.debug.path;
+            app.debug.marker_key.clear();
+        }
+        else
+        {
+            app.debug.status = "cannot read " + app.debug.path;
+        }
+    }
+
+    if (!app.debug.status.empty())
+    {
+        ImGui::TextWrapped("%s", app.debug.status.c_str());
+    }
+    if (app.debug.applied_enabled)
+    {
+        ImGui::Text("applied: line %d, watched [%s]", app.debug.applied_line, app.debug.applied_watched.c_str());
+    }
+    else
+    {
+        ImGui::TextDisabled("applied: debug off");
+    }
+    ImGui::Separator();
+
+    if (DistImGuiLua::ScriptGetDebugSnapshot("usertest", &app.debug.snapshot))
+    {
+        const DistImGuiLua::ScriptDebugSnapshot& snap = app.debug.snapshot;
+        if (snap.valid)
+        {
+            ImGui::Text("snapshot: line %d | frame %d | hits %d", snap.line, snap.frame, snap.hit_count);
+        }
+        else if (ImGui::GetIO().Framerate > 0.0f)
+        {
+            ImGui::TextDisabled("snapshot: waiting for debug capture");
+        }
+        if (!snap.error.empty())
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", snap.error.c_str());
+        }
+        if (!snap.values.empty())
+        {
+            if (ImGui::BeginTable("debug_values", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+            {
+                ImGui::TableSetupColumn("variable", ImGuiTableColumnFlags_WidthFixed, 160.0f);
+                ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+                ImGui::TableHeadersRow();
+                for (const auto& entry : snap.values)
+                {
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::TextUnformatted(entry.first.c_str());
+                    ImGui::TableSetColumnIndex(1);
+                    ImGui::TextWrapped("%s", entry.second.c_str());
+                }
+                ImGui::EndTable();
+            }
+        }
+    }
+    ImGui::Separator();
+
+    if (editor_ready)
+    {
+        RefreshDebugMarker(app);
+        const float footer = ImGui::GetFrameHeightWithSpacing() + 4.0f;
+        ImGuiColorTextEdit::ShowEditor(app.debug.editor, "usertest_lua_source", ImVec2(0.0f, -footer));
+        ImGui::Text("lines: %d | changes: %d | debug line: %d",
+                    ImGuiColorTextEdit::GetLineCount(app.debug.editor),
+                    ImGuiColorTextEdit::GetChangeCount(app.debug.editor),
+                    app.debug.line);
+    }
+    else
+    {
+        ImGui::TextDisabled("Editor unavailable until the ColorTextEdit plugin is loaded.");
+    }
+    ImGui::End();
 }
 
 void DrawLuaScript(App& app)
@@ -412,6 +714,10 @@ void BuildUi(App& app)
         ImGui::TextWrapped("%s", app.screenshot_status.c_str());
     }
     ImGui::Checkbox("Show Dear ImGui demo", &app.show_demo);
+    if (ImGui::Button("Open script debugger"))
+    {
+        app.debug.window_open = true;
+    }
     ImGui::End();
 
     if (app.show_demo)
@@ -419,6 +725,7 @@ void BuildUi(App& app)
         ImGui::ShowDemoWindow(&app.show_demo);
     }
 
+    DrawDebugger(app);
     DrawLuaScript(app);
 }
 
@@ -433,6 +740,32 @@ bool HasBackend(const App& app, const char* name)
         }
     }
     return false;
+}
+
+int FindScriptLine(const std::string& path, const std::string& needle)
+{
+    std::string text;
+    if (!ReadTextFile(path, text))
+    {
+        return 0;
+    }
+    int line = 1;
+    std::size_t begin = 0;
+    while (begin <= text.size())
+    {
+        std::size_t end = text.find('\n', begin);
+        if (end == std::string::npos)
+        {
+            end = text.size();
+        }
+        if (text.substr(begin, end - begin).find(needle) != std::string::npos)
+        {
+            return line;
+        }
+        begin = end + 1u;
+        line++;
+    }
+    return 0;
 }
 
 void SmokeStep(App& app, int frame)
@@ -479,6 +812,55 @@ void SmokeStep(App& app, int frame)
             app.runner.RequestBackend(target);
         }
     }
+    if (frame == 20)
+    {
+        // Exercise the debugger API: instrument the script line that reads the persistent frame
+        // counter and verify the captured snapshot and preserved environment on later frames.
+        const int debug_line = FindScriptLine(app.debug.path, "local usertest_frames = state.frames");
+        if (debug_line > 0)
+        {
+            if (!DistImGuiLua::ScriptReloadFileDebug("usertest", app.debug.path.c_str(), true, debug_line, "usertest_frames"))
+            {
+                std::fprintf(stderr, "usertest: smoke: debug apply failed: %s\n", DistImGuiLua::LastError().c_str());
+                app.debug.status = std::string("smoke debug apply failed: ") + DistImGuiLua::LastError();
+            }
+            else
+            {
+                app.debug.enabled = true;
+                app.debug.applied_enabled = true;
+                app.debug.applied_line = debug_line;
+                app.debug.applied_watched = "usertest_frames";
+                app.debug.line = debug_line;
+                app.debug.marker_key.clear();
+            }
+        }
+    }
+    if (frame == 23)
+    {
+        DistImGuiLua::ScriptDebugSnapshot snap;
+        const bool ok = DistImGuiLua::ScriptGetDebugSnapshot("usertest", &snap) && snap.valid && !snap.values.empty() &&
+                        snap.values[0].first == "usertest_frames" && !snap.values[0].second.empty() && snap.hit_count > 0;
+        if (!ok)
+        {
+            std::fprintf(stderr, "usertest: smoke: debug snapshot missing or invalid\n");
+            app.debug.status = "smoke debug snapshot missing or invalid";
+        }
+        else
+        {
+            app.debug.status = "smoke debug snapshot: usertest_frames=" + snap.values[0].second + " hits=" + std::to_string(snap.hit_count);
+        }
+    }
+    if (frame == 24)
+    {
+        if (!DistImGuiLua::ScriptSetDebug("usertest", false, 0, ""))
+        {
+            std::fprintf(stderr, "usertest: smoke: disable debug failed: %s\n", DistImGuiLua::LastError().c_str());
+        }
+        app.debug.enabled = false;
+        app.debug.applied_enabled = false;
+        app.debug.applied_line = 0;
+        app.debug.marker_key.clear();
+    }
     if (frame == 28)
     {
         // Also exercise runtime font rasterizer switching.
@@ -517,6 +899,7 @@ int main(int argc, char** argv)
         }
     }
     app.exe_dir = ExecutableDir(argc > 0 ? argv[0] : nullptr);
+    app.debug.path = (app.exe_dir / "usertest.lua").string();
 
     distimgui::RunnerParams& params = app.runner.Params();
     params.window.title = "distimgui usertest - Lua plugins + runtime backend switching";
@@ -524,7 +907,12 @@ int main(int argc, char** argv)
     params.window.height = 1000;
     params.window.visible = !app.smoke;
     params.font_driver = "stb_truetype";
-    params.backend = backend_override.empty() ? "OPENGL3_GLFW" : backend_override;
+#if defined(_WIN32)
+    const char* const default_backend = "DX11_WIN32";
+#else
+    const char* const default_backend = "OPENGL3_GLFW";
+#endif
+    params.backend = backend_override.empty() ? default_backend : backend_override;
     if (!HasBackend(app, params.backend.c_str()))
     {
         std::fprintf(stderr, "usertest: backend '%s' is not registered\n", params.backend.c_str());
@@ -558,6 +946,7 @@ int main(int argc, char** argv)
     int exit_code = 0;
     if (app.smoke)
     {
+        app.debug.window_open = true;
         const int total_frames = 40;
         const std::string shot_dx11 = (app.exe_dir / "usertest_smoke_dx11.bmp").string();
         const std::string shot_gl = (app.exe_dir / "usertest_smoke_opengl3.bmp").string();
@@ -666,6 +1055,16 @@ int main(int argc, char** argv)
         {
             std::fprintf(stderr, "usertest: smoke failed: frames=%d error=%s\n", app.frames, app.runner.Error().c_str());
             exit_code = 6;
+        }
+        if (app.debug.status.rfind("smoke debug snapshot:", 0u) != 0u)
+        {
+            std::fprintf(stderr, "usertest: smoke: debugger check failed: %s\n", app.debug.status.c_str());
+            exit_code = 10;
+        }
+        if (app.debug.editor == 0)
+        {
+            std::fprintf(stderr, "usertest: smoke: debugger editor was not created\n");
+            exit_code = 11;
         }
         if (exit_code == 0)
         {

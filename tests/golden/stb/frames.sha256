@@ -1,6 +1,6 @@
 # distimgui golden demo
-# module=imgui_fonts_stb rasterizer=stb_truetype loader=stb_truetype
-# abi=924dfcdf8f105cb998217295bca26f1d85aeec31c03c98d0c546c624473593e3
+# module=distimgui_fonts rasterizer=stb_truetype loader=stb_truetype
+# abi=1c6bc1b01dce3e3c81060219cd2631cfbf0b27b4db4a1f37203dbe9e83e30f77
 # frames=300 size=1280x720 delta=1/60
 00000000 6bd623272c4d6ab0f267b1e2e3d61d0ba5c6c35e34e0ee49203b4ed32743c5c0
 00000001 4237919116c6d992b75dbd9dbbd87f9b9e430c34ae7d1eda4bae7ec7fad30ad9

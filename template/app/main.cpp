@@ -129,7 +129,17 @@ int main(int argc, char** argv)
 #if defined(DISTIMGUI_TEMPLATE_IPLUGIN)
     if (plugin_path.empty())
     {
-        plugin_path = (exe_dir / kPluginFileName).string();
+        const std::filesystem::path beside_exe = exe_dir / kPluginFileName;
+        std::error_code ec;
+        plugin_path = beside_exe.string();
+        if (!std::filesystem::exists(beside_exe, ec))
+        {
+            const std::filesystem::path in_lib = exe_dir.parent_path() / "lib" / kPluginFileName;
+            if (std::filesystem::exists(in_lib, ec))
+            {
+                plugin_path = in_lib.string();
+            }
+        }
     }
     std::string error;
     if (!runner.LoadPlugin(plugin_path, &error))

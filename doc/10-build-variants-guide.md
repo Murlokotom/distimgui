@@ -53,6 +53,8 @@ layout.
 python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release
 ```
 
+The default backend is `DX11_WIN32` on Windows and `OPENGL3_GLFW` on other platforms.
+
 Install result:
 
 - `lib/libdistimgui.dll.a` + `bin/libdistimgui.dll` (on Linux: `lib/libdistimgui.so`),
@@ -200,7 +202,107 @@ Each plugin installs `include/<header>` and `lib/cmake/<Package>/`. Examples are
 mode as `<name>_demo_static`, `<name>_demo_shared`, `<name>_demo_iplugin`; tests per mode plus
 `*_no_host_imports` and `*_mode_parity`.
 
-## 6. Troubleshooting
+## 6. Dear ImGui compile-time variants (helper imconfig)
+
+distimgui never edits the vendored Dear ImGui tree. Configure generates a helper header
+`<build>/generated/distimgui_imconfig.h` and every target that includes Dear ImGui headers receives
+it through the exported interface target `DistImgui::imgui_config`:
+
+- compile definition `IMGUI_USER_CONFIG="distimgui_imconfig.h"`;
+- include directory `<build>/generated` (build tree) or `include/third_party/imgui` (installed
+  package, where the same header is installed as `distimgui_imconfig.h`).
+
+Upstream `imgui.h` includes `IMGUI_USER_CONFIG` before its own `imconfig.h`, so the vendored
+`imconfig.h` stays untouched. All distimgui targets link `DistImgui::imgui_config` PUBLIC; widget
+plugin repositories link it PUBLIC in every mode, including `IPLUGIN`, because isolated plugins
+still include Dear ImGui headers for types, enums and draw structures. The generated header also
+defines `DISTIMGUI_IMCONFIG_*` booleans (mirrored in `dist/distimgui_config.h`) and the installed
+package exposes `DistImgui_IMCONFIG` for diagnostics.
+
+### 6.1 Supported options
+
+| CMake option | Default | Emitted macro | Affects plugins | Notes |
+|---|---|---|---|---|
+| `DISTIMGUI_IMCONFIG_DRAW_IDX_32` | `ON` | `#define ImDrawIdx unsigned int` (off: upstream 16-bit `unsigned short`) | **Yes — layout** | `ImDrawIdx` is embedded in `ImDrawList`/`ImDrawData` and vertex/index buffers. Every plugin mode includes the Dear ImGui headers, so the host and all plugins must agree; all bundled renderer backends support 32-bit indices. |
+| `DISTIMGUI_IMCONFIG_WCHAR32` | `OFF` | `#define IMGUI_USE_WCHAR32` | **Yes — layout/API** | Changes `ImWchar` from `unsigned short` to `unsigned int` (Unicode planes 1-16) and every font/glyph-range API or struct using it; plugins handling `ImWchar`/`ImWchar32` must be compiled with the same setting. |
+| `DISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS` | `OFF` | `#define IMGUI_DISABLE_DEBUG_TOOLS` | No (API surface only) | Strips metrics/debugger/debug-log tools and hides `DebugLog`/`DebugLogV` declarations. `gen_tunnel.py` parses imgui.h with the generated config and additionally skips `DebugTextEncoding`/`DebugFlashStyleColor` (declared unconditionally but only implemented with debug tools on), so the widget tunnel table still links. Widget plugin APIs are unchanged. |
+| `DISTIMGUI_IMCONFIG_USE_LEGACY_CRC32_ADLER` | `OFF` | `#define IMGUI_USE_LEGACY_CRC32_ADLER` | No | Only the `.ini` settings checksum algorithm changes; no data layout or plugin API impact. |
+| `DISTIMGUI_IMCONFIG_DISABLE_SSE` | `OFF` | `#define IMGUI_DISABLE_SSE` | No | Selects the portable math path in Dear ImGui internals; no data layout or plugin API impact. |
+
+Example:
+
+```bash
+python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DDISTIMGUI_IMCONFIG_WCHAR32=ON -DDISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS=ON
+```
+
+### 6.2 Obvious imconfig options that affect plugins but are not exposed
+
+These are intentionally not build options because they require matching changes outside the
+supported backend/plugin matrix:
+
+- `IMGUI_USE_BGRA_PACKED_COLOR` — swaps the byte order of `IM_COL32`/`ImDrawVert::col`; every
+  renderer needs a matching shader swizzle (only the upstream DirectX9 backend supports it), and
+  plugin shims/third-party widgets computing `IM_COL32` must match. The bundled OpenGL3, OpenGL2,
+  Direct3D 11/12 and Vulkan renderers expect RGBA8.
+- `IM_VEC2_CLASS_EXTRA` / `IM_VEC4_CLASS_EXTRA` — alter the `ImVec2`/`ImVec4` class definitions
+  seen by every translation unit and plugin.
+- `ImDrawCallback` override — changes the draw-callback function pointer type stored in
+  `ImDrawCmd`; renderers and plugins must agree.
+- `IMGUI_API` — distimgui owns symbol export/import rules per packing mode.
+- `IMGUI_ENABLE_FREETYPE` — changes the core's default font loader; distimgui selects rasterizers
+  through its own font modules (`imgui_fonts_stb` / `imgui_fonts_freetype`), so the core default is
+  deliberately left at stb_truetype.
+- `IMGUI_DISABLE_OBSOLETE_FUNCTIONS`, `IMGUI_DISABLE_DEMO_WINDOWS` — explicitly out of scope:
+  unsupported and not tested (the obsolete API is part of the supported surface and `imgui_demo` is
+  the conformance test).
+- `IMGUI_DISABLE` — disables Dear ImGui entirely; incompatible with the project.
+
+### 6.3 Options that do not affect plugin ABI and are not exposed
+
+These are host implementation/platform choices rather than layout choices; they remain available
+only by editing a custom Dear ImGui copy and are not part of the tested distimgui variant matrix:
+
+- `IMGUI_USE_STB_SPRINTF` — formatting implementation only, but it requires `stb_sprintf.h`, which
+  is not part of the pinned Dear ImGui archive.
+- `IMGUI_DISABLE_WIN32_DEFAULT_CLIPBOARD_FUNCTIONS`,
+  `IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS`, `IMGUI_DISABLE_WIN32_FUNCTIONS`,
+  `IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS`, `IMGUI_DISABLE_TIME_FUNCTIONS`,
+  `IMGUI_DISABLE_FILE_FUNCTIONS` — host platform glue; the Win32/GLFW backends and the distributed
+  host use the default handlers.
+- `IMGUI_DISABLE_DEFAULT_ALLOCATORS`, `IMGUI_DISABLE_DEFAULT_FORMAT_FUNCTIONS`,
+  `IMGUI_DISABLE_DEFAULT_MATH_FUNCTIONS`, `IMGUI_DISABLE_DEFAULT_FILE_FUNCTIONS`,
+  `IMGUI_DISABLE_DEFAULT_FONT*` — removing these defaults breaks the runtime/font modules and
+  would require implementing replacements in the host.
+
+### 6.4 Plugin impact and rebuild rules
+
+- **Layout-affecting options** (`ImDrawIdx`, `IMGUI_USE_WCHAR32`) must be identical in the host and
+  every plugin/consumer that includes Dear ImGui headers. Plugin CMake targets propagate
+  `DistImgui::imgui_config` (`STATIC`, `SHARED` and `IPLUGIN`); rebuilding plugins against the same
+  installed package emits the same helper imconfig. The isolated-plugin loader checks host services
+  and UI tunnel versions, not the imconfig summary, so do not mix IPLUGIN builds made against
+  different distimgui packages/variants.
+- **Host-only options** (`IMGUI_DISABLE_DEBUG_TOOLS`, `IMGUI_USE_LEGACY_CRC32_ADLER`,
+  `IMGUI_DISABLE_SSE`) leave plugin layouts/APIs unchanged, but still change `DISTIMGUI_ABI_HASH`
+  and `DistImgui_IMCONFIG`; the standard workflow is to rebuild the host and reinstall, then rebuild
+  plugins against that package.
+- `tests/imconfig_contract` checks that the compile definition, generated header and
+  `sizeof(ImDrawIdx)`/`sizeof(ImWchar)` agree with the package variables.
+
+### 6.5 Tested combinations
+
+- Default (`DRAW_IDX_32=ON`, other options off): built and tested in `SINGLE_SHARED`,
+  `SINGLE_STATIC`, `SEPARATED_SHARED`, backend-plugin and font-plugin configurations, plus all four
+  plugin repositories in `STATIC`/`SHARED`/`IPLUGIN` with mode parity.
+- Variant build: `DRAW_IDX_32=OFF`, `WCHAR32=ON`, `DISABLE_DEBUG_TOOLS=ON`,
+  `USE_LEGACY_CRC32_ADLER=ON`, `DISABLE_SSE=ON` builds and passes the complete test suite.
+- Golden baselines (`tests/golden/*/frames.sha256`) include the ABI hash in their header; regenerate
+  them with `dist_imgui_test_host_stb --update-golden <path>` and the freetype host when changing
+  the default configuration. (The 32-bit default keeps the same demo frame data hashes as the
+  16-bit default.)
+
+## 7. Troubleshooting
 
 - **`SHARED requires ... SINGLE_SHARED or SEPARATED_SHARED`**: rebuild/reinstall distimgui with a
   shared packing mode, or disable the plugin's `SHARED` option.

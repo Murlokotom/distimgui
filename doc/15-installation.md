@@ -37,7 +37,8 @@ include/    public headers, generated dist/distimgui_config.h, third_party heade
 
 Third-party headers are installed under `include/third_party/imgui`, `implot`, `implot3d`, each with
 its license text, plus `include/third_party/VENDOR.md` listing source directories and archive
-hashes.
+hashes. The generated Dear ImGui helper imconfig is installed as
+`include/third_party/imgui/distimgui_imconfig.h`.
 
 ## 2. CMake package
 
@@ -51,6 +52,7 @@ target_link_libraries(app PRIVATE DistImgui::runtime)
 | Target | `SINGLE_STATIC` | `SINGLE_SHARED` | `SEPARATED_SHARED` |
 |---|---|---|---|
 | `DistImgui::runtime` | static archive | DLL + import lib | `imgui_runtime` DLL |
+| `DistImgui::imgui_config` | interface target carrying `IMGUI_USER_CONFIG` and the generated helper imconfig include directory | same | same |
 | `DistImgui::imgui_core`, `imgui_widgets`, `imgui_demo` | alias runtime | alias runtime | alias runtime |
 | `DistImgui::imgui_fonts_stb`, `imgui_fonts_freetype` | alias runtime | alias runtime (or shared plugin with `FONT_PLUGIN=ON`) | font DLLs (or font plugins) |
 | `DistImgui::imgui_renderer_null` | alias runtime | alias runtime | static test library |
@@ -64,9 +66,15 @@ target_link_libraries(app PRIVATE DistImgui::runtime)
 
 `DistImgui_PACKING`, `DistImgui_IPLUGIN_SUPPORT`, `DistImgui_BACKEND_PLUGIN`,
 `DistImgui_FONT_PLUGIN`, `DistImgui_INCLUDE_IMPLOT`, `DistImgui_INCLUDE_IMPLOT3D`,
-`DistImgui_CXX_STANDARD`, `DistImgui_ABI_HASH`, `DistImgui_CXX_COMPILER_ID`,
+`DistImgui_CXX_STANDARD`, `DistImgui_ABI_HASH`, `DistImgui_IMCONFIG`, `DistImgui_CXX_COMPILER_ID`,
 `DistImgui_CXX_COMPILER_VERSION`, `DistImgui_BACKENDS`, `DistImgui_PREFIX`,
 `DistImgui_INCLUDE_DIR`, `DistImgui_BROKER_EXE` (Windows when built).
+
+Every target that compiles code including Dear ImGui headers must use the same generated helper
+imconfig. Linking `DistImgui::runtime` or any `DistImgui::*` module propagates
+`DistImgui::imgui_config`; isolated plugins (`IPLUGIN`) that only include Dear ImGui headers for
+types and draw structures must link `DistImgui::imgui_config` explicitly (the widget plugin projects
+in this workspace do so in all modes).
 
 ## 3. In-tree `add_subdirectory`
 
@@ -108,5 +116,5 @@ target_link_libraries(app PRIVATE MyPlugin::plugin_iplugin)
 
 Each plugin exports `<Package>::plugin_static`, `<Package>::plugin_shared`,
 `<Package>::plugin_iplugin` for the enabled modes (distinct library names, mode compile definition
-propagated). See `doc/16-plugin-isolation.md` for validation rules and `doc/17-runner-and-display.md`
+and `DistImgui::imgui_config` propagated). See `doc/16-plugin-isolation.md` for validation rules and `doc/17-runner-and-display.md`
 for `distimgui::Runner` plugin loading and screenshots.

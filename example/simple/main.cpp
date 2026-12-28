@@ -1,13 +1,12 @@
-// Demo application for the new build system. It uses only the public runtime API: no backend
-// header, no Dear ImGui backend header. The active backend is selected through the backend registry
-// (auto-first by default, switchable at runtime when several backends are compiled).
+// Demo application using distimgui::Runner and only the public runtime API. The default backend is
+// platform-specific (DX11_WIN32 on Windows, OPENGL3_GLFW on Linux), switchable at runtime when
+// several backends are compiled.
 
 #include "imgui.h"
 
-#include "dist/distimgui_backend.h"
 #include "dist/distimgui_config.h"
-#include "dist/distimgui_display.h"
 #include "dist/distimgui_fonts.h"
+#include "sdk/distimgui_runner.hpp"
 
 #if defined(DISTIMGUI_DEMO_HAVE_IMPLOT)
 #include "dist/distimgui_implot.h"
@@ -25,26 +24,12 @@ namespace
 {
 struct DemoState
 {
-    distimgui_display* display = nullptr;
+    distimgui::Runner* runner = nullptr;
     bool show_demo = true;
     bool show_implot = false;
     bool show_implot3d = false;
-    bool close_requested = false;
-    std::string pending_backend;
     int frame = 0;
 };
-
-bool CreateDisplay(DemoState& state, bool smoke)
-{
-    distimgui_display_desc desc = {};
-    desc.width = smoke ? 640 : 1280;
-    desc.height = smoke ? 480 : 800;
-    desc.title = "distributed_imgui";
-    desc.visible = smoke ? 0 : 1;
-    desc.viewports = 0;
-    state.display = nullptr;
-    return distimgui_display_create(&desc, &state.display) == 0;
-}
 
 void DrawUi(DemoState& state, bool smoke)
 {
@@ -57,15 +42,13 @@ void DrawUi(DemoState& state, bool smoke)
     ImGui::Begin("distimgui");
     ImGui::Text("packing   : %s", DISTIMGUI_PACKING_NAME);
     ImGui::Text("abi hash  : %s", DISTIMGUI_ABI_HASH);
-    ImGui::Text("backend   : %s", distimgui_backend_current());
+    ImGui::Text("backend   : %s", state.runner != nullptr ? state.runner->CurrentBackend() : "");
     ImGui::Text("font      : %s", distimgui_fonts_rasterizer());
     ImGui::Text("frame     : %d", state.frame);
     ImGui::Text("fps       : %.1f", ImGui::GetIO().Framerate);
     ImGui::Separator();
 
-    if (ImGui::Checkbox("Dear ImGui demo", &state.show_demo))
-    {
-    }
+    ImGui::Checkbox("Dear ImGui demo", &state.show_demo);
 #if defined(DISTIMGUI_DEMO_HAVE_IMPLOT)
     ImGui::Checkbox("ImPlot demo", &state.show_implot);
 #else
@@ -79,21 +62,17 @@ void DrawUi(DemoState& state, bool smoke)
     ImGui::Checkbox("ImPlot3D demo (not built)", &noop3d);
 #endif
 
-    const int backend_count = distimgui_backend_count();
-    if (backend_count > 1)
+    if (state.runner != nullptr && state.runner->BackendCount() > 1)
     {
         ImGui::Separator();
         ImGui::TextUnformatted("Backends");
-        for (int i = 0; i < backend_count; i++)
+        for (int i = 0; i < state.runner->BackendCount(); i++)
         {
-            const char* name = distimgui_backend_name(i);
-            const bool current = std::strcmp(name, distimgui_backend_current()) == 0;
-            if (!smoke && ImGui::Selectable(name, current))
+            const char* name = state.runner->BackendName(i);
+            const bool current = std::strcmp(name, state.runner->CurrentBackend()) == 0;
+            if (!smoke && ImGui::Selectable(name, current) && !current)
             {
-                if (!current)
-                {
-                    state.pending_backend = name;
-                }
+                state.runner->RequestBackend(name);
             }
         }
     }
@@ -120,16 +99,26 @@ int main(int argc, char** argv)
     (void)argv;
     const bool smoke = std::getenv("DISTIMGUI_DEMO_SMOKE") != nullptr;
 
-    ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = nullptr;
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
-
-    if (distimgui_fonts_apply() != 0)
+    DemoState state;
+    distimgui::RunnerParams params;
+    params.window.title = "distributed_imgui";
+    params.window.width = smoke ? 640 : 1280;
+    params.window.height = smoke ? 480 : 800;
+    params.window.visible = !smoke;
+    params.window.docking = true;
+    params.font_driver = "stb_truetype";
+    params.show_gui = [&state, smoke]()
     {
-        std::fprintf(stderr, "font backend failed (registered: %d)\n", distimgui_fonts_count());
-        return 1;
+        DrawUi(state, smoke);
+    };
+
+    distimgui::Runner runner(params);
+    state.runner = &runner;
+    if (!runner.Initialize())
+    {
+        std::fprintf(stderr, "cannot create display: %s\n", runner.Error().c_str());
+        return 2;
     }
-    ImGui::GetIO().Fonts->AddFontDefault();
 
 #if defined(DISTIMGUI_DEMO_HAVE_IMPLOT)
     const bool have_implot = distimgui_implot_init() == 0;
@@ -144,54 +133,25 @@ int main(int argc, char** argv)
     (void)have_implot;
     (void)have_implot3d;
 
-    DemoState state;
-    if (!CreateDisplay(state, smoke))
-    {
-        std::fprintf(stderr, "cannot create display (backend '%s')\n", distimgui_backend_current());
-        return 2;
-    }
-
     int status = 0;
     const int frame_limit = smoke ? 8 : 1000000;
     while (state.frame < frame_limit)
     {
-        if (distimgui_display_new_frame(state.display) != 0)
+        if (!runner.BeginFrame())
         {
             break;
         }
-        ImGui::NewFrame();
         DrawUi(state, smoke);
-        ImGui::Render();
-        distimgui_display_present(state.display);
+        runner.EndFrame();
         state.frame++;
-
-        if (!state.pending_backend.empty() && !smoke)
+        if (!runner.Error().empty())
         {
-            const std::string next = state.pending_backend;
-            state.pending_backend.clear();
-            distimgui_display_destroy(state.display);
-            state.display = nullptr;
-            if (distimgui_backend_select(next.c_str()) == 0 && CreateDisplay(state, smoke))
-            {
-                std::printf("backend switched to %s\n", next.c_str());
-            }
-            else
-            {
-                std::fprintf(stderr, "cannot switch to backend %s\n", next.c_str());
-                status = 3;
-                break;
-            }
+            std::fprintf(stderr, "demo error: %s\n", runner.Error().c_str());
+            status = 3;
+            break;
         }
     }
 
-    if (!smoke)
-    {
-        // In interactive mode the loop exits through new_frame; nothing else to do.
-    }
-    if (state.display != nullptr)
-    {
-        distimgui_display_destroy(state.display);
-    }
 #if defined(DISTIMGUI_DEMO_HAVE_IMPLOT)
     if (have_implot)
     {
@@ -204,6 +164,6 @@ int main(int argc, char** argv)
         distimgui_implot3d_shutdown();
     }
 #endif
-    ImGui::DestroyContext();
+    runner.Shutdown();
     return status;
 }

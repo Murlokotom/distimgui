@@ -1,12 +1,16 @@
-// The template plugin implementation. The same widget is drawn either with direct Dear ImGui calls
-// (STATIC/SHARED) or through the host services UI tunnel (IPLUGIN).
+// The template plugin implementation. All modes use ordinary ImGui calls; in IPLUGIN those calls
+// are defined by imgui_tunnel_shim.cpp and forwarded to the host through the UI tunnel.
 
 #include "distimgui_template/gadget.hpp"
+
+#include "imgui.h"
 
 #include <cstdio>
 #include <string>
 
 #if !defined(DISTIMGUI_TEMPLATE_DIRECT)
+#include "imgui_tunnel_shim.h"
+
 #include "host/distimgui_host.h"
 #include "host/distimgui_plugin.h"
 #include "host/distimgui_ui_tunnel.h"
@@ -15,10 +19,6 @@
 
 namespace
 {
-#if !defined(DISTIMGUI_TEMPLATE_DIRECT)
-const distimgui_host_services* g_host = nullptr;
-#endif
-
 int DrawGadget(int* clicks, float* value)
 {
     if (clicks == nullptr || value == nullptr)
@@ -26,7 +26,6 @@ int DrawGadget(int* clicks, float* value)
         return 0;
     }
     int changed = 0;
-#if defined(DISTIMGUI_TEMPLATE_DIRECT)
     ImGui::PushID("template_gadget");
     ImGui::TextUnformatted("DistImGui template gadget");
     if (ImGui::Button("Click me"))
@@ -42,33 +41,6 @@ int DrawGadget(int* clicks, float* value)
     }
     ImGui::ProgressBar(*value, ImVec2(-FLT_MIN, 0.0f), nullptr);
     ImGui::PopID();
-#else
-    if (g_host == nullptr || g_host->version < 5u || g_host->ui == nullptr)
-    {
-        return 0;
-    }
-    const distimgui_ui_tunnel* ui = g_host->ui;
-    void* user = g_host->user;
-    ui->push_id_str(user, "template_gadget");
-    ui->text_unformatted(user, "DistImGui template gadget", nullptr);
-    if (ui->button(user, "Click me", 0.0f, 0.0f) != 0)
-    {
-        (*clicks)++;
-        changed = 1;
-    }
-    ui->same_line(user, 0.0f, -1.0f);
-    char label[64];
-    std::snprintf(label, sizeof(label), "clicks: %d", *clicks);
-    ui->text_unformatted(user, label, nullptr);
-    const distimgui_float_result slider = ui->slider_float(user, "amount", *value, 0.0f, 1.0f, "%.2f", 0);
-    if (slider.changed != 0)
-    {
-        *value = slider.value;
-        changed = 1;
-    }
-    ui->progress_bar(user, *value, -1.0f, 0.0f, nullptr);
-    ui->pop_id(user);
-#endif
     return changed;
 }
 
@@ -126,15 +98,7 @@ int32_t PluginInit(const distimgui_host_services* host, void** out_state, const 
     {
         *out_state = nullptr;
     }
-    if (host == nullptr || out_state == nullptr)
-    {
-        if (out_reason != nullptr)
-        {
-            *out_reason = "host services are missing";
-        }
-        return DISTIMGUI_PLUGIN_ERROR;
-    }
-    if (host->version < 5u || host->struct_size < sizeof(distimgui_host_services) || host->ui == nullptr ||
+    if (host == nullptr || out_state == nullptr || host->version < 5u || host->struct_size < sizeof(distimgui_host_services) || host->ui == nullptr ||
         host->ui->version < DISTIMGUI_UI_TUNNEL_VERSION)
     {
         if (out_reason != nullptr)
@@ -143,10 +107,10 @@ int32_t PluginInit(const distimgui_host_services* host, void** out_state, const 
         }
         return DISTIMGUI_PLUGIN_UNSUPPORTED;
     }
-    g_host = host;
+    ImGuiTunnel_SetHost(host);
     if (host->tunnel_register(host->user, "template", kEntries, static_cast<uint32_t>(sizeof(kEntries) / sizeof(kEntries[0]))) != 0)
     {
-        g_host = nullptr;
+        ImGuiTunnel_SetHost(nullptr);
         if (out_reason != nullptr)
         {
             *out_reason = "tunnel registration failed";
@@ -159,7 +123,7 @@ int32_t PluginInit(const distimgui_host_services* host, void** out_state, const 
 
 void PluginShutdown(void* /*state*/)
 {
-    g_host = nullptr;
+    ImGuiTunnel_SetHost(nullptr);
 }
 
 const char* PluginManifest()

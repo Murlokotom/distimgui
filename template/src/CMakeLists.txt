@@ -52,12 +52,16 @@ if(TEMPLATE_SHARED)
 endif()
 
 if(TEMPLATE_IPLUGIN)
-    add_library(distimgui_template_iplugin SHARED ${DISTIMGUI_TEMPLATE_SOURCES})
+    add_library(distimgui_template_iplugin SHARED
+        ${DISTIMGUI_TEMPLATE_SOURCES}
+        "${CMAKE_CURRENT_SOURCE_DIR}/imgui_tunnel_shim.cpp")
     target_include_directories(distimgui_template_iplugin PRIVATE
         "${PROJECT_SOURCE_DIR}/include"
-        "${_distimgui_root}/include")
+        "${_distimgui_root}/include"
+        "${DISTIMGUI_IMGUI_DIR}")
     target_compile_definitions(distimgui_template_iplugin PRIVATE
         DISTIMGUI_TEMPLATE_IPLUGIN=1)
+    target_link_libraries(distimgui_template_iplugin PRIVATE DistImgui::imgui_config)
     target_compile_definitions(distimgui_template_iplugin INTERFACE DISTIMGUI_TEMPLATE_IPLUGIN=1)
     target_compile_options(distimgui_template_iplugin PRIVATE -Wall -Wextra -Wpedantic)
     if(WIN32)

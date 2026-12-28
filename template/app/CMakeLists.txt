@@ -24,6 +24,9 @@ function(_template_add_app mode_definition target_name)
         DistImgui::dist_imgui_widget_tunnel
         DistImgui::dist_imgui_abi)
     _template_copy_if_shared(${target_name} DistImgui::runtime)
+    if(UNIX)
+        set_target_properties(${target_name} PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+    endif()
     install(TARGETS ${target_name} RUNTIME DESTINATION bin)
 endfunction()
 

@@ -9,8 +9,12 @@ instead of fixed packaging variants.
 - **Optional libraries**: `INCLUDE_IMPLOT` and `INCLUDE_IMPLOT3D` can be built into the single
   runtime or as separate shared libraries in `SEPARATED_SHARED`.
 - **Backends**: canonical `RENDERER_PLATFORM` pairs `OPENGL3_GLFW`, `OPENGL2_GLFW`, `OPENGL3_WIN32`,
-  `DX11_WIN32`, `DX12_WIN32` and `VULKAN_GLFW`; an optional `BACKEND_PLUGIN=ON` turns each selected
-  backend into a separate non-isolated plugin DLL with runtime selection.
+  `DX11_WIN32`, `DX12_WIN32` and `VULKAN_GLFW`; the default is `DX11_WIN32` on Windows and
+  `OPENGL3_GLFW` on Linux; an optional `BACKEND_PLUGIN=ON` turns each selected backend into a
+  separate non-isolated plugin DLL with runtime selection.
+- **Compile-time variants**: a generated helper imconfig (`IMGUI_USER_CONFIG="distimgui_imconfig.h"`)
+  configures Dear ImGui for the whole build; 32-bit `ImDrawIdx` (`unsigned int`) is the default.
+  Layout-affecting options are part of the host/plugin ABI (doc/10-build-variants-guide.md).
 - **Fonts**: `stb_truetype` and `freetype` rasterizers are built into the single runtime, as
   ordinary modules in `SEPARATED_SHARED`, or as non-isolated font façade plugins with
   `FONT_PLUGIN=ON`.
@@ -18,8 +22,10 @@ instead of fixed packaging variants.
   tunnel, UI tunnel, broker client and `distimgui_broker`.
 - **Sources**: provide `IMGUI_DIR`, `IMPLOT_DIR`, `IMPLOT3D_DIR`; otherwise the pinned archives are
   downloaded into `CACHE_DIR` (`<build>/_vendor` by default). Dear ImGui 1.93.1 or newer is required.
-- **Examples and template**: `example/simple/` (demo app), `example/hard/` (multi-plugin showcase)
-  and `template/` (minimal `STATIC`/`SHARED`/`IPLUGIN` plugin project). Standalone example and
+- **Examples and template**: `example/simple/` (demo app), `example/hard/` (multi-plugin showcase
+  with a script debugger window built on DistImGuiColorTextEdit) and `template/` (minimal
+  `STATIC`/`SHARED`/`IPLUGIN` plugin project whose widget uses ordinary `ImGui::` calls in all
+  modes; `IPLUGIN` routes them through its tunnel shim). Standalone example and
   template projects fetch their external projects with `FetchContent` and install a self-contained
   `exec/<Debug|Release>/bin` directory with runtime dependencies copied on Windows.
 

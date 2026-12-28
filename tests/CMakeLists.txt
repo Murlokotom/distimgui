@@ -22,6 +22,15 @@ distimgui_test_copy_dlls(distimgui_registry_test)
 add_test(NAME registry COMMAND distimgui_registry_test)
 
 # --------------------------------------------------------------------------------------------------
+# Dear ImGui compile-time configuration contract (generated helper imconfig)
+# --------------------------------------------------------------------------------------------------
+add_executable(distimgui_imconfig_test imconfig_contract/main.cpp)
+target_compile_options(distimgui_imconfig_test PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(distimgui_imconfig_test PRIVATE ${DISTIMGUI_RUNTIME_TARGET})
+distimgui_test_copy_dlls(distimgui_imconfig_test)
+add_test(NAME imconfig_contract COMMAND distimgui_imconfig_test)
+
+# --------------------------------------------------------------------------------------------------
 # Golden demo hosts: one per font rasterizer
 # --------------------------------------------------------------------------------------------------
 set(DISTIMGUI_GOLDEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/golden")

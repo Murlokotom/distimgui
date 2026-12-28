@@ -1,6 +1,6 @@
 # distimgui golden demo
-# module=imgui_fonts_freetype rasterizer=freetype loader=FreeType
-# abi=924dfcdf8f105cb998217295bca26f1d85aeec31c03c98d0c546c624473593e3
+# module=distimgui_fonts rasterizer=freetype loader=FreeType
+# abi=1c6bc1b01dce3e3c81060219cd2631cfbf0b27b4db4a1f37203dbe9e83e30f77
 # frames=300 size=1280x720 delta=1/60
 00000000 07da7b9f411b787f8b4873d8b4c6433083a58b6cd951e0bec078807dbc6f5bad
 00000001 b0f8471c6a665d1931f4e9583bcefd2ddc25df1c41dd25780d4844129cb27ed0

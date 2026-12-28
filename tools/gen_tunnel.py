@@ -64,6 +64,10 @@ NULL_DEFAULTS = (None, "NULL", "nullptr", "0")
 # does not link. Listing them here keeps the tunnel table free of unsatisfied symbols.
 DEMO_ONLY = {"ShowDemoWindow", "ShowAboutWindow", "ShowStyleSelector", "ShowUserGuide"}
 
+# imgui.h declares these unconditionally, but imgui.cpp only implements them while debug tools are
+# enabled (IMGUI_DISABLE_DEBUG_TOOLS off). Skip them in that variant so the table still links.
+DEBUG_TOOLS_ONLY = {"DebugTextEncoding", "DebugFlashStyleColor"}
+
 
 class Unsupported(Exception):
     pass
@@ -485,6 +489,7 @@ def main():
     parser.add_argument("--clang-lib", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--vendor", required=True)
+    parser.add_argument("--imconfig-dir", default="", help="directory containing distimgui_imconfig.h")
     args = parser.parse_args()
 
     args.out = os.path.abspath(args.out)
@@ -496,10 +501,20 @@ def main():
     with open(header, "r", encoding="utf-8") as handle:
         header_text = handle.read()
 
+    parse_args = ["-std=c++20", "-DIMGUI_API=", "-I", args.vendor]
+    debug_tools_disabled = False
+    if args.imconfig_dir:
+        imconfig_path = os.path.join(args.imconfig_dir, "distimgui_imconfig.h")
+        with open(imconfig_path, "r", encoding="utf-8") as handle:
+            for line in handle:
+                stripped = line.strip()
+                if stripped == "#define IMGUI_DISABLE_DEBUG_TOOLS":
+                    debug_tools_disabled = True
+        parse_args += ['-DIMGUI_USER_CONFIG="distimgui_imconfig.h"', "-I", args.imconfig_dir]
     translation_unit = os.path.join(args.out, "_tunnel_tu.cpp")
     with open(translation_unit, "w", encoding="utf-8") as handle:
         handle.write('#include "imgui.h"\n')
-    tu = cindex.Index.create().parse(translation_unit, args=["-std=c++20", "-DIMGUI_API=", "-I", args.vendor])
+    tu = cindex.Index.create().parse(translation_unit, args=parse_args)
     os.remove(translation_unit)
 
     candidates = []
@@ -519,6 +534,9 @@ def main():
     for cursor in candidates:
         if "..." in [token.spelling for token in cursor.get_tokens()]:
             skipped.append((cursor.spelling, "variadic"))
+            continue
+        if debug_tools_disabled and cursor.spelling in DEBUG_TOOLS_ONLY:
+            skipped.append((cursor.spelling, "IMGUI_DISABLE_DEBUG_TOOLS"))
             continue
         try:
             entries.append(build_entry(cursor, header_text))

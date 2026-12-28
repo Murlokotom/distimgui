@@ -17,7 +17,8 @@ live in `tests/golden/stb/frames.sha256` and `tests/golden/freetype/frames.sha25
 
 - `registry`: at least one backend and one font rasterizer are registered; backend selection by name
   works; the selected rasterizer installs.
-- `golden_*`, `header_contract` (C++11 floor compile), `host_services_v5`, `isolated_plugin`,
+- `golden_*`, `imconfig_contract` (generated helper imconfig and `ImDrawIdx`/`ImWchar` layout),
+  `header_contract` (C++11 floor compile), `host_services_v5`, `isolated_plugin`,
   `isolated_plugin_no_host_imports` (the isolated DLL imports no host/imgui symbols),
   `broker_gauge_test`, `broker_crash_test`, `broker_helper_test` (Windows),
   `tunnel_parity`, `tunnel_custom`.
@@ -52,6 +53,7 @@ Each plugin repository builds a common test source in every enabled mode:
 | `FONT_PLUGIN=ON` | both font façade plugins register and select |
 | `IPLUGIN_SUPPORT=OFF` | build succeeds; plugin infrastructure absent |
 | `INCLUDE_IMPLOT=OFF`/`INCLUDE_IMPLOT3D=OFF` | example checkboxes are no-ops, build succeeds |
+| imconfig variant (`DRAW_IDX_32=OFF`, `WCHAR32=ON`, `DISABLE_DEBUG_TOOLS=ON`, `USE_LEGACY_CRC32_ADLER=ON`, `DISABLE_SSE=ON`) | full test suite passes; ABI hash and `DistImgui_IMCONFIG` reflect the variant; default `DRAW_IDX_32=ON` is covered by every configuration above |
 | each plugin repo against the installed package | STATIC/SHARED/IPLUGIN builds, tests, parity; `SHARED` rejected on `SINGLE_STATIC`; `IPLUGIN` rejected when support is off |
 | Linux (WSL Ubuntu 26.04) GCC/Clang | same configurations verified; broker omitted on Linux |
 

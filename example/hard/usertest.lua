@@ -57,6 +57,8 @@ usertest_state = usertest_state or {
     md = nil,
 }
 local state = usertest_state
+state.frames = (state.frames or 0) + 1
+local usertest_frames = state.frames
 
 local function find_module(module_id)
     for _, m in pairs(distimgui.modules) do

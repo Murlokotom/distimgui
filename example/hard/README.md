@@ -3,7 +3,8 @@
 Интерактивный тест distimgui `SEPARATED_SHARED` + четыре изолированных плагина
 (`DistImGuiLua`, `DistImGuiColorTextEdit`, `DistVisualNodeSystem`, `DistImGuiRichMd`) в режиме
 `IPLUGIN`: весь UI трёх виджет-плагинов создаётся и отрисовывается Lua-скриптом `usertest.lua`
-через `DistImGuiLua`.
+через `DistImGuiLua`, а окно отладчика скрипта рисуется хостом через C++ IPLUGIN-обёртку
+`DistImGuiColorTextEdit`.
 
 ## Внешние проекты и FetchContent
 
@@ -30,9 +31,12 @@ cmake -S example/hard -B build/hard -G Ninja -DCMAKE_BUILD_TYPE=Debug `
   -DFETCHCONTENT_SOURCE_DIR_DISTIMGUIRICHMD=E:/Projects/newimgui/DistImGuiRichMd
 ```
 
-Хост-код `main.cpp` не вызывает API трёх виджет-плагинов напрямую: он загружает `DistImGuiLua`,
-разрешает скрипту `usertest` нативные модули и загружает плагины через
+Хост-код `main.cpp` не вызывает API виджет-плагинов для Lua-окон напрямую: он загружает
+`DistImGuiLua`, разрешает скрипту `usertest` нативные модули и загружает плагины через
 `DistImGuiLua::LoadNativeModule`; в каждом кадре выполняется `DistImGuiLua::ExecScript("usertest")`.
+Для окна отладчика хост использует публичную C++-обёртку `DistImGuiColorTextEdit` (`IPLUGIN`) и
+функции отладки `DistImGuiLua` (`ScriptReloadFileDebug`, `ScriptSetDebug`,
+`ScriptGetDebugSnapshot`).
 Lua-скрипт находит модули в `distimgui.modules` по `module_id` (`colortextedit`,
 `visualnodesystem`, `richmd`), создаёт объекты (редактор, область графа, контекст Markdown),
 рисует окна через `imgui.*` и вызывает функции плагинов.
@@ -51,15 +55,17 @@ cmake --install build/hard
 .\exec\Debug\bin\usertest.exe
 ```
 
-Автоматическая скрытая проверка (переключение OpenGL ↔ DX11, переключение шрифтов,
+Автоматическая скрытая проверка (старт с бэкенда по умолчанию для платформы: `DX11_WIN32` в
+Windows, `OPENGL3_GLFW` в Linux; переключение OpenGL ↔ DX11, переключение шрифтов,
 выгрузка/загрузка Lua-модуля, ресайз окна, скриншоты `usertest_smoke_dx11.bmp` и
-`usertest_smoke_opengl3.bmp`):
+`usertest_smoke_opengl3.bmp`, а также захват отладочного снимка скрипта и сохранение окружения):
 
 ```powershell
 .\exec\Debug\bin\usertest.exe --smoke
 ```
 
-Также поддерживается выбор стартового бэкенда: `--backend DX11_WIN32` или `--backend OPENGL3_GLFW`.
+Бэкенд по умолчанию выбирается по платформе (`DX11_WIN32` в Windows, `OPENGL3_GLFW` в Linux);
+его можно переопределить: `--backend DX11_WIN32` или `--backend OPENGL3_GLFW`.
 
 ## Что в окне
 
@@ -77,6 +83,11 @@ cmake --install build/hard
 - **Screenshot** — сохраняет кадр в BMP (`usertest_screenshot_N.bmp` рядом с exe) через
   `distimgui_display_screenshot`; поддерживается обоими бэкендами.
 - **Show Dear ImGui demo** — стандартное демо Dear ImGui.
+- **Open script debugger** — открывает окно `usertest script debugger`: редактор
+  `usertest.lua` на базе `DistImGuiColorTextEdit`, выбор отлаживаемой строки (вручную или
+  `Use cursor line`), список наблюдаемых переменных, `Save`, `Apply & reload` (перекомпиляция в
+  том же Lua-окружении с сохранением нативных модулей), `Disable debug`, `Reload file`,
+  подсветка отлаживаемой строки маркером ColorTextEdit и таблица захваченных значений.
 - Окна плагинов (создаются и рисуются скриптом `usertest.lua`):
   - `ImGuiColorTextEdit plugin (Lua)` — редактор с Undo/Redo, Read-only, Line numbers, Word wrap,
     MiniMap, Whitespaces, выбором языка, палитрой, Tab 2/4, маркерами, Squiggles, Copy/Cut/Paste,

@@ -49,6 +49,15 @@ target_link_libraries(distimgui_demo PRIVATE
     DistImgui::runtime
     DistImgui::imgui_fonts_stb
     DistImgui::imgui_fonts_freetype)
+foreach(_dep IN ITEMS
+        DistImgui::dist_imgui_loader
+        DistImgui::dist_imgui_host_services
+        DistImgui::dist_imgui_widget_tunnel
+        DistImgui::dist_imgui_abi)
+    if(TARGET ${_dep})
+        target_link_libraries(distimgui_demo PRIVATE ${_dep})
+    endif()
+endforeach()
 if(DEFINED DISTIMGUI_BACKEND_TARGETS AND DISTIMGUI_BACKEND_TARGETS)
     target_link_libraries(distimgui_demo PRIVATE ${DISTIMGUI_BACKEND_TARGETS})
 endif()

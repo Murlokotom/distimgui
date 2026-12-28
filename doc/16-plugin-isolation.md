@@ -293,9 +293,17 @@ Installed targets:
 
 - `<Package>::plugin_static`, `<Package>::plugin_shared`, `<Package>::plugin_iplugin`.
 
-Each target propagates the mode compile definition and its dependencies (`DistImgui::runtime`
-and any upstream libraries the plugin needs). The plugin package config uses
-`find_dependency(DistImgui CONFIG)`.
+Each target propagates the mode compile definition, `DistImgui::imgui_config` (the generated Dear
+ImGui helper imconfig, including 32-bit `ImDrawIdx` by default) and its dependencies
+(`DistImgui::runtime` where applicable and any upstream libraries the plugin needs). `IPLUGIN`
+targets link `DistImgui::imgui_config` too because they include Dear ImGui headers for types, enums
+and draw structures. The plugin package config uses `find_dependency(DistImgui CONFIG)`.
+
+Layout-affecting imconfig variants (`ImDrawIdx`, `IMGUI_USE_WCHAR32`) must match the host; rebuild
+plugins against the same installed Distimgui package when changing them
+(`doc/10-build-variants-guide.md`). A minimal `IPLUGIN` plugin can use ordinary `ImGui::` calls in
+its widget code and provide a small `imgui_tunnel_shim.cpp` implementing the functions it uses over
+the host UI tunnel, as shown by `template/`.
 
 Plugin projects can also be included in-tree with `add_subdirectory`; when `DistImgui::runtime`
 already exists, their CMake skips `find_package(DistImgui)` and uses the in-tree targets and

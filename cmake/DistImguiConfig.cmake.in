@@ -21,8 +21,14 @@
 #   DistImgui_INCLUDE_IMPLOT3D  ON/OFF
 #   DistImgui_CXX_STANDARD      C++ standard used to build the package
 #   DistImgui_ABI_HASH          ABI hash of the runtime
+#   DistImgui_IMCONFIG         active Dear ImGui compile-time variants (diagnostics)
 #   DistImgui_CXX_COMPILER_ID / DistImgui_CXX_COMPILER_VERSION
 #   DistImgui_BACKENDS          selected backend names (list)
+#
+# Dear ImGui compile-time options are carried by the exported interface target
+# DistImgui::imgui_config (IMGUI_USER_CONFIG="distimgui_imconfig.h" + its include directory).
+# Every target that includes Dear ImGui headers, including isolated plugins that use only types,
+# should link it so the generated helper imconfig is used consistently.
 
 include(CMakeFindDependencyMacro)
 
@@ -47,6 +53,7 @@ set(DistImgui_INCLUDE_IMPLOT @DISTIMGUI_PACKAGE_INCLUDE_IMPLOT@)
 set(DistImgui_INCLUDE_IMPLOT3D @DISTIMGUI_PACKAGE_INCLUDE_IMPLOT3D@)
 set(DistImgui_CXX_STANDARD @DISTIMGUI_PACKAGE_CXX_STANDARD@)
 set(DistImgui_ABI_HASH "@DISTIMGUI_PACKAGE_ABI_HASH@")
+set(DistImgui_IMCONFIG "@DISTIMGUI_PACKAGE_IMCONFIG@")
 set(DistImgui_CXX_COMPILER_ID "@DISTIMGUI_PACKAGE_CXX_COMPILER_ID@")
 set(DistImgui_CXX_COMPILER_VERSION "@DISTIMGUI_PACKAGE_CXX_COMPILER_VERSION@")
 set(DistImgui_BACKENDS "@DISTIMGUI_PACKAGE_BACKENDS@")

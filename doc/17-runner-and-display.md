@@ -101,7 +101,7 @@ int main() {
     params.window.title = "my app";
     params.window.width = 1280;
     params.window.height = 720;
-    params.backend = "OPENGL3_GLFW";     // empty: first registered backend
+    params.backend = "";                // empty: first registered (DX11_WIN32 on Windows, OPENGL3_GLFW on Linux)
     params.font_driver = "stb_truetype"; // empty: default rasterizer
     params.show_gui = [] {
         ImGui::Begin("hello");
@@ -121,7 +121,7 @@ int main() {
 | `window.viewports` | Enable multi-viewport |
 | `window.docking` | Enable docking config flag |
 | `window.fullscreen` | Start in fullscreen (saves/restores windowed geometry) |
-| `backend` | Initial backend name (`OPENGL3_GLFW`, `DX11_WIN32`, ...); empty keeps first registered |
+| `backend` | Initial backend name (`OPENGL3_GLFW`, `DX11_WIN32`, ...); empty keeps the first registered backend (the build default is `DX11_WIN32` on Windows and `OPENGL3_GLFW` on Linux) |
 | `font_driver` | Initial rasterizer (`stb_truetype`, `freetype`); empty keeps default |
 | `ini_filename` | ImGui ini path; empty disables ini |
 | `setup_fonts` | Optional callback after context/rasterizer/default font, for adding fonts |

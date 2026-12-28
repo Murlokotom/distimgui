@@ -82,6 +82,6 @@ The initial backend can also be selected: `--backend DX11_WIN32` or `--backend O
     Select all, Focus, ScrollToLine and text reset;
   - `DistImGuiRichMd plugin (Lua)` — Markdown document with a table, code and LaTeX formulas;
     Document/Inline/Raw/Folding modes, Foldable headings, Selectable text, ScrollToHeading;
-  - `VisualNodeSystem plugin (Lua)` — graph of two nodes with a connection, Zoom +/-, 
+  - `VisualNodeSystem plugin (Lua)` — graph of two nodes with a connection, Zoom +/-
     CenterViewOnAllElements, UnselectAll, Clear/Rebuild, node styles, JSON serialization and a
     context menu that adds a node.

@@ -24,7 +24,7 @@ for windows, runtime switching, plugin loading and screenshots.
   font DLLs in `SEPARATED_SHARED`. Both rasterizers can register themselves and be selected at
   runtime by name.
 - **Isolated plugins**: `IPLUGIN_SUPPORT=ON` provides the C ABI loader, host services v6, widget
-  tunnel, UI tunnel v5, broker client/executable (Windows) and tunnel table generator. Isolated
+  tunnel, UI tunnel v6, broker client/executable (Windows) and tunnel table generator. Isolated
   widgets run with their own heap/CRT and can be built by a different compiler.
 - **Widget plugin repositories**: each builds `STATIC` archives, `SHARED` DLLs linked to the host
   runtime, or `IPLUGIN` isolated DLLs from one shared public header selected by mode macros.

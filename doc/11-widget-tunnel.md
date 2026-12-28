@@ -129,7 +129,7 @@ Consequence: `Text` is not tunnelable (`IM_FMTARGS`), `TextUnformatted` is. `Com
 
 In isolated plugins the widget table is the host-facing side, while the plugin's upstream code
 still calls `ImGui::...`. Each plugin compiles a small shim (`src/imgui_tunnel_shim.cpp`) that
-forwards those calls through the UI tunnel (v4 API subset, current host v5) to the host's real context. The shim keeps fake
+forwards those calls through the UI tunnel (v4 API subset, current host v6) to the host's real context. The shim keeps fake
 `ImGuiContext`/`ImGuiWindow`/font storage in sync with host snapshots (`get_frame_state`) and must
 mirror layout state read directly by upstream code. In particular, `ImGuiWindow::DC.IsSameLine`
 is updated on `SameLine`/`Bullet`/`NewLine`/item calls; without it block separators and list

@@ -16,6 +16,11 @@
  * list.
  *
  * Added in host services version 5: `distimgui_host_services::ui` points to this table.
+ * Version 6 appends window, table-sorting, key, splitter and font-range operations used by
+ * ImGuiFileDialog; all earlier fields keep their positions.
+ *
+ * `get_frame_state` writes only the prefix covered by the caller's `struct_size` field, so plugins
+ * built against an older frame-state layout stay binary-compatible.
  */
 
 #include <stdint.h>
@@ -25,7 +30,7 @@ extern "C"
 {
 #endif
 
-#define DISTIMGUI_UI_TUNNEL_VERSION 5u
+#define DISTIMGUI_UI_TUNNEL_VERSION 6u
 
     /* RGBA colour passed by value through the UI tunnel (ColorPicker4). */
     typedef struct distimgui_color_rgba
@@ -61,6 +66,28 @@ extern "C"
         float height;
         int32_t remaining_offset; /* offset into the measured text, -1 when out_remaining was null */
     } distimgui_text_size;
+
+    typedef struct distimgui_vec2_result
+    {
+        float x;
+        float y;
+    } distimgui_vec2_result;
+
+    typedef struct distimgui_table_sort_spec
+    {
+        uint32_t column_user_id;
+        int32_t column_index;
+        int32_t sort_order;
+        int32_t sort_direction;
+    } distimgui_table_sort_spec;
+
+    /* Sort specs of the current host table, added in UI tunnel version 6. */
+    typedef struct distimgui_table_sort_specs
+    {
+        int32_t specs_count;
+        int32_t specs_dirty;
+        distimgui_table_sort_spec specs[8];
+    } distimgui_table_sort_specs;
 
     /* Mirror of the host's current frame state that Dear ImGui widgets read directly from ImGuiIO,
      * ImGuiStyle, ImFont, ImGuiWindow and ImGuiContext. Filled by get_frame_state(). */
@@ -123,6 +150,16 @@ extern "C"
         float window_scroll_max[2];
         float window_work_rect[4];
         uint32_t active_id;
+        /* added in UI tunnel version 6 */
+        float cursor_screen_pos[2];
+        float cursor_pos[2];
+        float content_region_rect[4];
+        uint32_t last_active_id;
+        uint32_t nav_id;
+        int32_t key_ctrl;
+        int32_t key_alt;
+        int32_t key_super;
+        int32_t config_viewports_no_decoration;
     } distimgui_ui_frame_state;
 
     typedef struct distimgui_ui_tunnel
@@ -486,6 +523,44 @@ extern "C"
                                float scale_max,
                                float graph_size_x,
                                float graph_size_y);
+
+        /* --- added in UI tunnel version 6: ImGuiFileDialog support --- */
+        uint32_t (*get_active_id)(void* user);
+        int32_t (*is_key_released)(void* user, int32_t key);
+        void (*push_id_ptr)(void* user, uint64_t ptr);
+        void (*set_window_pos)(void* user, float x, float y, int32_t cond);
+        void (*set_next_window_size_constraints)(void* user, float min_x, float min_y, float max_x, float max_y);
+        void (*set_next_window_class)(void* user,
+                                      uint32_t viewport_flags_override_set,
+                                      uint32_t viewport_flags_override_clear,
+                                      uint32_t class_id,
+                                      uint32_t parent_viewport_id,
+                                      uint32_t parent_window_id);
+        void (*separator_ex)(void* user, int32_t flags, float thickness);
+        distimgui_vec2_result (*calc_item_size)(void* user, float size_x, float size_y, float default_w, float default_h);
+        int32_t (*begin_table_ex)(
+            void* user, const char* str_id, uint32_t id, int32_t columns, int32_t flags, float outer_w, float outer_h, float inner_width);
+        void (*table_get_sort_specs)(void* user, distimgui_table_sort_specs* out);
+        void (*table_set_sort_specs_dirty)(void* user, int32_t dirty);
+        int32_t (*table_get_hovered_column)(void* user);
+        int32_t (*table_get_hovered_row)(void* user);
+        int32_t (*splitter_behavior)(void* user,
+                                     float x0,
+                                     float y0,
+                                     float x1,
+                                     float y1,
+                                     uint32_t id,
+                                     int32_t axis,
+                                     float* size1,
+                                     float* size2,
+                                     float min_size1,
+                                     float min_size2,
+                                     float hover_extend,
+                                     float hover_visibility_delay,
+                                     uint32_t bg_col);
+        /* Registers a font with explicit Unicode ranges (pairs of inclusive code points, range_count pairs). */
+        uint64_t (*font_add_from_memory_glyphs)(
+            void* user, const void* data, uint32_t size, float size_pixels, const char* name, const uint32_t* range_pairs, uint32_t range_count);
     } distimgui_ui_tunnel;
 
     /* The single UI tunnel table. Valid for the lifetime of the process. */

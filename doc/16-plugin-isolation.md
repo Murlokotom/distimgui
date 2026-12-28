@@ -14,7 +14,7 @@ flowchart LR
     subgraph Host[Host application]
         HC[Dear ImGui context<br/>runtime: imgui_core/widgets/demo]
         HS[host services v6<br/>memory, textures, IO, draw, clipboard, module host]
-        UT[UI tunnel v5<br/>ImGui operations on host context]
+        UT[UI tunnel v6<br/>ImGui operations on host context]
         WT[widget tunnel<br/>name -> adapter table]
         LD[dist_imgui_loader]
         APP[application / distimgui::Runner]
@@ -48,7 +48,7 @@ An isolated plugin DLL:
 - compiles upstream code against the host's Dear ImGui **headers** for types, enums and inline
   helpers only; no Dear ImGui `.cpp` is compiled into the plugin;
 - receives one pointer to the host services table during `PluginInit`;
-- talks to the host's real Dear ImGui context only through the UI tunnel (version 5; v4 subset remains compatible) inside host
+- talks to the host's real Dear ImGui context only through the UI tunnel (version 6; v4/v5 subsets remain compatible) inside host
   services v6 (v5 plugin range remains compatible);
 - registers a table of widget functions (widget tunnel) that the host can call by name;
 - owns its heap and C++ runtime, linked statically into the DLL on Windows (`-static` /
@@ -59,11 +59,11 @@ An isolated plugin DLL:
 
 ### 2.1 Host services and UI tunnel
 
-`include/host/distimgui_host.h` defines `distimgui_host_services` (version 5). Important parts:
+`include/host/distimgui_host.h` defines `distimgui_host_services` (version 6). Important parts:
 
 - `user` — opaque host pointer passed back to every callback;
 - `version`, `struct_size` — checked by `PluginInit`;
-- `ui` — pointer to `distimgui_ui_tunnel` (current version 5) with functions such as `get_frame_state`,
+- `ui` — pointer to `distimgui_ui_tunnel` (current version 6) with functions such as `get_frame_state`,
   `begin_child`, `end_child`, `draw_rect_filled`, `draw_text`, `calc_text_size`,
   `push_font_id`, `pop_font`, `get_style`, `get_font_baked_ascent`, `text_unformatted`,
   `text_wrapped`, `same_line`, `new_line`, `bullet`, `separator`, `dummy`, `indent`, `unindent`,
@@ -230,11 +230,19 @@ This lets an isolated plugin (for example a scripting module) load other C-ABI p
 functions by name without the plugin header. A host without IPLUGIN support leaves the new pointers
 null; the broker process currently leaves them null as well.
 
-### 3.5 UI tunnel v5
+### 3.5 UI tunnel v5 and v6
 
 UI tunnel version 5 appends the remaining basic Dear ImGui operations needed for parity between
 direct and isolated modes: sliders, array inputs, progress/radio buttons, menu bars, tree nodes,
-table setup/column helpers, list boxes, style/layout helpers, item queries and plots. Existing v4
+table setup/column helpers, list boxes, style/layout helpers, item queries and plots.
+
+UI tunnel version 6 appends the operations needed by ImGuiFileDialog: active-id and key-release
+queries, pointer IDs, `SetWindowPos`, window size constraints and window classes, `SeparatorEx`,
+`CalcItemSize`, explicit-ID tables, table sort specs (with a dirty-flag setter), hovered table
+row/column queries, `SplitterBehavior`, font registration with explicit Unicode glyph ranges, and
+additional frame-state fields (cursor screen/local positions, content-region rect, last active id,
+nav id, modifier keys and viewport decoration flag). `get_frame_state` writes only the prefix
+covered by the caller's `struct_size`, so v5 plugins remain binary-compatible. Existing v4/v5
 widget plugins keep working because the table is append-only and plugin code checks the tunnel
 version.
 
@@ -246,7 +254,7 @@ Widget plugin projects build the same upstream code in three independent modes:
 |---|---|---|---|---|
 | Static | `STATIC` | `libdistimgui_<name>_static.a` | directly, through the host static/shared runtime | same compiler ID/version/CRT/ABI; any host packing |
 | Shared | `SHARED` | `libdistimgui_<name>_shared.dll` + import lib | directly, through the host shared runtime | same compiler/CRT/ABI; host `SINGLE_SHARED` or `SEPARATED_SHARED` |
-| Isolated | `IPLUGIN` | `libdistimgui_<name>_iplugin.dll` | C ABI + host services v6 + UI tunnel v5 | host `IPLUGIN_SUPPORT=ON`; cross-compiler allowed |
+| Isolated | `IPLUGIN` | `libdistimgui_<name>_iplugin.dll` | C ABI + host services v6 + UI tunnel v6 | host `IPLUGIN_SUPPORT=ON`; cross-compiler allowed |
 
 ```mermaid
 flowchart TB

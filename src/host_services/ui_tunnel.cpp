@@ -1,5 +1,6 @@
-// Host implementation of the UI tunnel (host services version 5): runs the Dear ImGui operations a
-// third-party widget plugin calls through the tunnel on the host's own context and current window.
+// Host implementation of the UI tunnel (host services version 5, UI tunnel version 6): runs the
+// Dear ImGui operations a third-party widget plugin calls through the tunnel on the host's own
+// context and current window.
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -21,6 +22,7 @@ ImGuiContext* Context()
 }
 
 std::vector<std::unique_ptr<std::vector<unsigned char>>> g_font_data;
+std::vector<std::vector<ImWchar>> g_font_ranges;
 std::vector<ImFont*> g_fonts;
 std::unordered_map<ImGuiID, std::vector<char>> g_input_texts;
 ImGuiID g_last_input_text = 0;
@@ -71,104 +73,131 @@ void UiGetFrameState(void* /*user*/, distimgui_ui_frame_state* out)
     {
         return;
     }
-    std::memset(out, 0, sizeof(*out));
-    out->struct_size = sizeof(*out);
+    // Plugins built against an older UI tunnel pass an older (smaller) structure. Only write the
+    // bytes the caller knows about, keeping appended fields optional.
+    const uint32_t caller_size = out->struct_size;
+    const uint32_t write_size = caller_size != 0u && caller_size < sizeof(*out) ? caller_size : static_cast<uint32_t>(sizeof(*out));
+    distimgui_ui_frame_state state;
+    std::memset(&state, 0, sizeof(state));
+    state.struct_size = sizeof(state);
     if (Context() == nullptr)
     {
+        std::memcpy(out, &state, write_size);
         return;
     }
     const ImGuiIO& io = ImGui::GetIO();
     const ImGuiStyle& style = ImGui::GetStyle();
     const ImGuiContext& g = *GImGui;
-    out->config_input_text_cursor_blink = io.ConfigInputTextCursorBlink ? 1 : 0;
-    out->config_macosx_behaviors = io.ConfigMacOSXBehaviors ? 1 : 0;
-    out->delta_time = io.DeltaTime;
-    out->mouse_double_click_time = io.MouseDoubleClickTime;
-    out->want_capture_mouse = io.WantCaptureMouse ? 1 : 0;
-    out->style_alpha = style.Alpha;
-    out->style_child_border_size = style.ChildBorderSize;
-    out->style_font_scale_dpi = style.FontScaleDpi;
-    out->style_input_text_cursor_size = style.InputTextCursorSize;
-    out->style_item_spacing[0] = style.ItemSpacing.x;
-    out->style_item_spacing[1] = style.ItemSpacing.y;
-    out->style_window_padding[0] = style.WindowPadding.x;
-    out->style_window_padding[1] = style.WindowPadding.y;
-    out->style_frame_padding[0] = style.FramePadding.x;
-    out->style_frame_padding[1] = style.FramePadding.y;
-    out->style_scrollbar_size = style.ScrollbarSize;
-    out->font_size = ImGui::GetFontSize();
-    out->text_line_height = ImGui::GetTextLineHeight();
-    out->text_line_height_with_spacing = ImGui::GetTextLineHeightWithSpacing();
-    out->frame_height = ImGui::GetFrameHeight();
-    out->frame_height_with_spacing = ImGui::GetFrameHeightWithSpacing();
-    out->ellipsis_char = ImGui::GetFont() != nullptr ? static_cast<uint32_t>(ImGui::GetFont()->EllipsisChar) : 0u;
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    state.config_input_text_cursor_blink = io.ConfigInputTextCursorBlink ? 1 : 0;
+    state.config_macosx_behaviors = io.ConfigMacOSXBehaviors ? 1 : 0;
+    state.delta_time = io.DeltaTime;
+    state.mouse_double_click_time = io.MouseDoubleClickTime;
+    state.want_capture_mouse = io.WantCaptureMouse ? 1 : 0;
+    state.style_alpha = style.Alpha;
+    state.style_child_border_size = style.ChildBorderSize;
+    state.style_font_scale_dpi = style.FontScaleDpi;
+    state.style_input_text_cursor_size = style.InputTextCursorSize;
+    state.style_item_spacing[0] = style.ItemSpacing.x;
+    state.style_item_spacing[1] = style.ItemSpacing.y;
+    state.style_window_padding[0] = style.WindowPadding.x;
+    state.style_window_padding[1] = style.WindowPadding.y;
+    state.style_frame_padding[0] = style.FramePadding.x;
+    state.style_frame_padding[1] = style.FramePadding.y;
+    state.style_scrollbar_size = style.ScrollbarSize;
+    state.font_size = ImGui::GetFontSize();
+    state.text_line_height = ImGui::GetTextLineHeight();
+    state.text_line_height_with_spacing = ImGui::GetTextLineHeightWithSpacing();
+    state.frame_height = ImGui::GetFrameHeight();
+    state.frame_height_with_spacing = ImGui::GetFrameHeightWithSpacing();
+    state.ellipsis_char = ImGui::GetFont() != nullptr ? static_cast<uint32_t>(ImGui::GetFont()->EllipsisChar) : 0u;
+    ImGuiWindow* window = ImGui::GetCurrentWindowRead();
     if (window != nullptr)
     {
-        out->window_inner_min[0] = window->InnerRect.Min.x;
-        out->window_inner_min[1] = window->InnerRect.Min.y;
-        out->window_inner_max[0] = window->InnerRect.Max.x;
-        out->window_inner_max[1] = window->InnerRect.Max.y;
-        out->window_scrollbar_x = window->ScrollbarX ? 1 : 0;
-        out->window_scrollbar_y = window->ScrollbarY ? 1 : 0;
-        out->viewport_id = window->Viewport != nullptr ? static_cast<uint32_t>(window->Viewport->ID) : 0u;
+        state.window_inner_min[0] = window->InnerRect.Min.x;
+        state.window_inner_min[1] = window->InnerRect.Min.y;
+        state.window_inner_max[0] = window->InnerRect.Max.x;
+        state.window_inner_max[1] = window->InnerRect.Max.y;
+        state.window_scrollbar_x = window->ScrollbarX ? 1 : 0;
+        state.window_scrollbar_y = window->ScrollbarY ? 1 : 0;
+        state.viewport_id = window->Viewport != nullptr ? static_cast<uint32_t>(window->Viewport->ID) : 0u;
         if (window->DrawList != nullptr)
         {
             const ImVec4& clip = window->DrawList->_CmdHeader.ClipRect;
-            out->clip_rect[0] = clip.x;
-            out->clip_rect[1] = clip.y;
-            out->clip_rect[2] = clip.z;
-            out->clip_rect[3] = clip.w;
+            state.clip_rect[0] = clip.x;
+            state.clip_rect[1] = clip.y;
+            state.clip_rect[2] = clip.z;
+            state.clip_rect[3] = clip.w;
         }
     }
-    out->nav_cursor_visible = g.NavCursorVisible ? 1 : 0;
+    state.nav_cursor_visible = g.NavCursorVisible ? 1 : 0;
     uint32_t at = 0;
     for (int i = 0; i < io.InputQueueCharacters.Size; i++)
     {
-        at = AppendUtf8(out->text, sizeof(out->text), at, static_cast<uint32_t>(io.InputQueueCharacters[i]));
+        at = AppendUtf8(state.text, sizeof(state.text), at, static_cast<uint32_t>(io.InputQueueCharacters[i]));
     }
-    out->text_length = at;
-    out->text[at] = '\0';
+    state.text_length = at;
+    state.text[at] = '\0';
 
-    out->mouse_pos[0] = io.MousePos.x;
-    out->mouse_pos[1] = io.MousePos.y;
-    out->mouse_delta[0] = io.MouseDelta.x;
-    out->mouse_delta[1] = io.MouseDelta.y;
-    out->mouse_wheel = io.MouseWheel;
+    state.mouse_pos[0] = io.MousePos.x;
+    state.mouse_pos[1] = io.MousePos.y;
+    state.mouse_delta[0] = io.MouseDelta.x;
+    state.mouse_delta[1] = io.MouseDelta.y;
+    state.mouse_wheel = io.MouseWheel;
     for (int button = 0; button < 3; button++)
     {
-        out->mouse_clicked[button] = io.MouseClicked[button] ? 1 : 0;
-        out->mouse_released[button] = io.MouseReleased[button] ? 1 : 0;
-        out->mouse_clicked_pos[button][0] = io.MouseClickedPos[button].x;
-        out->mouse_clicked_pos[button][1] = io.MouseClickedPos[button].y;
+        state.mouse_clicked[button] = io.MouseClicked[button] ? 1 : 0;
+        state.mouse_released[button] = io.MouseReleased[button] ? 1 : 0;
+        state.mouse_clicked_pos[button][0] = io.MouseClickedPos[button].x;
+        state.mouse_clicked_pos[button][1] = io.MouseClickedPos[button].y;
     }
-    out->want_text_input = io.WantTextInput ? 1 : 0;
+    state.want_text_input = io.WantTextInput ? 1 : 0;
     if (window != nullptr)
     {
-        out->window_id = static_cast<uint32_t>(window->ID);
-        out->window_pos[0] = window->Pos.x;
-        out->window_pos[1] = window->Pos.y;
-        out->window_size[0] = window->Size.x;
-        out->window_size[1] = window->Size.y;
+        state.window_id = static_cast<uint32_t>(window->ID);
+        state.window_pos[0] = window->Pos.x;
+        state.window_pos[1] = window->Pos.y;
+        state.window_size[0] = window->Size.x;
+        state.window_size[1] = window->Size.y;
     }
-    out->hovered_window_id = g.HoveredWindow != nullptr ? static_cast<uint32_t>(g.HoveredWindow->ID) : 0u;
-    out->config_flags = static_cast<uint32_t>(io.ConfigFlags);
-    out->backend_flags = static_cast<uint32_t>(io.BackendFlags);
-    out->key_shift = io.KeyShift ? 1 : 0;
-    out->active_id = static_cast<uint32_t>(g.ActiveId);
+    state.hovered_window_id = g.HoveredWindow != nullptr ? static_cast<uint32_t>(g.HoveredWindow->ID) : 0u;
+    state.config_flags = static_cast<uint32_t>(io.ConfigFlags);
+    state.backend_flags = static_cast<uint32_t>(io.BackendFlags);
+    state.key_shift = io.KeyShift ? 1 : 0;
+    state.active_id = static_cast<uint32_t>(g.ActiveId);
     if (window != nullptr)
     {
-        out->window_deco_inner_y1 = window->DecoInnerSizeY1;
-        out->window_deco_outer_y1 = window->DecoOuterSizeY1;
-        out->window_scroll[0] = window->Scroll.x;
-        out->window_scroll[1] = window->Scroll.y;
-        out->window_scroll_max[0] = window->ScrollMax.x;
-        out->window_scroll_max[1] = window->ScrollMax.y;
-        out->window_work_rect[0] = window->WorkRect.Min.x;
-        out->window_work_rect[1] = window->WorkRect.Min.y;
-        out->window_work_rect[2] = window->WorkRect.Max.x;
-        out->window_work_rect[3] = window->WorkRect.Max.y;
+        state.window_deco_inner_y1 = window->DecoInnerSizeY1;
+        state.window_deco_outer_y1 = window->DecoOuterSizeY1;
+        state.window_scroll[0] = window->Scroll.x;
+        state.window_scroll[1] = window->Scroll.y;
+        state.window_scroll_max[0] = window->ScrollMax.x;
+        state.window_scroll_max[1] = window->ScrollMax.y;
+        state.window_work_rect[0] = window->WorkRect.Min.x;
+        state.window_work_rect[1] = window->WorkRect.Min.y;
+        state.window_work_rect[2] = window->WorkRect.Max.x;
+        state.window_work_rect[3] = window->WorkRect.Max.y;
     }
+    // Version 6 additions.
+    const ImVec2 cursor_screen = ImGui::GetCursorScreenPos();
+    const ImVec2 cursor = ImGui::GetCursorPos();
+    state.cursor_screen_pos[0] = cursor_screen.x;
+    state.cursor_screen_pos[1] = cursor_screen.y;
+    state.cursor_pos[0] = cursor.x;
+    state.cursor_pos[1] = cursor.y;
+    if (window != nullptr)
+    {
+        state.content_region_rect[0] = window->ContentRegionRect.Min.x;
+        state.content_region_rect[1] = window->ContentRegionRect.Min.y;
+        state.content_region_rect[2] = window->ContentRegionRect.Max.x;
+        state.content_region_rect[3] = window->ContentRegionRect.Max.y;
+    }
+    state.last_active_id = static_cast<uint32_t>(g.LastActiveId);
+    state.nav_id = static_cast<uint32_t>(g.NavId);
+    state.key_ctrl = io.KeyCtrl ? 1 : 0;
+    state.key_alt = io.KeyAlt ? 1 : 0;
+    state.key_super = io.KeySuper ? 1 : 0;
+    state.config_viewports_no_decoration = io.ConfigViewportsNoDecoration ? 1 : 0;
+    std::memcpy(out, &state, write_size);
 }
 
 void UiSetWantCaptureMouse(void* /*user*/, int32_t want)
@@ -1083,6 +1112,58 @@ uint64_t UiFontAddFromMemory(void* /*user*/, const void* data, uint32_t size, fl
         return 0u;
     }
     g_font_data.push_back(std::move(copy));
+    g_font_ranges.emplace_back();
+    g_fonts.push_back(font);
+    return static_cast<uint64_t>(g_fonts.size());
+}
+
+uint64_t UiFontAddFromMemoryGlyphs(
+    void* /*user*/, const void* data, uint32_t size, float size_pixels, const char* name, const uint32_t* range_pairs, uint32_t range_count)
+{
+    if (Context() == nullptr || data == nullptr || size == 0u)
+    {
+        return 0u;
+    }
+    ImGuiIO& io = ImGui::GetIO();
+    if (io.Fonts == nullptr)
+    {
+        return 0u;
+    }
+    std::vector<ImWchar> ranges;
+    if (range_pairs != nullptr && range_count > 0u)
+    {
+        ranges.reserve(static_cast<size_t>(range_count) * 2u + 1u);
+        for (uint32_t i = 0; i < range_count; i++)
+        {
+            const uint32_t start = range_pairs[i * 2u];
+            const uint32_t end = range_pairs[i * 2u + 1u];
+            if (start == 0u || start > 0xFFFFu)
+            {
+                continue;
+            }
+            const uint32_t clamped_end = end > 0xFFFFu ? 0xFFFFu : end;
+            if (clamped_end < start)
+            {
+                continue;
+            }
+            ranges.push_back(static_cast<ImWchar>(start));
+            ranges.push_back(static_cast<ImWchar>(clamped_end));
+        }
+        ranges.push_back(0);
+    }
+    std::unique_ptr<std::vector<unsigned char>> copy(new std::vector<unsigned char>(size));
+    std::memcpy(copy->data(), data, size);
+    ImFontConfig config;
+    std::snprintf(config.Name, sizeof(config.Name), "%s", name != nullptr ? name : "");
+    config.FontDataOwnedByAtlas = false;
+    ImFont* font = io.Fonts->AddFontFromMemoryTTF(
+        copy->data(), static_cast<int>(copy->size()), size_pixels, &config, ranges.size() > 1u ? ranges.data() : nullptr);
+    if (font == nullptr)
+    {
+        return 0u;
+    }
+    g_font_data.push_back(std::move(copy));
+    g_font_ranges.push_back(std::move(ranges));
     g_fonts.push_back(font);
     return static_cast<uint64_t>(g_fonts.size());
 }
@@ -2372,6 +2453,179 @@ void UiPlotHistogram(void* /*user*/,
     }
 }
 
+/* ------------------------------------------------------------------ UI tunnel version 6 */
+
+uint32_t UiGetActiveId(void* /*user*/)
+{
+    return Context() != nullptr ? static_cast<uint32_t>(GImGui->ActiveId) : 0u;
+}
+
+int32_t UiIsKeyReleased(void* /*user*/, int32_t key)
+{
+    return Context() != nullptr && ImGui::IsKeyReleased(static_cast<ImGuiKey>(key)) ? 1 : 0;
+}
+
+void UiPushIdPtr(void* /*user*/, uint64_t ptr)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::PushID(reinterpret_cast<const void*>(static_cast<uintptr_t>(ptr)));
+    }
+}
+
+void UiSetWindowPos(void* /*user*/, float x, float y, int32_t cond)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SetWindowPos(ImVec2(x, y), static_cast<ImGuiCond>(cond));
+    }
+}
+
+void UiSetNextWindowSizeConstraints(void* /*user*/, float min_x, float min_y, float max_x, float max_y)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SetNextWindowSizeConstraints(ImVec2(min_x, min_y), ImVec2(max_x, max_y));
+    }
+}
+
+void UiSetNextWindowClass(void* /*user*/,
+                          uint32_t viewport_flags_override_set,
+                          uint32_t viewport_flags_override_clear,
+                          uint32_t class_id,
+                          uint32_t parent_viewport_id,
+                          uint32_t parent_window_id)
+{
+    if (Context() == nullptr)
+    {
+        return;
+    }
+    ImGuiWindowClass window_class;
+    window_class.ClassId = static_cast<ImGuiID>(class_id);
+    window_class.ParentViewportId = static_cast<ImGuiID>(parent_viewport_id);
+    window_class.FocusRouteParentWindowId = static_cast<ImGuiID>(parent_window_id);
+    window_class.ViewportFlagsOverrideSet = static_cast<ImGuiViewportFlags>(viewport_flags_override_set);
+    window_class.ViewportFlagsOverrideClear = static_cast<ImGuiViewportFlags>(viewport_flags_override_clear);
+    ImGui::SetNextWindowClass(&window_class);
+}
+
+void UiSeparatorEx(void* /*user*/, int32_t flags, float thickness)
+{
+    if (Context() != nullptr)
+    {
+        ImGui::SeparatorEx(static_cast<ImGuiSeparatorFlags>(flags), thickness);
+    }
+}
+
+distimgui_vec2_result UiCalcItemSize(void* /*user*/, float size_x, float size_y, float default_w, float default_h)
+{
+    distimgui_vec2_result result = {size_x, size_y};
+    if (Context() != nullptr)
+    {
+        const ImVec2 size = ImGui::CalcItemSize(ImVec2(size_x, size_y), default_w, default_h);
+        result.x = size.x;
+        result.y = size.y;
+    }
+    return result;
+}
+
+int32_t
+UiBeginTableEx(void* /*user*/, const char* str_id, uint32_t id, int32_t columns, int32_t flags, float outer_w, float outer_h, float inner_width)
+{
+    return Context() != nullptr &&
+                   ImGui::BeginTableEx(
+                       str_id, static_cast<ImGuiID>(id), columns, static_cast<ImGuiTableFlags>(flags), ImVec2(outer_w, outer_h), inner_width)
+             ? 1
+             : 0;
+}
+
+void UiTableGetSortSpecs(void* /*user*/, distimgui_table_sort_specs* out)
+{
+    if (out == nullptr)
+    {
+        return;
+    }
+    std::memset(out, 0, sizeof(*out));
+    if (Context() == nullptr)
+    {
+        return;
+    }
+    const ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
+    if (specs == nullptr)
+    {
+        return;
+    }
+    out->specs_count = specs->SpecsCount;
+    out->specs_dirty = specs->SpecsDirty ? 1 : 0;
+    if (specs->Specs != nullptr && specs->SpecsCount > 0)
+    {
+        const int count = specs->SpecsCount < 8 ? specs->SpecsCount : 8;
+        for (int i = 0; i < count; i++)
+        {
+            out->specs[i].column_user_id = static_cast<uint32_t>(specs->Specs[i].ColumnUserID);
+            out->specs[i].column_index = specs->Specs[i].ColumnIndex;
+            out->specs[i].sort_order = specs->Specs[i].SortOrder;
+            out->specs[i].sort_direction = static_cast<int32_t>(specs->Specs[i].SortDirection);
+        }
+    }
+}
+
+void UiTableSetSortSpecsDirty(void* /*user*/, int32_t dirty)
+{
+    if (Context() == nullptr)
+    {
+        return;
+    }
+    ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
+    if (specs != nullptr)
+    {
+        specs->SpecsDirty = dirty != 0;
+    }
+}
+
+int32_t UiTableGetHoveredColumn(void* /*user*/)
+{
+    return Context() != nullptr ? ImGui::TableGetHoveredColumn() : -1;
+}
+
+int32_t UiTableGetHoveredRow(void* /*user*/)
+{
+    return Context() != nullptr ? ImGui::TableGetHoveredRow() : -1;
+}
+
+int32_t UiSplitterBehavior(void* /*user*/,
+                           float x0,
+                           float y0,
+                           float x1,
+                           float y1,
+                           uint32_t id,
+                           int32_t axis,
+                           float* size1,
+                           float* size2,
+                           float min_size1,
+                           float min_size2,
+                           float hover_extend,
+                           float hover_visibility_delay,
+                           uint32_t bg_col)
+{
+    if (Context() == nullptr || size1 == nullptr || size2 == nullptr)
+    {
+        return 0;
+    }
+    return ImGui::SplitterBehavior(ImRect(ImVec2(x0, y0), ImVec2(x1, y1)),
+                                   static_cast<ImGuiID>(id),
+                                   static_cast<ImGuiAxis>(axis),
+                                   size1,
+                                   size2,
+                                   min_size1,
+                                   min_size2,
+                                   hover_extend,
+                                   hover_visibility_delay,
+                                   bg_col)
+             ? 1
+             : 0;
+}
+
 const distimgui_ui_tunnel g_ui_tunnel = {
     sizeof(distimgui_ui_tunnel),
     DISTIMGUI_UI_TUNNEL_VERSION,
@@ -2622,6 +2876,21 @@ const distimgui_ui_tunnel g_ui_tunnel = {
     &UiGetStyleColorName,
     &UiPlotLines,
     &UiPlotHistogram,
+    &UiGetActiveId,
+    &UiIsKeyReleased,
+    &UiPushIdPtr,
+    &UiSetWindowPos,
+    &UiSetNextWindowSizeConstraints,
+    &UiSetNextWindowClass,
+    &UiSeparatorEx,
+    &UiCalcItemSize,
+    &UiBeginTableEx,
+    &UiTableGetSortSpecs,
+    &UiTableSetSortSpecsDirty,
+    &UiTableGetHoveredColumn,
+    &UiTableGetHoveredRow,
+    &UiSplitterBehavior,
+    &UiFontAddFromMemoryGlyphs,
 };
 }  // namespace
 

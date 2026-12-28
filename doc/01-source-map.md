@@ -43,8 +43,7 @@ src/
   widget_tunnel/   widget call tunnel registry and client
   broker_client/   out-of-process plugin broker client (Windows)
   broker/          broker executable sources (Windows)
-example/simple/    demo application (runtime API, backend selection, demo windows)
-example/hard/      multi-plugin example (Lua-driven isolated widget plugins)
+example/simple/    demo application (Runner, backend selection, demo windows)
 template/          minimal plugin template with STATIC, SHARED and IPLUGIN modes
 tests/             golden hosts, isolated-plugin, broker, tunnel and registry tests
 tools/

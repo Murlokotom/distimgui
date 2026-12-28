@@ -22,10 +22,12 @@ instead of fixed packaging variants.
   tunnel, UI tunnel, broker client and `distimgui_broker`.
 - **Sources**: provide `IMGUI_DIR`, `IMPLOT_DIR`, `IMPLOT3D_DIR`; otherwise the pinned archives are
   downloaded into `CACHE_DIR` (`<build>/_vendor` by default). Dear ImGui 1.93.1 or newer is required.
-- **Examples and template**: `example/simple/` (Runner demo app) and `template/` (minimal
-  `STATIC`/`SHARED`/`IPLUGIN` plugin project whose widget uses ordinary `ImGui::` calls in all
-  modes; `IPLUGIN` routes them through its tunnel shim). The standalone workspace project
-  `../usertest/` edits and debugs a Lua script through the ColorTextEdit and Lua `IPLUGIN`s. Standalone example and
+- **Examples and template**: `example/simple/` (Runner demo app), `example/hard/` (standard
+  multi-plugin showcase where `usertest.lua` loads all widget plugins through DistImGuiLua) and
+  `template/` (minimal `STATIC`/`SHARED`/`IPLUGIN` plugin project whose widget uses ordinary
+  `ImGui::` calls in all modes; `IPLUGIN` routes them through its tunnel shim). The standalone
+  workspace project `../usertest/` edits and debugs a Lua script through the ColorTextEdit and Lua
+  `IPLUGIN`s. Standalone example and
   template projects fetch their external projects with `FetchContent` and install a self-contained
   `exec/<Debug|Release>/bin` directory with runtime dependencies copied on Windows.
 

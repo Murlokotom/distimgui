@@ -86,6 +86,77 @@ if(IPLUGIN_SUPPORT)
     endif()
     target_link_options(isolated_gauge_plugin PRIVATE -static-libgcc -static-libstdc++)
 
+    # Trusted Dear ImGui plugin fixture (ADR 0023): exact ImGui headers + generated forwarders,
+    # no Dear ImGui or distimgui link dependency.
+    set(_trusted_plugin_sources
+        "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/trusted_probe_plugin.cpp"
+        "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_plugin_forwarders.cpp"
+        "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_abi_probe.cpp")
+    add_library(trusted_probe_plugin SHARED ${_trusted_plugin_sources})
+    target_include_directories(trusted_probe_plugin PRIVATE
+        "${PROJECT_SOURCE_DIR}/include"
+        "${DISTIMGUI_GENERATED_DIR}"
+        "${DISTIMGUI_IMGUI_DIR}")
+    target_compile_definitions(trusted_probe_plugin PRIVATE
+        IMGUI_DEFINE_MATH_OPERATORS
+        "IMGUI_USER_CONFIG=\"distimgui_imconfig.h\"")
+    set_target_properties(trusted_probe_plugin PROPERTIES
+        CXX_STANDARD ${DISTIMGUI_CXX_STANDARD}
+        CXX_STANDARD_REQUIRED ON
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+    target_compile_options(trusted_probe_plugin PRIVATE -Wall -Wextra -Wpedantic)
+    if(WIN32)
+        target_link_options(trusted_probe_plugin PRIVATE -Wl,--no-undefined -Wl,--enable-runtime-pseudo-reloc)
+    else()
+        target_link_options(trusted_probe_plugin PRIVATE -Wl,-z,defs)
+    endif()
+
+    add_executable(trusted_plugin_test trusted_plugin/main.cpp)
+    target_compile_options(trusted_plugin_test PRIVATE -Wall -Wextra -Wpedantic)
+    target_include_directories(trusted_plugin_test PRIVATE
+        "${PROJECT_SOURCE_DIR}/include"
+        "${DISTIMGUI_IMGUI_DIR}")
+    target_link_libraries(trusted_plugin_test PRIVATE
+        ${DISTIMGUI_RUNTIME_TARGET} imgui_core imgui_widgets imgui_fonts_stb imgui_renderer_null
+        dist_imgui_loader dist_imgui_host_services dist_imgui_abi)
+    add_dependencies(trusted_plugin_test trusted_probe_plugin)
+    distimgui_test_copy_dlls(trusted_plugin_test)
+
+    # Optional cross-compiler check: the GCC host must accept a Clang-built trusted plugin.
+    find_program(DISTIMGUI_CLANGXX NAMES clang++ clang++.exe HINTS "C:/msys64/ucrt64/bin")
+    set(_trusted_clang_plugin "")
+    if(DISTIMGUI_CLANGXX)
+        set(_trusted_clang_plugin "${CMAKE_BINARY_DIR}/trusted_probe_plugin_clang${CMAKE_SHARED_LIBRARY_SUFFIX}")
+        add_custom_command(
+            OUTPUT "${_trusted_clang_plugin}"
+            COMMAND "${DISTIMGUI_CLANGXX}" -std=c++${DISTIMGUI_CXX_STANDARD} -shared -O2
+                    -DIMGUI_DEFINE_MATH_OPERATORS "-DIMGUI_USER_CONFIG=\"distimgui_imconfig.h\""
+                    "-I${PROJECT_SOURCE_DIR}/include"
+                    "-I${DISTIMGUI_GENERATED_DIR}"
+                    "-I${DISTIMGUI_IMGUI_DIR}"
+                    ${_trusted_plugin_sources}
+                    -o "${_trusted_clang_plugin}"
+            DEPENDS ${_trusted_plugin_sources}
+            COMMENT "Building the Clang trusted plugin fixture"
+            VERBATIM)
+        add_custom_target(trusted_probe_plugin_clang ALL DEPENDS "${_trusted_clang_plugin}")
+        add_dependencies(trusted_plugin_test trusted_probe_plugin_clang)
+    endif()
+    distimgui_test_copy_dlls(trusted_plugin_test)
+    if(_trusted_clang_plugin)
+        add_test(NAME trusted_plugin
+            COMMAND trusted_plugin_test $<TARGET_FILE:trusted_probe_plugin> "${_trusted_clang_plugin}")
+    else()
+        add_test(NAME trusted_plugin
+            COMMAND trusted_plugin_test $<TARGET_FILE:trusted_probe_plugin>)
+    endif()
+    add_test(NAME trusted_plugin_no_host_imports
+        COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/check_isolated.py"
+                --binary $<TARGET_FILE:trusted_probe_plugin>
+                --objdump ${CMAKE_OBJDUMP}
+                --forbid imgui dist_imgui trusted_plugin_test)
+
     # Header contract compiled at the C++11 floor.
     add_executable(dist_imgui_header_contract header_contract/main.cpp)
     set_target_properties(dist_imgui_header_contract PROPERTIES

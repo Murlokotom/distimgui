@@ -9,6 +9,7 @@
 #include "tunnel/distimgui_tunnel.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -351,7 +352,9 @@ const char* PluginManifest(void)
 }
 
 const distimgui_plugin_export kExport = {
-    sizeof(distimgui_plugin_export),
+    /* A C-ABI v1 descriptor: struct_size covers only the original fields; the appended fields
+     * below are present in memory but the loader must ignore them for an old-sized descriptor. */
+    static_cast<uint32_t>(offsetof(distimgui_plugin_export, flags)),
     DISTIMGUI_PLUGIN_ISOLATION_C_ABI,
     DISTIMGUI_HOST_SERVICES_VERSION,
     DISTIMGUI_HOST_SERVICES_VERSION,
@@ -369,6 +372,14 @@ const distimgui_plugin_export kExport = {
     &PluginShutdown,
     nullptr, /* frame: widgets are called through the tunnel */
     &PluginManifest,
+    0u,      /* flags */
+    0u,      /* reserved */
+    nullptr, /* imgui_abi */
+    nullptr, /* after_load */
+    nullptr, /* before_unload */
+    nullptr, /* begin_frame */
+    nullptr, /* end_frame */
+    nullptr, /* recover */
 };
 }  // namespace
 

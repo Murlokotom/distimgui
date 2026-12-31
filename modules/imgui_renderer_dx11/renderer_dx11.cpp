@@ -1,4 +1,4 @@
-#include "imgui.h"
+﻿#include "imgui.h"
 
 #include "backends/imgui_impl_dx11.h"
 #include "dist/distimgui_renderer.h"
@@ -47,7 +47,7 @@ extern "C" int distimgui_renderer_caps(distimgui_render_caps* out)
     distimgui_render_caps caps = {};
     caps.struct_size = sizeof(caps);
     std::snprintf(caps.backend, sizeof(caps.backend), "%s", "d3d11");
-    caps.pixel_formats = DISTIMGUI_TEXTURE_RGBA32 | DISTIMGUI_TEXTURE_ALPHA8;
+    caps.pixel_formats = DISTIMGUI_TEXTURE_ALL_FORMATS;
     caps.max_texture_size = 16384u;
     caps.native_texture_kind = DISTIMGUI_NATIVE_TEXTURE_D3D11_SRV;
     caps.flags = DISTIMGUI_RENDER_FLAG_TEXTURE_UPDATES;

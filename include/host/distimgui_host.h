@@ -1,11 +1,12 @@
 #pragma once
 
 /**
- * Host services for isolated plugins (ADR 0018, doc/16-plugin-isolation.md).
+ * Host services for isolated plugins (ADR 0018/0023, doc/16-plugin-isolation.md).
  *
- * An isolated plugin is compiled without any knowledge of this project's runtime: it does not link
- * Dear ImGui, does not share a CRT and may come from another compiler. Everything it may do to the
- * host goes through this table, which the host fills once and passes to the plugin's init().
+ * These are the C-ABI services: the plugin does not link Dear ImGui or the runtime, and everything
+ * it may do to the host goes through this table, filled by the host and passed to init().
+ * Trusted Dear ImGui plugins (isolation = TRUSTED_IMGUI) additionally receive the real
+ * ImGuiContext* and the generated C++ function table in version 7; see ADR 0023.
  *
  * The header is C, uses fixed-width types only and contains no Dear ImGui type. Rules that the
  * table implies:
@@ -15,11 +16,13 @@
  *   - strings and buffers passed to the plugin are borrowed for the duration of the call; the
  *     plugin copies them if it needs to keep them.
  *   - a plugin draws only through these calls; it never touches the host's draw lists directly.
- *   - functions return status codes; no exception or C++ object crosses the boundary.
+ *   - C-ABI functions return status codes; no exception or C++ object crosses that boundary.
+ *     Trusted function-table calls keep their real C++ signatures and are wrapped with catch(...)
+ *     by the loader.
  *
  * Versioning: the struct has `struct_size` and `version`. A plugin declares the range it accepts
  * (`services_min`..`services_max` in its export descriptor); the loader refuses a mismatch.
- */
+ * Version 7 appends trusted ImGui context/table/ABI/bind fields (host/distimgui_plugin.h). */
 
 #include "dist/distimgui_render_caps.h"
 #include "tunnel/distimgui_tunnel.h"
@@ -33,9 +36,11 @@ extern "C"
 
     /* Version of the table below. Bump on any change to an existing field's meaning or signature; new
      * fields are appended and covered by struct_size. Version 5 appends `ui`, the UI tunnel for
-     * third-party widget plugins (host/distimgui_ui_tunnel.h). */
+     * third-party widget plugins (host/distimgui_ui_tunnel.h); version 6 appends the nested module
+     * host; version 7 appends trusted Dear ImGui plugin binding (ADR 0023). */
     struct distimgui_ui_tunnel;
-#define DISTIMGUI_HOST_SERVICES_VERSION 6u
+    struct distimgui_imgui_abi;
+#define DISTIMGUI_HOST_SERVICES_VERSION 7u
 
     typedef struct distimgui_texture_desc
     {
@@ -223,6 +228,18 @@ extern "C"
         const char* (*plugin_manifest)(void* user, void* plugin);
         int32_t (*plugin_call)(void* user, void* plugin, const char* module, const char* function, distimgui_arg* args, uint32_t count, int* result);
         int32_t (*plugin_describe)(void* user, void* plugin, const char* module, const char* function, distimgui_signature* out);
+
+        /* ------------------------------------------------------------------ services version 7 */
+
+        /* Trusted Dear ImGui plugin support (ADR 0023). `imgui_context` is the one host
+         * ImGuiContext*; `imgui_function_table` is the generated table of every IMGUI_API function
+         * (host/distimgui_imgui_function_table.h). `imgui_abi` describes the host's exact layout.
+         * The function table type is C++; a plugin casts it to its generated table type. */
+        void* imgui_context;
+        const void* imgui_function_table;
+        const struct distimgui_imgui_abi* imgui_abi;
+        /* Validates that `context` is the host's current ImGui context. Returns 0 on success. */
+        int32_t (*imgui_bind_context)(void* user, void* context);
     } distimgui_host_services;
 
 #ifdef __cplusplus

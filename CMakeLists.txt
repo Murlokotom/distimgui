@@ -444,6 +444,28 @@ if(IPLUGIN_SUPPORT OR DISTIMGUI_BUILD_TESTS)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
 endif()
 
+# Trusted Dear ImGui plugin table and ABI probe (ADR 0023). Generated at configure time because
+# the host services and loader compile the generated headers and sources directly.
+if(IPLUGIN_SUPPORT OR DISTIMGUI_BUILD_TESTS)
+    set(DISTIMGUI_TRUSTED_GEN_DIR "${DISTIMGUI_GENERATED_DIR}/host")
+    file(MAKE_DIRECTORY "${DISTIMGUI_TRUSTED_GEN_DIR}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${PROJECT_SOURCE_DIR}/tools/gen_trusted_imgui.py")
+    execute_process(
+        COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/gen_trusted_imgui.py"
+                --clang-lib "${DISTIMGUI_LIBCLANG}"
+                --out "${DISTIMGUI_TRUSTED_GEN_DIR}"
+                --vendor "${DISTIMGUI_IMGUI_DIR}"
+                --imconfig-dir "${DISTIMGUI_GENERATED_DIR}"
+        RESULT_VARIABLE _trusted_gen_result
+        OUTPUT_VARIABLE _trusted_gen_output
+        ERROR_VARIABLE _trusted_gen_error)
+    if(NOT _trusted_gen_result EQUAL 0)
+        message(FATAL_ERROR "distimgui: trusted ImGui generator failed: ${_trusted_gen_output}${_trusted_gen_error}")
+    endif()
+    message(STATUS "distimgui: ${_trusted_gen_output}")
+endif()
+
 # Config header values (written after options are validated)
 set(IPLUGIN_SUPPORT_VALUE 0)
 if(IPLUGIN_SUPPORT)
@@ -604,13 +626,16 @@ if(INCLUDE_IMPLOT3D)
         "${DISTIMGUI_IMPLOT3D_DIR}/implot3d_meshes.cpp"
         "${DISTIMGUI_IMPLOT3D_DIR}/implot3d_demo.cpp")
 endif()
-set(DISTIMGUI_LOADER_SOURCES "${PROJECT_SOURCE_DIR}/src/loader/loader.cpp")
+set(DISTIMGUI_LOADER_SOURCES
+    "${PROJECT_SOURCE_DIR}/src/loader/loader.cpp"
+    "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_abi_probe.cpp")
 set(DISTIMGUI_WIDGET_TUNNEL_SOURCES
     "${PROJECT_SOURCE_DIR}/src/widget_tunnel/tunnel.cpp"
     "${PROJECT_SOURCE_DIR}/src/widget_tunnel/registry.cpp")
 set(DISTIMGUI_HOST_SERVICES_SOURCES
     "${PROJECT_SOURCE_DIR}/src/host_services/host_services.cpp"
-    "${PROJECT_SOURCE_DIR}/src/host_services/ui_tunnel.cpp")
+    "${PROJECT_SOURCE_DIR}/src/host_services/ui_tunnel.cpp"
+    "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_host_table.cpp")
 set(DISTIMGUI_BROKER_CLIENT_SOURCES
     "${PROJECT_SOURCE_DIR}/src/broker_client/broker_client.cpp"
     "${PROJECT_SOURCE_DIR}/src/broker_client/ui_dispatch.cpp")
@@ -661,7 +686,8 @@ endfunction()
 set(DISTIMGUI_DEMO_SOURCES
     "${PROJECT_SOURCE_DIR}/modules/imgui_demo/demo_window.cpp"
     "${DISTIMGUI_IMGUI_DIR}/imgui_demo.cpp")
-set(DISTIMGUI_RUNTIME_SOURCES ${DISTIMGUI_CORE_SOURCES} ${DISTIMGUI_DEMO_SOURCES} ${DISTIMGUI_FONTS_REGISTRY_SOURCE} ${DISTIMGUI_BACKEND_REGISTRY_SOURCE})
+set(DISTIMGUI_TEXTURE_SOURCE "${PROJECT_SOURCE_DIR}/modules/dist_imgui_texture/texture_convert.cpp")
+set(DISTIMGUI_RUNTIME_SOURCES ${DISTIMGUI_CORE_SOURCES} ${DISTIMGUI_DEMO_SOURCES} ${DISTIMGUI_FONTS_REGISTRY_SOURCE} ${DISTIMGUI_BACKEND_REGISTRY_SOURCE} ${DISTIMGUI_TEXTURE_SOURCE})
 set(DISTIMGUI_RUNTIME_EXTRA_INCLUDE_DIRS "")
 set(DISTIMGUI_RUNTIME_DEPS "")
 set(DISTIMGUI_RUNTIME_DEFS "")
@@ -1113,6 +1139,17 @@ if(DISTIMGUI_ENABLE_INSTALL)
     install(DIRECTORY "${PROJECT_SOURCE_DIR}/include/" DESTINATION include)
     install(FILES "${_config_header}" DESTINATION include/dist)
     install(FILES "${_imconfig_header}" DESTINATION include/third_party/imgui)
+    if(IPLUGIN_SUPPORT OR DISTIMGUI_BUILD_TESTS)
+        install(FILES
+            "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_abi.h"
+            "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_function_table.h"
+            "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_trusted_imgui.hpp"
+            DESTINATION include/host)
+        install(FILES
+            "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_abi_probe.cpp"
+            "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_plugin_forwarders.cpp"
+            DESTINATION share/distimgui/trusted)
+    endif()
     install(DIRECTORY "${DISTIMGUI_IMGUI_DIR}/" DESTINATION include/third_party/imgui FILES_MATCHING PATTERN "*.h")
     if(INCLUDE_IMPLOT)
         install(DIRECTORY "${DISTIMGUI_IMPLOT_DIR}/" DESTINATION include/third_party/implot FILES_MATCHING PATTERN "*.h")
@@ -1209,4 +1246,3 @@ endif()
 
 message(STATUS "distimgui: packing=${DISTIMGUI_PACKING}, backends=${DISTIMGUI_BACKENDS}, implot=${INCLUDE_IMPLOT}, implot3d=${INCLUDE_IMPLOT3D}, backend_plugin=${BACKEND_PLUGIN}, font_plugin=${FONT_PLUGIN}, iplugin_support=${IPLUGIN_SUPPORT}, example=${EXAMPLE}")
 message(STATUS "distimgui: ABI hash ${DISTIMGUI_ABI_HASH} (Dear ImGui ${DISTIMGUI_IMGUI_VERSION})")
-

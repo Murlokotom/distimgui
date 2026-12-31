@@ -156,14 +156,18 @@ With `FONT_PLUGIN=OFF`: fonts are built into the single runtime, or are ordinary
 ## 6. Isolated plugin support
 
 `IPLUGIN_SUPPORT=ON` builds `tools/gen_tunnel.py` output (`imgui_widgets_tunnel`), loader, host
-services v6, UI tunnel v6 and widget tunnel. On Windows it also builds the broker client and
-`distimgui_broker.exe` (named shared memory and events; on Linux/other platforms broker
-client/executable are omitted and broker tests are skipped).
+services v7, UI tunnel v6 and widget tunnel. It also runs `tools/gen_trusted_imgui.py` at configure
+time to generate the trusted Dear ImGui function table/ABI probe (`generated/host/`); the loader
+compiles the probe and host services compile the table. The generated trusted headers and plugin
+sources are installed under `include/host/` and `share/distimgui/trusted/`. On Windows it also
+builds the broker client and `distimgui_broker.exe` (named shared memory and events; on Linux/other
+platforms broker client/executable are omitted and broker tests are skipped).
 
 In single modes these are folded into the single library (except the broker executable); in
 `SEPARATED_SHARED` they are separate static libraries. `OFF` removes them from build and install;
 an `IPLUGIN` plugin configured against such a package fails at configure time. The fixed contracts
-are host services v6 and UI tunnel v6.
+are host services v7 and UI tunnel v6; trusted plugins additionally require the exact ImGui
+headers/imconfig and the generated table version (ADR 0023).
 
 ## 7. Third-party sources
 

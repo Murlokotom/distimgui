@@ -7,7 +7,18 @@
  * returning a static `distimgui_plugin_export`. The loader finds it with dlsym/GetProcAddress and
  * decides from the descriptor whether the plugin is compatible with this host.
  *
- * The plugin is expected to report what it offers in two ways:
+ * Two isolation classes use this descriptor:
+ *   - C_ABI (ADR 0018): the plugin imports no host symbol, includes no Dear ImGui header and talks
+ *     through the C host services/UI tunnel; its CRT and compiler are its own business;
+ *   - TRUSTED_IMGUI (ADR 0023): the plugin still imports no host symbol, but compiles the host's
+ *     exact imgui.h/imgui_internal.h copies and calls every IMGUI_API function through the
+ *     generated function table (host/distimgui_imgui_function_table.h). Its imgui_abi() probe must
+ *     match the host layout, imconfig and GCC/Clang compiler family on load.
+ *
+ * The descriptor is append-only: older plugins have a smaller struct_size and appended fields are
+ * ignored for them.
+ *
+ * The plugin reports what it offers in two ways:
  *   - `manifest_json()`: a static UTF-8 JSON document describing the module, its widgets and their
  *     call formats. A host without the plugin's headers can parse it, list what the plugin does
  *     and render help, without linking anything.
@@ -31,11 +42,19 @@ extern "C"
 {
 #endif
 
+    struct distimgui_imgui_abi;
+
 #define DISTIMGUI_PLUGIN_EXPORT_VERSION 1u
 #define DISTIMGUI_PLUGIN_EXPORT_SYMBOL "distimgui_plugin_export_v1"
 
 /* isolation field */
 #define DISTIMGUI_PLUGIN_ISOLATION_C_ABI 1u
+/* Trusted Dear ImGui plugin: compiles exact host imgui.h/imgui_internal.h copies, calls the host
+ * through the generated function table and must pass the layout/imconfig/compiler-family ABI
+ * check on load (host/distimgui_imgui_abi.h, ADR 0023). */
+#define DISTIMGUI_PLUGIN_ISOLATION_TRUSTED_IMGUI 2u
+
+#define DISTIMGUI_PLUGIN_FLAG_TRUSTED 1u
 
 /* init() result codes */
 #define DISTIMGUI_PLUGIN_OK 0
@@ -62,6 +81,24 @@ extern "C"
         void (*frame)(void* state);
         /* Static JSON document, valid for the lifetime of the module; never null. */
         const char* (*manifest_json)(void);
+
+        /* ------------------------------------------------------------------ appended fields
+         * Fields below were added after the v1 descriptor. Older plugins have a smaller
+         * struct_size and their missing fields are treated as null. */
+        uint32_t flags; /* DISTIMGUI_PLUGIN_FLAG_* */
+        uint32_t reserved;
+        /* Trusted plugin only: returns the plugin's compiled ABI probe (distimgui_imgui_abi.h).
+         * The loader compares it with the host before init(). */
+        const struct distimgui_imgui_abi* (*imgui_abi)(void);
+        /* Lifecycle hooks (optional, may be null): after a successful init(), before shutdown(),
+         * around the host frame (begin_frame before frame, end_frame after frame). */
+        void (*after_load)(void* state);
+        void (*before_unload)(void* state);
+        void (*begin_frame)(void* state);
+        void (*end_frame)(void* state);
+        /* Trusted plugins: called after the host recreated its ImGui context. The plugin keeps its
+         * state and rebinds its private GImGui to the new context through `host`. */
+        int32_t (*recover)(void* state, const distimgui_host_services* host, void* new_context, const char** out_reason);
     } distimgui_plugin_export;
 
 #ifdef __cplusplus

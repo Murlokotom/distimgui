@@ -4,6 +4,7 @@
 #include "imgui_internal.h"
 
 #include "dist/distimgui_renderer_null.h"
+#include "dist/distimgui_texture.h"
 #include "host/distimgui_host.h"
 #include "host/distimgui_host_services.h"
 #include "host/distimgui_ui_tunnel.h"
@@ -60,10 +61,16 @@ int main()
     CHECK(distimgui_renderer_caps(&caps) == 0, "null renderer caps");
     distimgui_host_services_set_render_caps(&caps);
     const distimgui_host_services* services = distimgui_host_services_instance();
-    CHECK(services->version == 6u, "services version 6");
+    CHECK(services->version == 7u, "services version 7");
     CHECK(services->ui != nullptr && services->ui->struct_size == sizeof(distimgui_ui_tunnel) && services->ui->version == DISTIMGUI_UI_TUNNEL_VERSION,
-          "UI tunnel v5 attached");
+          "UI tunnel v6 attached");
     CHECK(services->plugin_open != nullptr && services->plugin_call != nullptr && services->plugin_describe != nullptr, "v6 module host present");
+    CHECK(services->imgui_context == static_cast<void*>(ImGui::GetCurrentContext()), "v7 exposes the one ImGui context");
+    CHECK(services->imgui_function_table != nullptr && services->imgui_abi != nullptr && services->imgui_bind_context != nullptr,
+          "v7 trusted ImGui table, ABI and bind function present");
+    CHECK(services->imgui_bind_context(services->user, services->imgui_context) == 0, "bind accepts the host context");
+    int foreign_context = 0;
+    CHECK(services->imgui_bind_context(services->user, &foreign_context) != 0, "bind rejects a foreign context");
     CHECK(services->io_get_state != nullptr && services->draw_mesh != nullptr && services->io_get_clipboard != nullptr &&
               services->io_set_clipboard != nullptr,
           "version 4 entries are present");
@@ -103,6 +110,37 @@ int main()
     CHECK(clip_length == 14u && std::strcmp(clip, "clipboard text") == 0, "clipboard get");
     CHECK(std::strcmp(ImGui::GetClipboardText(), "clipboard text") == 0, "host clipboard updated");
     CHECK(services->io_get_clipboard(services->user, nullptr, 0) == 14u, "clipboard length query");
+
+    // Driver-independent texture formats and CPU conversion.
+    CHECK((caps.pixel_formats & DISTIMGUI_TEXTURE_ALL_FORMATS) == DISTIMGUI_TEXTURE_ALL_FORMATS, "null renderer advertises every texture format");
+    {
+        // 2x1 RGBA8 -> BGRA8, RGB8, GRAY8, RGBA32F, RGBA16 and back.
+        const unsigned char rgba[8] = {10, 20, 30, 255, 200, 100, 50, 128};
+        unsigned char bgra[8] = {};
+        unsigned char rgb[6] = {};
+        unsigned char gray[2] = {};
+        float rgba_f[8] = {};
+        unsigned short rgba_16[8] = {};
+        unsigned char back[8] = {};
+        CHECK(distimgui_texture_convert(rgba, 2u, 1u, DISTIMGUI_TEXTURE_RGBA8, bgra, sizeof(bgra), DISTIMGUI_TEXTURE_BGRA8) == 0,
+              "convert RGBA8 to BGRA8");
+        CHECK(bgra[0] == 30u && bgra[1] == 20u && bgra[2] == 10u && bgra[3] == 255u, "BGRA8 channel order");
+        CHECK(distimgui_texture_convert(rgba, 2u, 1u, DISTIMGUI_TEXTURE_RGBA8, rgb, sizeof(rgb), DISTIMGUI_TEXTURE_RGB8) == 0,
+              "convert RGBA8 to RGB8");
+        CHECK(rgb[3] == 200u && rgb[4] == 100u && rgb[5] == 50u, "RGB8 drops alpha");
+        CHECK(distimgui_texture_convert(rgba, 2u, 1u, DISTIMGUI_TEXTURE_RGBA8, gray, sizeof(gray), DISTIMGUI_TEXTURE_GRAY8) == 0,
+              "convert RGBA8 to GRAY8");
+        CHECK(distimgui_texture_convert(rgba, 2u, 1u, DISTIMGUI_TEXTURE_RGBA8, rgba_f, sizeof(rgba_f), DISTIMGUI_TEXTURE_RGBA32F) == 0,
+              "convert RGBA8 to RGBA32F");
+        CHECK(distimgui_texture_convert(rgba_f, 2u, 1u, DISTIMGUI_TEXTURE_RGBA32F, rgba_16, sizeof(rgba_16), DISTIMGUI_TEXTURE_RGBA16) == 0,
+              "convert RGBA32F to RGBA16");
+        CHECK(distimgui_texture_convert(rgba_16, 2u, 1u, DISTIMGUI_TEXTURE_RGBA16, back, sizeof(back), DISTIMGUI_TEXTURE_RGBA8) == 0,
+              "convert RGBA16 back to RGBA8");
+        CHECK(back[0] == rgba[0] && back[1] == rgba[1] && back[2] == rgba[2] && back[3] == rgba[3], "round trip preserves RGBA8 pixels");
+        CHECK(distimgui_texture_convert(rgba, 2u, 1u, 0x80000000u, back, sizeof(back), DISTIMGUI_TEXTURE_RGBA8) == 2, "unknown format is rejected");
+        CHECK(distimgui_texture_convert(rgba, 2u, 1u, DISTIMGUI_TEXTURE_RGBA8, back, 4u, DISTIMGUI_TEXTURE_RGBA8) == 3,
+              "small destination is rejected");
+    }
 
     // Mesh drawing: a 2x2 texture and a quad appended to the host's draw list.
     const unsigned char pixels[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255};

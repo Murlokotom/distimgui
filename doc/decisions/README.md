@@ -20,3 +20,5 @@ history.
 | [0020](0020-plugin-modes-and-backends.md) | Backend/font plugins and three-mode widget plugins |
 | [0021](0021-display-helpers-runner-screenshots.md) | Display helpers, Runner class and screenshots |
 | [0022](0022-plugin-tunnel-shim-layout-parity.md) | Plugin tunnel shim mirrors host ImGui layout state |
+| [0023](0023-trusted-imgui-plugins.md) | Trusted Dear ImGui plugins: generated function table, ABI probe, recovery |
+| [0024](0024-driver-independent-textures.md) | Driver-independent texture API and Runner texture helpers |

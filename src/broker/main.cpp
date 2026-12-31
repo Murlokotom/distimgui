@@ -652,6 +652,10 @@ const distimgui_host_services g_services = {
     nullptr,
     nullptr,
     nullptr,
+    nullptr, /* imgui_context */
+    nullptr, /* imgui_function_table */
+    nullptr, /* imgui_abi */
+    nullptr, /* imgui_bind_context */
 };
 
 /* Rebuild the C frame mirror from the serialized frame block and present it. */

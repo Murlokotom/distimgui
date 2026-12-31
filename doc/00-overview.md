@@ -23,9 +23,11 @@ for windows, runtime switching, plugin loading and screenshots.
   plugins (the atlas stays in core); without it fonts are built into the runtime or are separate
   font DLLs in `SEPARATED_SHARED`. Both rasterizers can register themselves and be selected at
   runtime by name.
-- **Isolated plugins**: `IPLUGIN_SUPPORT=ON` provides the C ABI loader, host services v6, widget
-  tunnel, UI tunnel v6, broker client/executable (Windows) and tunnel table generator. Isolated
-  widgets run with their own heap/CRT and can be built by a different compiler.
+- **Isolated plugins**: `IPLUGIN_SUPPORT=ON` provides the C ABI loader, host services v7, trusted
+  Dear ImGui plugin class (real headers, generated function table, ABI probe and recovery),
+  driver-independent texture formats/Runner helpers, widget tunnel, UI tunnel v6, broker
+  client/executable (Windows) and tunnel table generator. Isolated widgets run with their own
+  heap/CRT and can be built by a different compiler.
 - **Widget plugin repositories**: each builds `STATIC` archives, `SHARED` DLLs linked to the host
   runtime, or `IPLUGIN` isolated DLLs from one shared public header selected by mode macros.
 - **Runner and display helpers**: `distimgui::Runner` (`include/sdk/distimgui_runner.hpp`) creates

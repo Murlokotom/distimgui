@@ -38,7 +38,13 @@ Each plugin repository builds a common test source in every enabled mode:
 
 - `*_smoke_static`, `*_smoke_shared`, `*_smoke_iplugin` (plus broker tests for plugins that support
   brokered execution, IPLUGIN only, Windows);
-- `*_no_host_imports` for the IPLUGIN DLL only;
+- `host_services_v5` / `trusted_plugin` — host services v7 (texture formats/CPU conversion, UI
+  tunnel v6), trusted-plugin ABI rejection and GCC-host/Clang-plugin compatibility, lifecycle
+  hooks, boundary exception, context recreation, remaining-plugin rebind with preserved state,
+  recovery callback and mandatory `plugin disabled after error` status, plus Runner texture
+  methods on the null backend; `trusted_plugin_no_host_imports` checks the generated forwarders
+  import no host/ImGui symbol;
+- `*_no_host_imports` for isolated/trusted IPLUGIN DLLs only;
 - `*_mode_parity`: runs every built mode and compares a functional signature; a plugin with
   layout-sensitive upstream code can additionally compare an exact geometry hash so its UI-tunnel
   shim layout (SameLine/Bullet/NewLine state) must match direct Dear ImGui.

@@ -1,9 +1,12 @@
 ﻿#include "imgui.h"
 #include "imgui_internal.h"
 
+#include "dist/distimgui_texture.h"
 #include "host/distimgui_draw_data.h"
 #include "host/distimgui_host.h"
 #include "host/distimgui_host_services.h"
+#include "host/distimgui_imgui_abi.h"
+#include "host/distimgui_imgui_function_table.h"
 #include "host/distimgui_ui_tunnel.h"
 #include "loader/distimgui_loader.h"
 #include "tunnel/distimgui_tunnel.h"
@@ -11,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 /**
@@ -29,12 +33,23 @@ distimgui_render_caps g_caps = {};
 
 std::vector<ImTextureData*> g_pending_destroy;
 
+/* Source pixel format of every live host texture. Dear ImGui and every renderer backend consume
+ * RGBA8, so texture_create/update convert the caller's pixels and keep the original format here
+ * for later updates. */
+struct HostTextureMeta
+{
+    uint32_t format = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
+};
+std::unordered_map<ImTextureData*, HostTextureMeta> g_texture_meta;
+
 void ResetCaps()
 {
     g_caps = distimgui_render_caps();
     g_caps.struct_size = sizeof(g_caps);
     std::snprintf(g_caps.backend, sizeof(g_caps.backend), "%s", "unknown");
-    g_caps.pixel_formats = DISTIMGUI_TEXTURE_RGBA32 | DISTIMGUI_TEXTURE_ALPHA8;
+    g_caps.pixel_formats = DISTIMGUI_TEXTURE_ALL_FORMATS;
     g_caps.max_texture_size = 16384u;
     g_caps.native_texture_kind = DISTIMGUI_NATIVE_TEXTURE_NONE;
     g_caps.flags = 0u;
@@ -55,20 +70,7 @@ ImTextureData* TextureFromId(distimgui_texture_id id)
 
 int BytesPerPixel(uint32_t format)
 {
-    if (format == DISTIMGUI_TEXTURE_RGBA32)
-    {
-        return 4;
-    }
-    if (format == DISTIMGUI_TEXTURE_ALPHA8)
-    {
-        return 1;
-    }
-    return 0;
-}
-
-ImTextureFormat ImFormat(uint32_t format)
-{
-    return format == DISTIMGUI_TEXTURE_ALPHA8 ? ImTextureFormat_Alpha8 : ImTextureFormat_RGBA32;
+    return static_cast<int>(distimgui_texture_format_bytes_per_pixel(format));
 }
 
 bool HasWindow()
@@ -361,8 +363,21 @@ int32_t HostTextureCreate(void* /*user*/, const distimgui_texture_desc* desc, di
     }
 
     ImTextureData* tex = IM_NEW(ImTextureData)();
-    tex->Create(ImFormat(desc->format), static_cast<int>(desc->width), static_cast<int>(desc->height));
-    std::memcpy(tex->GetPixels(), desc->pixels, static_cast<size_t>(expected));
+    // All formats are converted to RGBA8: ImGui 1.93 backends assert RGBA32 for user textures.
+    tex->Create(ImTextureFormat_RGBA32, static_cast<int>(desc->width), static_cast<int>(desc->height));
+    const uint32_t rgba_size = static_cast<uint32_t>(tex->GetSizeInBytes());
+    const int converted =
+        distimgui_texture_convert(desc->pixels, desc->width, desc->height, desc->format, tex->GetPixels(), rgba_size, DISTIMGUI_TEXTURE_RGBA32);
+    if (converted != 0)
+    {
+        IM_DELETE(tex);
+        return 2;
+    }
+    HostTextureMeta meta;
+    meta.format = desc->format;
+    meta.width = desc->width;
+    meta.height = desc->height;
+    g_texture_meta[tex] = meta;
     tex->SetStatus(ImTextureStatus_WantCreate);
     ImGui::RegisterUserTexture(tex);
     *out_id = static_cast<distimgui_texture_id>(reinterpret_cast<uintptr_t>(tex));
@@ -376,8 +391,14 @@ int32_t HostTextureUpdate(void* /*user*/, distimgui_texture_id texture, const vo
     {
         return 1;
     }
-    const uint32_t expected = static_cast<uint32_t>(tex->GetSizeInBytes());
-    if (pixels_size != expected)
+    const auto found = g_texture_meta.find(tex);
+    if (found == g_texture_meta.end())
+    {
+        return 4;
+    }
+    const HostTextureMeta& meta = found->second;
+    const uint64_t expected = static_cast<uint64_t>(meta.width) * meta.height * static_cast<uint64_t>(BytesPerPixel(meta.format));
+    if (static_cast<uint64_t>(pixels_size) != expected)
     {
         return 2;
     }
@@ -385,7 +406,12 @@ int32_t HostTextureUpdate(void* /*user*/, distimgui_texture_id texture, const vo
     {
         return 3;
     }
-    std::memcpy(tex->GetPixels(), pixels, pixels_size);
+    const int converted = distimgui_texture_convert(
+        pixels, meta.width, meta.height, meta.format, tex->GetPixels(), static_cast<uint32_t>(tex->GetSizeInBytes()), DISTIMGUI_TEXTURE_RGBA32);
+    if (converted != 0)
+    {
+        return 4;
+    }
     if (tex->Status != ImTextureStatus_WantCreate)
     {
         ImTextureDataQueueUpload(tex, 0, 0, tex->Width, tex->Height);
@@ -426,6 +452,7 @@ void ReleasePendingTextures()
             {
                 ImGui::UnregisterUserTexture(tex);
             }
+            g_texture_meta.erase(tex);
             IM_DELETE(tex);
             g_pending_destroy.erase(g_pending_destroy.begin() + static_cast<std::ptrdiff_t>(index));
             continue;
@@ -1013,7 +1040,19 @@ int32_t HostPluginDescribe(void* /*user*/, void* plugin, const char* module, con
     return distimgui_tunnel_describe(module, function, out);
 }
 
-const distimgui_host_services g_services = {
+/* ------------------------------------------------------------------ services version 7 */
+
+int32_t HostImguiBindContext(void* /*user*/, void* context)
+{
+    ImGuiContext* current = ImGui::GetCurrentContext();
+    if (context == nullptr || current == nullptr || context != static_cast<void*>(current))
+    {
+        return 1;
+    }
+    return 0;
+}
+
+distimgui_host_services g_services = {
     sizeof(distimgui_host_services),
     DISTIMGUI_HOST_SERVICES_VERSION,
     nullptr, /* user */
@@ -1065,12 +1104,21 @@ const distimgui_host_services g_services = {
     &HostPluginManifest,
     &HostPluginCall,
     &HostPluginDescribe,
+    nullptr, /* imgui_context, updated in distimgui_host_services_instance() */
+    nullptr, /* imgui_function_table, updated in distimgui_host_services_instance() */
+    nullptr, /* imgui_abi, updated in distimgui_host_services_instance() */
+    &HostImguiBindContext,
 };
 }  // namespace
 
 extern "C" const distimgui_host_services* distimgui_host_services_instance(void)
 {
     EnsureInit();
+    // The ImGui context is created by the application after process start and may be recreated
+    // after a trusted plugin boundary error, so these three fields are sampled on every call.
+    g_services.imgui_context = static_cast<void*>(ImGui::GetCurrentContext());
+    g_services.imgui_function_table = distimgui_host_imgui_function_table();
+    g_services.imgui_abi = distimgui_imgui_abi_descriptor();
     return &g_services;
 }
 
@@ -1118,8 +1166,10 @@ extern "C" void distimgui_host_services_reset(void)
         {
             ImGui::UnregisterUserTexture(tex);
         }
+        g_texture_meta.erase(tex);
         IM_DELETE(tex);
     }
     g_pending_destroy.clear();
+    g_texture_meta.clear();
     ResetCaps();
 }

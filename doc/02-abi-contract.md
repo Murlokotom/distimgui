@@ -36,6 +36,15 @@ plugins against the same package.
 - `STATIC` and `SHARED` plugins share the host's Dear ImGui objects: they must be built with the
   same compiler ID/version, CRT and ABI, and `SHARED` requires a shared host runtime
   (`SINGLE_SHARED` or `SEPARATED_SHARED`). The plugin CMake packages validate this at configure time.
-- `IPLUGIN` plugins use only the C ABI, host services (v6 extends the v5 table append-only) and UI tunnel v6 (v6 extends v5 append-only); they work with every host
+- `IPLUGIN` plugins use the C ABI, host services (v7 extends v6/v5 append-only) and UI tunnel v6; they work with every host
   packing mode when `IPLUGIN_SUPPORT=ON`, and may be built by a different compiler.
-- Host services version is 6; UI tunnel version is 6 (each extends the previous version append-only).
+- Trusted Dear ImGui `IPLUGIN`s (`DISTIMGUI_PLUGIN_ISOLATION_TRUSTED_IMGUI`, ADR 0023) compile the
+  host's exact `imgui.h`/`imgui_internal.h` copies and call the host through the generated
+  function table instead of the UI tunnel. On load the loader compares their ABI probe (Dear ImGui
+  version, structure sizes, field offsets, layout hash, imconfig hash, pointer size) and accepts
+  only GCC/Clang compiler families (GCC and Clang interoperate). Host services v7 passes the one
+  `ImGuiContext*`, the function table and a context-binding check; old C-ABI v1 descriptors and
+  older service ranges remain loadable through append-only `struct_size` fields.
+- Host services version is 7; UI tunnel version is 6 (each extends the previous version append-only).
+- Rendering modules and trusted plugins consume only the runtime; texture helpers convert all
+  advertised `DISTIMGUI_TEXTURE_*` formats to RGBA32 in the host (ADR 0024).

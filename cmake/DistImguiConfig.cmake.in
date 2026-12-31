@@ -59,6 +59,10 @@ set(DistImgui_CXX_COMPILER_VERSION "@DISTIMGUI_PACKAGE_CXX_COMPILER_VERSION@")
 set(DistImgui_BACKENDS "@DISTIMGUI_PACKAGE_BACKENDS@")
 set(DistImgui_PREFIX "${PACKAGE_PREFIX_DIR}")
 set(DistImgui_INCLUDE_DIR "${PACKAGE_PREFIX_DIR}/include")
+# Trusted Dear ImGui plugins compile these generated sources (and include/host/*.hpp) into the
+# plugin; they are pre-generated for the installed Dear ImGui headers/imconfig.
+set(DistImgui_TRUSTED_IMGUI_FORWARDERS "${PACKAGE_PREFIX_DIR}/share/distimgui/trusted/distimgui_imgui_plugin_forwarders.cpp")
+set(DistImgui_TRUSTED_IMGUI_ABI_PROBE "${PACKAGE_PREFIX_DIR}/share/distimgui/trusted/distimgui_imgui_abi_probe.cpp")
 
 if(WIN32 AND EXISTS "${PACKAGE_PREFIX_DIR}/bin/distimgui_broker.exe")
     set(DistImgui_BROKER_EXE "${PACKAGE_PREFIX_DIR}/bin/distimgui_broker.exe")

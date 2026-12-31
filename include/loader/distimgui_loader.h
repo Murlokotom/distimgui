@@ -90,6 +90,10 @@ extern "C"
         uint32_t services_max;
         uint32_t state; /* 0 = opened, 1 = initialised, 2 = refused (unsupported or error) */
         const char* last_reason;
+        /* Appended fields: trusted plugin marker and recovery status. */
+        uint32_t trusted;
+        uint32_t disabled_after_error;
+        const char* status_text; /* "plugin disabled after error: ..." or "" */
     } distimgui_plugin_info;
 
     /* Opens an isolated plugin: loads the library, reads distimgui_plugin_export_v1 and checks that
@@ -108,6 +112,16 @@ extern "C"
     int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin, const distimgui_host_services* host, const char** reason);
     /* Calls the optional per-frame callback of an initialised plugin. */
     void distimgui_loader_plugin_frame(distimgui_plugin_handle* plugin);
+    /* Lifecycle hooks (trusted plugins and any plugin that exports them). Each returns 0 on
+     * success and non-zero after catching an exception at the plugin boundary; the plugin is then
+     * marked disabled_after_error and the application performs recovery. */
+    int32_t distimgui_loader_plugin_begin_frame(distimgui_plugin_handle* plugin);
+    int32_t distimgui_loader_plugin_frame_checked(distimgui_plugin_handle* plugin);
+    int32_t distimgui_loader_plugin_end_frame(distimgui_plugin_handle* plugin);
+    /* Rebinds an initialised trusted plugin to the host's recreated ImGui context without
+     * recreating its state. */
+    int32_t
+    distimgui_loader_plugin_recover(distimgui_plugin_handle* plugin, const distimgui_host_services* host, void* new_context, const char** reason);
     void distimgui_loader_plugin_shutdown(distimgui_plugin_handle* plugin);
 
     /* ------------------------------------------------------------------ isolated renderer plugins */

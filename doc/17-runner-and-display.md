@@ -126,6 +126,7 @@ int main() {
 | `ini_filename` | ImGui ini path; empty disables ini |
 | `setup_fonts` | Optional callback after context/rasterizer/default font, for adding fonts |
 | `show_gui` | Per-frame UI callback (called between `ImGui::NewFrame()` and `ImGui::Render()`) |
+| `plugin_recovery` | Optional callback invoked after a plugin boundary error was recovered; receives path, module id and the `"plugin disabled after error: ..."` status |
 
 ### 3.1 Lifecycle API
 
@@ -138,6 +139,12 @@ int main() {
 | `Stop()` | Request exit from `Run()` |
 | `IsFullscreen()` / `RequestFullscreen(bool)` / `ToggleFullscreen()` | Fullscreen/windowed switching (queued; applied after the current frame; restores windowed position/size on exit) |
 | `Shutdown()` | Unload plugins, destroy display, reset host services and ImGui context. Called by destructor. |
+| `CreateTexture(pixels, w, h, format, &error)` | Driver-independent texture creation from any `DISTIMGUI_TEXTURE_*` format; returns opaque `distimgui_texture_id` (0 on error) |
+| `UpdateTexture(id, pixels, bytes, &error)` | Replaces all pixels using the format passed at creation |
+| `DestroyTexture(id)` | Releases a texture through the host texture pipeline |
+| `DrawImage(id, x0, y0, x1, y1, u0, v0, u1, v1, tint)` | Draws a host texture in the current window draw list |
+| `DisabledPluginCount/Path/Status()` | Disabled plugins and the mandatory `"plugin disabled after error: ..."` status after recovery |
+| `FrameCorrupted()` | True when a plugin boundary error aborted the current frame; `EndFrame()` performs recovery |
 
 ### 3.2 Runtime switching
 
@@ -183,12 +190,34 @@ const char* manifest = runner.PluginManifest(path);
 runner.UnloadPlugin(path);
 ```
 
-`LoadPlugin` opens the isolated plugin through `dist_imgui_loader`, initializes it with
+`LoadPlugin` opens the isolated/trusted plugin through `dist_imgui_loader`, initializes it with
 `distimgui_host_services_instance()` and keeps the handle. `UnloadPlugin` calls loader shutdown
-(which unregisters the plugin's widget-tunnel tables) and closes the DLL. `UnloadAllPlugins()`
-is called by `Shutdown()`.
+(which invokes `before_unload`, `shutdown`, and unregisters widget-tunnel tables) and closes the
+DLL. `UnloadAllPlugins()` is called by `Shutdown()`. Per frame `Runner` invokes trusted plugin
+hooks in order: `begin_frame`, `frame`, `end_frame`. A boundary exception aborts the frame
+(`FrameCorrupted()`); `EndFrame()` unloads the failing plugin, recreates the display and ImGui
+context, calls `recover()` on the remaining plugins (their state is preserved and their private
+`GImGui` is rebound without reloading), invokes `plugin_recovery`, and draws a "Plugin status"
+window containing the mandatory `plugin disabled after error: <module>: <reason>` text.
 
-### 3.4 Screenshots
+### 3.4 Textures
+
+All six drivers expose the same texture contract (`dist/distimgui_render_caps.h`,
+`dist/distimgui_texture.h`, ADR 0024). Formats: RGBA8/RGBA32, Alpha8, BGRA8, RGB8, BGR8, GRAY8,
+RGBA32F, RGB32F, GRAY32F, RGBA16, GRAY16. The host converts to RGBA32 and updates Dear ImGui's
+`ImTextureData`, so Vulkan uploads are deferred through the frame texture pipeline. Unknown
+formats return an error; `distimgui_texture_convert()` performs CPU conversion separately.
+
+```cpp
+unsigned char bgra[] = { /* width*height*4 */ };
+std::string error;
+distimgui_texture_id texture = runner.CreateTexture(bgra, width, height, DISTIMGUI_TEXTURE_BGRA8, &error);
+runner.DrawImage(texture, x, y, x + w, y + h);
+runner.UpdateTexture(texture, new_bgra, sizeof(new_bgra));
+runner.DestroyTexture(texture);
+```
+
+### 3.5 Screenshots
 
 ```cpp
 runner.RequestScreenshot("shot.bmp");  // next present captures and writes BMP

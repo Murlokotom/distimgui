@@ -4,9 +4,11 @@
 // applications never write LoadLibrary/GetProcAddress by hand.
 
 #include "dist/distimgui_module.h"
+#include "host/distimgui_imgui_abi.h"
 #include "loader/distimgui_loader.h"
 #include "tunnel/distimgui_tunnel.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -724,8 +726,192 @@ struct distimgui_plugin_handle
     distimgui_plugin_info info;
     void* state;
     char reason[256];
+    char status[384];
     bool initialised;
+    bool trusted;
+    bool disabled_after_error;
 };
+
+namespace
+{
+const std::size_t kPluginExportV1Size = offsetof(distimgui_plugin_export, manifest_json) + sizeof(void*);
+const std::size_t kPluginExportFlagsSize = offsetof(distimgui_plugin_export, reserved) + sizeof(uint32_t);
+const std::size_t kPluginExportImguiAbiSize = offsetof(distimgui_plugin_export, imgui_abi) + sizeof(void*);
+const std::size_t kPluginExportAfterLoadSize = offsetof(distimgui_plugin_export, after_load) + sizeof(void*);
+const std::size_t kPluginExportBeforeUnloadSize = offsetof(distimgui_plugin_export, before_unload) + sizeof(void*);
+const std::size_t kPluginExportBeginFrameSize = offsetof(distimgui_plugin_export, begin_frame) + sizeof(void*);
+const std::size_t kPluginExportEndFrameSize = offsetof(distimgui_plugin_export, end_frame) + sizeof(void*);
+const std::size_t kPluginExportRecoverSize = offsetof(distimgui_plugin_export, recover) + sizeof(void*);
+
+bool HasExport(const distimgui_plugin_export* table, std::size_t end)
+{
+    return table != nullptr && table->struct_size >= end;
+}
+
+const distimgui_imgui_abi_entry* FindAbiEntry(const distimgui_imgui_abi_entry* entries, uint32_t count, const char* name)
+{
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (entries[i].name != nullptr && std::strcmp(entries[i].name, name) == 0)
+        {
+            return &entries[i];
+        }
+    }
+    return nullptr;
+}
+
+bool CompareAbiEntries(const char* path,
+                       const char* kind,
+                       const distimgui_imgui_abi_entry* host_entries,
+                       uint32_t host_count,
+                       const distimgui_imgui_abi_entry* plugin_entries,
+                       uint32_t plugin_count)
+{
+    if (host_count != plugin_count)
+    {
+        std::snprintf(
+            g_error, sizeof(g_error), "ImGui ABI mismatch in '%s': %s count differs (host %u, plugin %u)", path, kind, host_count, plugin_count);
+        return false;
+    }
+    for (uint32_t i = 0; i < host_count; i++)
+    {
+        const distimgui_imgui_abi_entry& host_entry = host_entries[i];
+        const distimgui_imgui_abi_entry* plugin_entry = FindAbiEntry(plugin_entries, plugin_count, host_entry.name);
+        if (plugin_entry == nullptr || plugin_entry->value != host_entry.value)
+        {
+            std::snprintf(g_error,
+                          sizeof(g_error),
+                          "ImGui ABI mismatch in '%s': %s %s (host %llu, plugin %llu)",
+                          path,
+                          kind,
+                          host_entry.name != nullptr ? host_entry.name : "?",
+                          static_cast<unsigned long long>(host_entry.value),
+                          static_cast<unsigned long long>(plugin_entry != nullptr ? plugin_entry->value : ~0ull));
+            return false;
+        }
+    }
+    return true;
+}
+
+bool VerifyTrustedImguiAbi(const distimgui_imgui_abi* plugin_abi, const char* path)
+{
+    const distimgui_imgui_abi* host_abi = distimgui_imgui_abi_descriptor();
+    if (plugin_abi == nullptr)
+    {
+        SetErrorF("trusted plugin exports no ImGui ABI descriptor: %s", path);
+        return false;
+    }
+    if (plugin_abi->struct_size < sizeof(distimgui_imgui_abi) || plugin_abi->abi_version != DISTIMGUI_IMGUI_ABI_VERSION)
+    {
+        SetErrorF("trusted plugin has an incompatible ImGui ABI descriptor version: %s", path);
+        return false;
+    }
+    if (plugin_abi->imgui_version != host_abi->imgui_version)
+    {
+        std::snprintf(g_error,
+                      sizeof(g_error),
+                      "ImGui version mismatch in trusted plugin '%s' (host %u, plugin %u)",
+                      path,
+                      host_abi->imgui_version,
+                      plugin_abi->imgui_version);
+        return false;
+    }
+    if (plugin_abi->pointer_size != host_abi->pointer_size)
+    {
+        std::snprintf(g_error,
+                      sizeof(g_error),
+                      "pointer size mismatch in trusted plugin '%s' (host %u, plugin %u)",
+                      path,
+                      host_abi->pointer_size,
+                      plugin_abi->pointer_size);
+        return false;
+    }
+    const bool host_ok = host_abi->compiler_family == DISTIMGUI_IMGUI_COMPILER_GCC || host_abi->compiler_family == DISTIMGUI_IMGUI_COMPILER_CLANG;
+    const bool plugin_ok =
+        plugin_abi->compiler_family == DISTIMGUI_IMGUI_COMPILER_GCC || plugin_abi->compiler_family == DISTIMGUI_IMGUI_COMPILER_CLANG;
+    if (!host_ok || !plugin_ok)
+    {
+        std::snprintf(g_error,
+                      sizeof(g_error),
+                      "unsupported compiler family in trusted plugin '%s' (host %u, plugin %u; GCC and Clang are compatible)",
+                      path,
+                      host_abi->compiler_family,
+                      plugin_abi->compiler_family);
+        return false;
+    }
+    if (!CompareAbiEntries(path, "size", host_abi->sizes, host_abi->size_count, plugin_abi->sizes, plugin_abi->size_count))
+    {
+        return false;
+    }
+    if (!CompareAbiEntries(path, "offset", host_abi->offsets, host_abi->offset_count, plugin_abi->offsets, plugin_abi->offset_count))
+    {
+        return false;
+    }
+    if (plugin_abi->layout_hash != host_abi->layout_hash)
+    {
+        SetErrorF("ImGui layout hash mismatch in trusted plugin: %s", path);
+        return false;
+    }
+    if (plugin_abi->imconfig_hash != host_abi->imconfig_hash)
+    {
+        SetErrorF("ImGui imconfig mismatch in trusted plugin: %s", path);
+        return false;
+    }
+    return true;
+}
+
+void SetPluginStatus(distimgui_plugin_handle* plugin)
+{
+    if (plugin->disabled_after_error)
+    {
+        std::snprintf(plugin->status,
+                      sizeof(plugin->status),
+                      "plugin disabled after error: %s: %s",
+                      plugin->info.module_id != nullptr ? plugin->info.module_id : "unknown",
+                      plugin->reason[0] != '\0' ? plugin->reason : "plugin boundary error");
+        plugin->info.status_text = plugin->status;
+    }
+    else
+    {
+        plugin->status[0] = '\0';
+        plugin->info.status_text = plugin->status;
+    }
+}
+
+void MarkPluginError(distimgui_plugin_handle* plugin, const char* message)
+{
+    if (plugin == nullptr)
+    {
+        return;
+    }
+    plugin->disabled_after_error = true;
+    plugin->info.disabled_after_error = 1;
+    std::snprintf(plugin->reason, sizeof(plugin->reason), "%s", message != nullptr ? message : "plugin boundary error");
+    plugin->info.last_reason = plugin->reason;
+    SetPluginStatus(plugin);
+}
+
+int32_t CallExportVoid(distimgui_plugin_handle* plugin, void (*fn)(void*), const char* hook)
+{
+    if (plugin == nullptr || !plugin->initialised || fn == nullptr)
+    {
+        return 0;
+    }
+    try
+    {
+        fn(plugin->state);
+        return 0;
+    }
+    catch (...)
+    {
+        char message[256];
+        std::snprintf(message, sizeof(message), "exception in plugin %s hook", hook);
+        MarkPluginError(plugin, message);
+        return 1;
+    }
+}
+
+}  // namespace
 
 extern "C" distimgui_plugin_handle* distimgui_loader_plugin_open(const char* path)
 {
@@ -749,12 +935,30 @@ extern "C" distimgui_plugin_handle* distimgui_loader_plugin_open(const char* pat
         CloseNative(library);
         return nullptr;
     }
-    if (export_table->struct_size < sizeof(distimgui_plugin_export) || export_table->isolation != DISTIMGUI_PLUGIN_ISOLATION_C_ABI ||
+    if (export_table->struct_size < kPluginExportV1Size ||
+        (export_table->isolation != DISTIMGUI_PLUGIN_ISOLATION_C_ABI && export_table->isolation != DISTIMGUI_PLUGIN_ISOLATION_TRUSTED_IMGUI) ||
         export_table->init == nullptr || export_table->shutdown == nullptr || export_table->module_id == nullptr)
     {
-        SetErrorF("plugin descriptor is not an isolated C-ABI plugin: %s", path);
+        SetErrorF("plugin descriptor is not an isolated plugin: %s", path);
         CloseNative(library);
         return nullptr;
+    }
+    const bool trusted = export_table->isolation == DISTIMGUI_PLUGIN_ISOLATION_TRUSTED_IMGUI;
+    if (trusted)
+    {
+        if (!HasExport(export_table, kPluginExportRecoverSize) || !HasExport(export_table, kPluginExportImguiAbiSize) ||
+            !HasExport(export_table, kPluginExportFlagsSize) || export_table->imgui_abi == nullptr || export_table->recover == nullptr ||
+            (export_table->flags & DISTIMGUI_PLUGIN_FLAG_TRUSTED) == 0u)
+        {
+            SetErrorF("trusted plugin descriptor is missing the trusted flag, ImGui ABI probe or recovery hook: %s", path);
+            CloseNative(library);
+            return nullptr;
+        }
+        if (!VerifyTrustedImguiAbi(export_table->imgui_abi(), path))
+        {
+            CloseNative(library);
+            return nullptr;
+        }
     }
     if (DISTIMGUI_HOST_SERVICES_VERSION < export_table->services_min || export_table->services_max < export_table->services_min)
     {
@@ -774,7 +978,10 @@ extern "C" distimgui_plugin_handle* distimgui_loader_plugin_open(const char* pat
     plugin->export_table = export_table;
     plugin->state = nullptr;
     plugin->initialised = false;
+    plugin->trusted = trusted;
+    plugin->disabled_after_error = false;
     plugin->reason[0] = '\0';
+    plugin->status[0] = '\0';
 
     distimgui_plugin_info& info = plugin->info;
     info.struct_size = sizeof(info);
@@ -787,6 +994,9 @@ extern "C" distimgui_plugin_handle* distimgui_loader_plugin_open(const char* pat
     info.services_max = export_table->services_max;
     info.state = 0;
     info.last_reason = "";
+    info.trusted = trusted ? 1u : 0u;
+    info.disabled_after_error = 0;
+    info.status_text = plugin->status;
     return plugin;
 }
 
@@ -854,7 +1064,23 @@ extern "C" int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin,
     }
 
     const char* plugin_reason = nullptr;
-    const int32_t code = plugin->export_table->init(host, &plugin->state, &plugin_reason);
+    int32_t code = DISTIMGUI_PLUGIN_ERROR;
+    try
+    {
+        code = plugin->export_table->init(host, &plugin->state, &plugin_reason);
+    }
+    catch (...)
+    {
+        plugin->state = nullptr;
+        plugin->info.state = 2;
+        std::snprintf(plugin->reason, sizeof(plugin->reason), "exception in plugin init");
+        plugin->info.last_reason = plugin->reason;
+        if (reason != nullptr)
+        {
+            *reason = plugin->reason;
+        }
+        return DISTIMGUI_PLUGIN_ERROR;
+    }
     if (code != DISTIMGUI_PLUGIN_OK)
     {
         plugin->state = nullptr;
@@ -871,6 +1097,30 @@ extern "C" int32_t distimgui_loader_plugin_init(distimgui_plugin_handle* plugin,
     plugin->initialised = true;
     plugin->info.state = 1;
     plugin->info.last_reason = "";
+    if (HasExport(plugin->export_table, kPluginExportAfterLoadSize) && plugin->export_table->after_load != nullptr)
+    {
+        if (CallExportVoid(plugin, plugin->export_table->after_load, "after_load") != 0)
+        {
+            plugin->info.state = 2;
+            plugin->disabled_after_error = false;
+            plugin->info.disabled_after_error = 0;
+            if (reason != nullptr)
+            {
+                *reason = plugin->reason;
+            }
+            // Roll back a plugin whose after_load hook failed.
+            try
+            {
+                plugin->export_table->shutdown(plugin->state);
+            }
+            catch (...)
+            {
+            }
+            plugin->state = nullptr;
+            plugin->initialised = false;
+            return DISTIMGUI_PLUGIN_ERROR;
+        }
+    }
     return DISTIMGUI_PLUGIN_OK;
 }
 
@@ -878,8 +1128,104 @@ extern "C" void distimgui_loader_plugin_frame(distimgui_plugin_handle* plugin)
 {
     if (plugin != nullptr && plugin->initialised && plugin->export_table->frame != nullptr)
     {
-        plugin->export_table->frame(plugin->state);
+        try
+        {
+            plugin->export_table->frame(plugin->state);
+        }
+        catch (...)
+        {
+            MarkPluginError(plugin, "exception in plugin frame callback");
+        }
     }
+}
+
+extern "C" int32_t distimgui_loader_plugin_begin_frame(distimgui_plugin_handle* plugin)
+{
+    if (plugin == nullptr || !plugin->initialised)
+    {
+        return 0;
+    }
+    if (HasExport(plugin->export_table, kPluginExportBeginFrameSize) && plugin->export_table->begin_frame != nullptr)
+    {
+        return CallExportVoid(plugin, plugin->export_table->begin_frame, "begin_frame");
+    }
+    return 0;
+}
+
+extern "C" int32_t distimgui_loader_plugin_frame_checked(distimgui_plugin_handle* plugin)
+{
+    if (plugin == nullptr || !plugin->initialised)
+    {
+        return 0;
+    }
+    if (plugin->export_table->frame != nullptr)
+    {
+        return CallExportVoid(plugin, plugin->export_table->frame, "frame");
+    }
+    return 0;
+}
+
+extern "C" int32_t distimgui_loader_plugin_end_frame(distimgui_plugin_handle* plugin)
+{
+    if (plugin == nullptr || !plugin->initialised)
+    {
+        return 0;
+    }
+    if (HasExport(plugin->export_table, kPluginExportEndFrameSize) && plugin->export_table->end_frame != nullptr)
+    {
+        return CallExportVoid(plugin, plugin->export_table->end_frame, "end_frame");
+    }
+    return 0;
+}
+
+extern "C" int32_t
+distimgui_loader_plugin_recover(distimgui_plugin_handle* plugin, const distimgui_host_services* host, void* new_context, const char** reason)
+{
+    if (reason != nullptr)
+    {
+        *reason = "";
+    }
+    if (plugin == nullptr || !plugin->initialised)
+    {
+        return DISTIMGUI_PLUGIN_ERROR;
+    }
+    if (!HasExport(plugin->export_table, kPluginExportRecoverSize) || plugin->export_table->recover == nullptr)
+    {
+        if (reason != nullptr)
+        {
+            *reason = "plugin exports no recovery hook";
+        }
+        return DISTIMGUI_PLUGIN_UNSUPPORTED;
+    }
+    const char* plugin_reason = nullptr;
+    int32_t code = DISTIMGUI_PLUGIN_ERROR;
+    try
+    {
+        code = plugin->export_table->recover(plugin->state, host, new_context, &plugin_reason);
+    }
+    catch (...)
+    {
+        MarkPluginError(plugin, "exception in plugin recover hook");
+        if (reason != nullptr)
+        {
+            *reason = plugin->reason;
+        }
+        return DISTIMGUI_PLUGIN_ERROR;
+    }
+    if (code != DISTIMGUI_PLUGIN_OK)
+    {
+        MarkPluginError(plugin, plugin_reason != nullptr && plugin_reason[0] != '\0' ? plugin_reason : "plugin recovery failed");
+        if (reason != nullptr)
+        {
+            *reason = plugin->reason;
+        }
+        return code;
+    }
+    plugin->disabled_after_error = false;
+    plugin->info.disabled_after_error = 0;
+    plugin->status[0] = '\0';
+    plugin->info.status_text = plugin->status;
+    return DISTIMGUI_PLUGIN_OK;
 }
 
 extern "C" void distimgui_loader_plugin_shutdown(distimgui_plugin_handle* plugin)
@@ -888,7 +1234,25 @@ extern "C" void distimgui_loader_plugin_shutdown(distimgui_plugin_handle* plugin
     {
         return;
     }
-    plugin->export_table->shutdown(plugin->state);
+    if (HasExport(plugin->export_table, kPluginExportBeforeUnloadSize) && plugin->export_table->before_unload != nullptr)
+    {
+        try
+        {
+            plugin->export_table->before_unload(plugin->state);
+        }
+        catch (...)
+        {
+            MarkPluginError(plugin, "exception in plugin before_unload hook");
+        }
+    }
+    try
+    {
+        plugin->export_table->shutdown(plugin->state);
+    }
+    catch (...)
+    {
+        MarkPluginError(plugin, "exception in plugin shutdown hook");
+    }
     // The plugin's tunnel tables live in the DLL that is about to be unloaded.
     if (plugin->info.module_id != nullptr)
     {

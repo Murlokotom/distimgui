@@ -24,10 +24,10 @@ live in `tests/golden/stb/frames.sha256` and `tests/golden/freetype/frames.sha25
   `tunnel_parity`, `tunnel_custom`.
 - `example_smoke`: starts `example/simple`'s `distimgui_demo` with `DISTIMGUI_DEMO_SMOKE=1` (hidden
   window, 8 frames). It requires a working display backend in the environment. Standalone
-  `example/simple`, `example/hard` and `template` projects, and the workspace-level `usertest`
-  project (Lua script editing/debugging with ColorTextEdit and Lua `IPLUGIN`s), provide `--smoke` /
-  `DISTIMGUI_DEMO_SMOKE=1` hidden runs and install self-contained binaries into
-  `exec/<Debug|Release>/bin`.
+  `example/simple`, `example/hard`, `example/trusted_iplugin` and `template` projects provide
+  `--smoke` / `DISTIMGUI_DEMO_SMOKE=1` hidden runs and install self-contained binaries into
+  `exec/<Debug|Release>/bin`; `example/trusted_iplugin` checks loading and drawing the trusted
+  Dear ImGui demo plugin.
 
 `IPLUGIN_SUPPORT=OFF` skips all isolated-plugin and broker/tunnel tests. On non-Windows platforms
 the broker tests are skipped (the broker transport is Windows only).

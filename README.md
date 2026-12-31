@@ -23,13 +23,13 @@ instead of fixed packaging variants.
 - **Sources**: provide `IMGUI_DIR`, `IMPLOT_DIR`, `IMPLOT3D_DIR`; otherwise the pinned archives are
   downloaded into `CACHE_DIR` (`<build>/_vendor` by default). Dear ImGui 1.93.1 or newer is required.
 - **Examples and template**: `example/simple/` (Runner demo app), `example/hard/` (standard
-  multi-plugin showcase where `usertest.lua` loads all widget plugins through DistImGuiLua) and
-  `template/` (minimal `STATIC`/`SHARED`/`IPLUGIN` plugin project whose widget uses ordinary
-  `ImGui::` calls in all modes; `IPLUGIN` routes them through its tunnel shim). The standalone
-  workspace project `../usertest/` edits and debugs a Lua script through the ColorTextEdit and Lua
-  `IPLUGIN`s. Standalone example and
-  template projects fetch their external projects with `FetchContent` and install a self-contained
-  `exec/<Debug|Release>/bin` directory with runtime dependencies copied on Windows.
+  multi-plugin showcase where `usertest.lua` loads all widget plugins through DistImGuiLua),
+  `example/trusted_iplugin/` (trusted Dear ImGui demo plugin using
+  `DISTIMGUI_PLUGIN_ISOLATION_TRUSTED_IMGUI`) and `template/` (minimal `STATIC`/`SHARED`/`IPLUGIN`
+  plugin project whose widget uses ordinary `ImGui::` calls in all modes; `IPLUGIN` routes them
+  through its tunnel shim). Standalone example and template projects fetch their external
+  projects with `FetchContent` and install a self-contained `exec/<Debug|Release>/bin` directory
+  with runtime dependencies copied on Windows.
 
 The public C contract compiles as C++11; shared and plugin builds use C++17 or newer (default C++20).
 See [doc/05-build-system.md](doc/05-build-system.md) for the complete option reference,

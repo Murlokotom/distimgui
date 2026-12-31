@@ -170,6 +170,9 @@ uses `isolation = DISTIMGUI_PLUGIN_ISOLATION_TRUSTED_IMGUI` and
 
 `tools/gen_trusted_imgui.py` regenerates the table/probe; the host services table is version 7 and
 `distimgui_plugin_info` appends `trusted`, `disabled_after_error` and `status_text`.
+`example/trusted_iplugin/` is a complete trusted plugin example: it builds the trusted demo plugin
+and a `Runner` host, loads the plugin, and draws the standard Dear ImGui demo through the generated
+function table.
 
 ### 2.4 Plugin lifecycle exports
 

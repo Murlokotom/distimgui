@@ -13,7 +13,7 @@
 | `BACKEND_PLUGIN` | `OFF` | Build each selected backend as a non-isolated plugin DLL with registration and runtime selection |
 | `FONT_PLUGIN` | `OFF` | Build `stb_truetype` and `freetype` font façade plugins |
 | `IPLUGIN_SUPPORT` | `ON` | Build isolated-plugin infrastructure: loader, host services, widget tunnel, UI tunnel, broker client and (Windows) `distimgui_broker` |
-| `EXAMPLE` | `ON` | Build the demo executable; requires a usable backend and `imgui_demo.cpp` |
+| `EXAMPLE` | `ON` | Build the demo executables (`example/simple` and, with `IPLUGIN_SUPPORT`, `example/trusted_iplugin`); requires a usable backend and `imgui_demo.cpp` |
 | `IMGUI_DIR` | empty | Directory directly containing `imgui.cpp`, `imgui.h`, ...; empty downloads the pinned version |
 | `IMPLOT_DIR` | empty | Directory directly containing `implot.cpp`, `implot.h`, ... |
 | `IMPLOT3D_DIR` | empty | Directory directly containing `implot3d.cpp`, `implot3d.h`, ... |

@@ -45,6 +45,7 @@ src/
   broker/          broker executable sources (Windows)
 example/simple/    demo application (Runner, backend selection, demo windows)
 example/hard/      standard multi-plugin example (Lua-driven isolated widget plugins)
+example/trusted_iplugin/  trusted Dear ImGui demo plugin example (TRUSTED_IMGUI isolation)
 template/          minimal plugin template with STATIC, SHARED and IPLUGIN modes
 tests/             golden hosts, isolated-plugin, broker, tunnel and registry tests
 tools/

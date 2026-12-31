@@ -6,6 +6,9 @@
 # Test executables and the isolated fixture DLL live in the build root next to the runtime/font/
 # backend/plot libraries, so no per-target POST_BUILD DLL copies are needed (and parallel test
 # builds cannot race on copying the same DLL into one shared tests/ directory).
+# Python is used for test helpers only (allowed by the project CMake rules).
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 function(distimgui_test_copy_dlls target)
@@ -96,6 +99,7 @@ if(IPLUGIN_SUPPORT)
     target_include_directories(trusted_probe_plugin PRIVATE
         "${PROJECT_SOURCE_DIR}/include"
         "${DISTIMGUI_GENERATED_DIR}"
+        "${DISTIMGUI_GENERATED_SOURCE_DIR}"
         "${DISTIMGUI_IMGUI_DIR}")
     target_compile_definitions(trusted_probe_plugin PRIVATE
         IMGUI_DEFINE_MATH_OPERATORS
@@ -124,7 +128,7 @@ if(IPLUGIN_SUPPORT)
     distimgui_test_copy_dlls(trusted_plugin_test)
 
     # Optional cross-compiler check: the GCC host must accept a Clang-built trusted plugin.
-    find_program(DISTIMGUI_CLANGXX NAMES clang++ clang++.exe HINTS "C:/msys64/ucrt64/bin")
+    find_program(DISTIMGUI_CLANGXX NAMES clang++ clang++.exe)
     set(_trusted_clang_plugin "")
     if(DISTIMGUI_CLANGXX)
         set(_trusted_clang_plugin "${CMAKE_BINARY_DIR}/trusted_probe_plugin_clang${CMAKE_SHARED_LIBRARY_SUFFIX}")
@@ -134,6 +138,7 @@ if(IPLUGIN_SUPPORT)
                     -DIMGUI_DEFINE_MATH_OPERATORS "-DIMGUI_USER_CONFIG=\"distimgui_imconfig.h\""
                     "-I${PROJECT_SOURCE_DIR}/include"
                     "-I${DISTIMGUI_GENERATED_DIR}"
+                    "-I${DISTIMGUI_GENERATED_SOURCE_DIR}"
                     "-I${DISTIMGUI_IMGUI_DIR}"
                     ${_trusted_plugin_sources}
                     -o "${_trusted_clang_plugin}"

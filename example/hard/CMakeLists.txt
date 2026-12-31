@@ -2,7 +2,9 @@ cmake_minimum_required(VERSION 3.20)
 project(usertest LANGUAGES C CXX)
 
 # Hard example: distimgui (SEPARATED_SHARED + backend plugins) and four isolated widget plugins
-# driven by a sandboxed Lua script. Every external project is obtained with FetchContent:
+# driven by a sandboxed Lua script. External projects are looked up as installed CMake packages
+# first; when not installed they are fetched from GitHub (pinned overrides are possible through the
+# standard FetchContent variables):
 #   DistImgui                - runtime, fonts, backends, host services and plugin loader
 #   DistImGuiLua             - the Lua plugin (IPLUGIN)
 #   DistImGuiColorTextEdit   - text editor widget plugin (IPLUGIN)
@@ -33,26 +35,8 @@ set(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT FALSE)
 if(NOT DEFINED CACHE_DIR)
     set(CACHE_DIR "${CMAKE_BINARY_DIR}/_vendor" CACHE PATH "Download cache for third-party source archives")
 endif()
-if(NOT DEFINED DISTIMGUI_LIBCLANG)
-    set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "libclang directory for gen_tunnel.py")
-endif()
 
-# Fixed distimgui configuration: separated shared runtime + OpenGL3/GLFW + DX11/Win32 backend DLLs.
-set(SINGLE_SHARED OFF CACHE BOOL "" FORCE)
-set(SINGLE_STATIC OFF CACHE BOOL "" FORCE)
-set(SEPARATED_SHARED ON CACHE BOOL "" FORCE)
-set(BACKEND "OPENGL3_GLFW;DX11_WIN32" CACHE STRING "" FORCE)
-set(BACKEND_PLUGIN ON CACHE BOOL "" FORCE)
-set(FONT_PLUGIN OFF CACHE BOOL "" FORCE)
-set(IPLUGIN_SUPPORT ON CACHE BOOL "" FORCE)
-set(EXAMPLE OFF CACHE BOOL "" FORCE)
-set(DISTIMGUI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(DISTIMGUI_ENABLE_INSTALL ON CACHE BOOL "" FORCE)
-
-# All fetched plugins are built in IPLUGIN mode only.
-set(STATIC OFF CACHE BOOL "" FORCE)
-set(SHARED OFF CACHE BOOL "" FORCE)
-set(IPLUGIN ON CACHE BOOL "" FORCE)
+# Options used when a dependency is fetched from GitHub (harmless when installed packages are used).
 set(DISTIMGUILUA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(DISTIMGUILUA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(DISTIMGUICT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -61,87 +45,106 @@ set(DISTVNS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(DISTVNS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(DISTRICHMD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(DISTRICHMD_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(STATIC OFF CACHE BOOL "" FORCE)
+set(SHARED OFF CACHE BOOL "" FORCE)
+set(IPLUGIN ON CACHE BOOL "" FORCE)
 
 include(FetchContent)
 
 set(DISTIMGUI_GIT_REPOSITORY "https://github.com/Murlokotom/distimgui.git" CACHE STRING "distimgui repository URL")
 set(DISTIMGUI_GIT_TAG "main" CACHE STRING "distimgui git revision")
-if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_DISTIMGUI AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../include/dist/distimgui_module.h")
-    # Inside a distimgui checkout: use the enclosing source tree as the FetchContent source.
-    set(FETCHCONTENT_SOURCE_DIR_DISTIMGUI "${CMAKE_CURRENT_SOURCE_DIR}/../..")
-endif()
-FetchContent_Declare(DistImgui
-    GIT_REPOSITORY "${DISTIMGUI_GIT_REPOSITORY}"
-    GIT_TAG "${DISTIMGUI_GIT_TAG}")
-FetchContent_MakeAvailable(DistImgui)
+find_package(DistImgui CONFIG QUIET)
+if(NOT TARGET DistImgui::runtime)
+    # Fixed distimgui configuration for the fetched source: separated shared runtime and two
+    # backend DLLs (OpenGL3/GLFW + DX11/Win32).
+    set(SINGLE_SHARED OFF CACHE BOOL "" FORCE)
+    set(SINGLE_STATIC OFF CACHE BOOL "" FORCE)
+    set(SEPARATED_SHARED ON CACHE BOOL "" FORCE)
+    set(BACKEND "OPENGL3_GLFW;DX11_WIN32" CACHE STRING "" FORCE)
+    set(BACKEND_PLUGIN ON CACHE BOOL "" FORCE)
+    set(FONT_PLUGIN OFF CACHE BOOL "" FORCE)
+    set(IPLUGIN_SUPPORT ON CACHE BOOL "" FORCE)
+    set(EXAMPLE OFF CACHE BOOL "" FORCE)
+    set(DISTIMGUI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(DISTIMGUI_ENABLE_INSTALL ON CACHE BOOL "" FORCE)
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_DISTIMGUI AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../include/dist/distimgui_module.h")
+        # Inside a distimgui checkout: use the enclosing source tree as the FetchContent source.
+        set(FETCHCONTENT_SOURCE_DIR_DISTIMGUI "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+    endif()
+    FetchContent_Declare(DistImgui
+        GIT_REPOSITORY "${DISTIMGUI_GIT_REPOSITORY}"
+        GIT_TAG "${DISTIMGUI_GIT_TAG}")
+    FetchContent_MakeAvailable(DistImgui)
+    set(_distimgui_root "${distimgui_SOURCE_DIR}")
+    if(NOT _distimgui_root)
+        message(FATAL_ERROR "usertest: cannot locate the fetched distimgui source directory")
+    endif()
 
-set(_distimgui_root "${distimgui_SOURCE_DIR}")
-if(NOT _distimgui_root)
-    message(FATAL_ERROR "usertest: cannot locate the fetched distimgui source directory")
+    set(DISTIMGUI_IN_TREE TRUE)
+    set(DISTIMGUI_INCLUDE_DIR "${_distimgui_root}/include")
+    set(DISTIMGUI_INCLUDE_DIR "${DISTIMGUI_INCLUDE_DIR}")
+    set(DISTIMGUILUA_IMGUI_INCLUDE_DIR "${DISTIMGUI_IMGUI_DIR}" CACHE PATH "" FORCE)
+    set(DISTIMGUICT_IMGUI_INCLUDE_DIR "${DISTIMGUI_IMGUI_DIR}" CACHE PATH "" FORCE)
+    set(DistImgui_INCLUDE_DIR "${DISTIMGUI_INCLUDE_DIR}")
+    set(DistImgui_PACKING "SEPARATED_SHARED")
+    set(DistImgui_IPLUGIN_SUPPORT ON)
+    set(DistImgui_BACKEND_PLUGIN ON)
+    set(DistImgui_FONT_PLUGIN OFF)
+    set(DistImgui_INCLUDE_IMPLOT ON)
+    set(DistImgui_INCLUDE_IMPLOT3D ON)
+    set(DistImgui_CXX_STANDARD 20)
+    set(DistImgui_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}")
+    set(DistImgui_CXX_COMPILER_VERSION "${CMAKE_CXX_COMPILER_VERSION}")
+    set(DistImgui_BACKENDS "OPENGL3_GLFW;DX11_WIN32")
+    set(DistImgui_PREFIX "${CMAKE_INSTALL_PREFIX}")
+else()
+    set(_distimgui_root "${DistImgui_PREFIX}")
+    set(DISTIMGUI_IN_TREE TRUE)
+    set(DISTIMGUI_INCLUDE_DIR "${DistImgui_INCLUDE_DIR}")
+    set(DISTIMGUI_IMGUI_DIR "${DISTIMGUI_INCLUDE_DIR}/third_party/imgui")
+    set(DISTIMGUILUA_IMGUI_INCLUDE_DIR "${DISTIMGUI_IMGUI_DIR}" CACHE PATH "" FORCE)
+    set(DISTIMGUICT_IMGUI_INCLUDE_DIR "${DISTIMGUI_IMGUI_DIR}" CACHE PATH "" FORCE)
 endif()
-include("${_distimgui_root}/cmake/DistImguiRuntimeDeps.cmake")
 
-# In-tree metadata expected by the plugin repositories.
-set(DISTIMGUI_IN_TREE TRUE)
-set(DISTIMGUI_INCLUDE_DIR "${_distimgui_root}/include")
-set(DistImgui_INCLUDE_DIR "${DISTIMGUI_INCLUDE_DIR}")
-set(DISTIMGUILUA_IMGUI_INCLUDE_DIR "${DISTIMGUI_IMGUI_DIR}" CACHE PATH "" FORCE)
-set(DISTIMGUICT_IMGUI_INCLUDE_DIR "${DISTIMGUI_IMGUI_DIR}" CACHE PATH "" FORCE)
-set(DistImgui_PACKING "SEPARATED_SHARED")
-set(DistImgui_IPLUGIN_SUPPORT ON)
-set(DistImgui_BACKEND_PLUGIN ON)
-set(DistImgui_FONT_PLUGIN OFF)
-set(DistImgui_INCLUDE_IMPLOT ON)
-set(DistImgui_INCLUDE_IMPLOT3D ON)
-set(DistImgui_CXX_STANDARD 20)
-set(DistImgui_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}")
-set(DistImgui_CXX_COMPILER_VERSION "${CMAKE_CXX_COMPILER_VERSION}")
-set(DistImgui_BACKENDS "OPENGL3_GLFW;DX11_WIN32")
-set(DistImgui_PREFIX "${CMAKE_INSTALL_PREFIX}")
+function(_usertest_resolve_external package git_var tag_var repo_url tag default_target include_var source_var out_target out_include)
+    find_package(${package} CONFIG QUIET)
+    set(_target "")
+    set(_include "")
+    if(TARGET ${package}::plugin_iplugin)
+        set(_target ${package}::plugin_iplugin)
+        set(_include "${${package}_INCLUDE_DIR}")
+    endif()
+    if(_target STREQUAL "")
+        set(${git_var} "${repo_url}" CACHE STRING "${package} repository URL")
+        set(${tag_var} "${tag}" CACHE STRING "${package} git revision")
+        FetchContent_Declare(${package} GIT_REPOSITORY "${${git_var}}" GIT_TAG "${${tag_var}}")
+        FetchContent_MakeAvailable(${package})
+        if(NOT TARGET ${default_target})
+            message(FATAL_ERROR "usertest: ${package} did not define ${default_target}")
+        endif()
+        set(_target ${default_target})
+        set(_include "${${source_var}}/include")
+    endif()
+    set(${out_target} "${_target}" PARENT_SCOPE)
+    set(${out_include} "${_include}" PARENT_SCOPE)
+endfunction()
 
-set(DISTIMGUILUA_GIT_REPOSITORY "https://github.com/Murlokotom/DistImGuiLua.git" CACHE STRING "DistImGuiLua repository URL")
-set(DISTIMGUILUA_GIT_TAG "main" CACHE STRING "DistImGuiLua git revision")
-if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_DISTIMGUILUA AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../DistImGuiLua/CMakeLists.txt")
-    set(FETCHCONTENT_SOURCE_DIR_DISTIMGUILUA "${CMAKE_CURRENT_SOURCE_DIR}/../../../DistImGuiLua")
-endif()
-FetchContent_Declare(DistImGuiLua
-    GIT_REPOSITORY "${DISTIMGUILUA_GIT_REPOSITORY}"
-    GIT_TAG "${DISTIMGUILUA_GIT_TAG}")
-FetchContent_MakeAvailable(DistImGuiLua)
-
-set(DISTIMGUICT_GIT_REPOSITORY "https://github.com/Murlokotom/DistImGuiColorTextEdit.git" CACHE STRING "DistImGuiColorTextEdit repository URL")
-set(DISTIMGUICT_GIT_TAG "main" CACHE STRING "DistImGuiColorTextEdit git revision")
-if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_DISTIMGUICOLORTEXTEDIT AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../DistImGuiColorTextEdit/CMakeLists.txt")
-    set(FETCHCONTENT_SOURCE_DIR_DISTIMGUICOLORTEXTEDIT "${CMAKE_CURRENT_SOURCE_DIR}/../../../DistImGuiColorTextEdit")
-endif()
-FetchContent_Declare(DistImGuiColorTextEdit
-    GIT_REPOSITORY "${DISTIMGUICT_GIT_REPOSITORY}"
-    GIT_TAG "${DISTIMGUICT_GIT_TAG}")
-FetchContent_MakeAvailable(DistImGuiColorTextEdit)
-
-set(DISTVNS_GIT_REPOSITORY "https://github.com/Murlokotom/DistVisualNodeSystem.git" CACHE STRING "DistVisualNodeSystem repository URL")
-set(DISTVNS_GIT_TAG "main" CACHE STRING "DistVisualNodeSystem git revision")
-if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_DISTVISUALNODESYSTEM AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../DistVisualNodeSystem/CMakeLists.txt")
-    set(FETCHCONTENT_SOURCE_DIR_DISTVISUALNODESYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/../../../DistVisualNodeSystem")
-endif()
-FetchContent_Declare(DistVisualNodeSystem
-    GIT_REPOSITORY "${DISTVNS_GIT_REPOSITORY}"
-    GIT_TAG "${DISTVNS_GIT_TAG}")
-FetchContent_MakeAvailable(DistVisualNodeSystem)
-
-set(DISTRICHMD_GIT_REPOSITORY "https://github.com/Murlokotom/DistImGuiRichMd.git" CACHE STRING "DistImGuiRichMd repository URL")
-set(DISTRICHMD_GIT_TAG "main" CACHE STRING "DistImGuiRichMd git revision")
-if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_DISTIMGUIRICHMD AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../DistImGuiRichMd/CMakeLists.txt")
-    set(FETCHCONTENT_SOURCE_DIR_DISTIMGUIRICHMD "${CMAKE_CURRENT_SOURCE_DIR}/../../../DistImGuiRichMd")
-endif()
-FetchContent_Declare(DistImGuiRichMd
-    GIT_REPOSITORY "${DISTRICHMD_GIT_REPOSITORY}"
-    GIT_TAG "${DISTRICHMD_GIT_TAG}")
-FetchContent_MakeAvailable(DistImGuiRichMd)
+_usertest_resolve_external(DistImGuiLua DISTIMGUILUA_GIT_REPOSITORY DISTIMGUILUA_GIT_TAG
+    "https://github.com/Murlokotom/DistImGuiLua.git" "main" distimgui_lua_iplugin
+    DISTIMGUILUA_INCLUDE_DIR distimguilua_SOURCE_DIR DISTIMGUILUA_PLUGIN_TARGET DISTIMGUILUA_INCLUDE_DIR)
+_usertest_resolve_external(DistImGuiColorTextEdit DISTIMGUICT_GIT_REPOSITORY DISTIMGUICT_GIT_TAG
+    "https://github.com/Murlokotom/DistImGuiColorTextEdit.git" "main" distimgui_colortextedit_iplugin
+    DISTIMGUICT_INCLUDE_DIR DistImGuiColorTextEdit_SOURCE_DIR DISTIMGUICT_PLUGIN_TARGET DISTIMGUICT_INCLUDE_DIR)
+_usertest_resolve_external(DistVisualNodeSystem DISTVNS_GIT_REPOSITORY DISTVNS_GIT_TAG
+    "https://github.com/Murlokotom/DistVisualNodeSystem.git" "main" distimgui_visualnodesystem_iplugin
+    DISTVNS_INCLUDE_DIR DistVisualNodeSystem_SOURCE_DIR DISTVNS_PLUGIN_TARGET DISTVNS_INCLUDE_DIR)
+_usertest_resolve_external(DistImGuiRichMd DISTRICHMD_GIT_REPOSITORY DISTRICHMD_GIT_TAG
+    "https://github.com/Murlokotom/DistImGuiRichMd.git" "main" distimgui_richmd_iplugin
+    DISTRICHMD_INCLUDE_DIR DistImGuiRichMd_SOURCE_DIR DISTRICHMD_PLUGIN_TARGET DISTRICHMD_INCLUDE_DIR)
 
 add_executable(usertest main.cpp)
 target_compile_definitions(usertest PRIVATE DISTIMGUILUA_IPLUGIN=1)
-target_include_directories(usertest PRIVATE "${distimguilua_SOURCE_DIR}/include")
+target_include_directories(usertest PRIVATE "${DISTIMGUILUA_INCLUDE_DIR}")
 target_compile_options(usertest PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(usertest PRIVATE
     DistImgui::runtime
@@ -151,18 +154,19 @@ target_link_libraries(usertest PRIVATE
     DistImgui::dist_imgui_host_services
     DistImgui::dist_imgui_widget_tunnel
     DistImgui::dist_imgui_abi)
-foreach(_backend IN ITEMS backend_opengl3_glfw backend_dx11_win32)
-    if(TARGET DistImgui::${_backend})
-        target_link_libraries(usertest PRIVATE DistImgui::${_backend})
-    elseif(TARGET ${_backend})
-        target_link_libraries(usertest PRIVATE ${_backend})
+foreach(_backend IN LISTS DistImgui_BACKENDS)
+    string(TOLOWER "${_backend}" _lower)
+    if(TARGET DistImgui::imgui_display_${_lower})
+        target_link_libraries(usertest PRIVATE DistImgui::imgui_display_${_lower})
+    elseif(TARGET DistImgui::backend_${_lower})
+        target_link_libraries(usertest PRIVATE DistImgui::backend_${_lower})
     endif()
 endforeach()
 add_dependencies(usertest
-    distimgui_lua_iplugin
-    distimgui_colortextedit_iplugin
-    distimgui_visualnodesystem_iplugin
-    distimgui_richmd_iplugin)
+    ${DISTIMGUILUA_PLUGIN_TARGET}
+    ${DISTIMGUICT_PLUGIN_TARGET}
+    ${DISTVNS_PLUGIN_TARGET}
+    ${DISTRICHMD_PLUGIN_TARGET})
 
 function(_usertest_copy_if_shared target dependency)
     if(NOT TARGET ${dependency})
@@ -181,13 +185,19 @@ foreach(_dep IN ITEMS
         DistImgui::imgui_fonts_freetype
         DistImgui::implot
         DistImgui::implot3d
-        DistImgui::backend_opengl3_glfw
-        DistImgui::backend_dx11_win32
-        distimgui_lua_iplugin
-        distimgui_colortextedit_iplugin
-        distimgui_visualnodesystem_iplugin
-        distimgui_richmd_iplugin)
+        ${DISTIMGUILUA_PLUGIN_TARGET}
+        ${DISTIMGUICT_PLUGIN_TARGET}
+        ${DISTVNS_PLUGIN_TARGET}
+        ${DISTRICHMD_PLUGIN_TARGET})
     _usertest_copy_if_shared(usertest ${_dep})
+endforeach()
+foreach(_backend IN LISTS DistImgui_BACKENDS)
+    string(TOLOWER "${_backend}" _lower)
+    if(TARGET DistImgui::backend_${_lower})
+        _usertest_copy_if_shared(usertest DistImgui::backend_${_lower})
+    elseif(TARGET DistImgui::imgui_display_${_lower})
+        _usertest_copy_if_shared(usertest DistImgui::imgui_display_${_lower})
+    endif()
 endforeach()
 add_custom_command(TARGET usertest POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/usertest.lua" "$<TARGET_FILE_DIR:usertest>"
@@ -198,4 +208,7 @@ if(UNIX)
 endif()
 install(TARGETS usertest RUNTIME DESTINATION bin)
 install(FILES usertest.lua DESTINATION bin)
-distimgui_install_runtime_dependencies(bin)
+if(_distimgui_root AND EXISTS "${_distimgui_root}/cmake/DistImguiRuntimeDeps.cmake")
+    include("${_distimgui_root}/cmake/DistImguiRuntimeDeps.cmake")
+    distimgui_install_runtime_dependencies(bin)
+endif()

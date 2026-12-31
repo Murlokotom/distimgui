@@ -34,23 +34,23 @@ flowchart LR
 ## 2. Configure with hash-addressed build directories
 
 ```bash
-python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build Build<16 hex>
-ctest --test-dir Build<16 hex> --output-on-failure
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-Changing any option produces a different `Build<16 hex>` directory. Use `-DCACHE_DIR=<shared cache>`
+Changing any option produces a different `build` directory. Use `-DCACHE_DIR=<shared cache>`
 to reuse downloaded archives across configurations.
 
 ## 3. Recipes and what is installed
 
-Use `cmake --install Build<16 hex> --prefix <prefix>` and see `doc/15-installation.md` for the full
+Use `cmake --install build --prefix <prefix>` and see `doc/15-installation.md` for the full
 layout.
 
 ### 3.1 Default single shared
 
 ```bash
-python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 ```
 
 The default backend is `DX11_WIN32` on Windows and `OPENGL3_GLFW` on other platforms.
@@ -72,7 +72,7 @@ Install result:
 ### 3.2 Single static
 
 ```bash
-python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DSINGLE_SHARED=OFF -DSINGLE_STATIC=ON
 ```
 
@@ -83,7 +83,7 @@ interface alias targets; demo and (Windows) broker executables; headers and pack
 ### 3.3 Separated shared
 
 ```bash
-python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DSINGLE_SHARED=OFF -DSEPARATED_SHARED=ON
 ```
 
@@ -105,7 +105,7 @@ Install result:
 ### 3.4 Backend plugins with runtime switching
 
 ```bash
-python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DSINGLE_SHARED=OFF -DSEPARATED_SHARED=ON \
   -DBACKEND_PLUGIN=ON -DBACKEND=OPENGL3_GLFW;DX11_WIN32
 ```
@@ -118,7 +118,7 @@ Install result: instead of platform/renderer/display DLLs, one combined DLL per 
 ### 3.5 Font plugins
 
 ```bash
-python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release -DFONT_PLUGIN=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFONT_PLUGIN=ON
 ```
 
 Install result: `libimgui_fonts_stb.dll` and `libimgui_fonts_freetype.dll` façade DLLs plus the
@@ -137,7 +137,7 @@ single runtime. Both register themselves when loaded; select with
 ### 3.7 Sources and offline builds
 
 ```bash
-python tools/configure.py -G Ninja \
+cmake -S . -B build -G Ninja \
   -DIMGUI_DIR=E:/src/imgui -DIMPLOT_DIR=E:/src/implot -DIMPLOT3D_DIR=E:/src/implot3d
 ```
 
@@ -147,11 +147,11 @@ pinned archives into `CACHE_DIR` (default `<build>/_vendor`) and verifies hashes
 
 ## 4. Installing and consuming
 
-`cmake --install Build<16 hex>` installs to `<repo>/exec/<Debug|Release>` by default and copies
+`cmake --install build` installs to `<repo>/exec/<Debug|Release>` by default and copies
 missing Windows runtime DLLs next to the installed binaries. Use `--prefix` for another location.
 
 ```bash
-cmake --install Build<16 hex> --prefix E:/prefix/distimgui
+cmake --install build --prefix E:/prefix/distimgui
 ```
 
 ```cmake
@@ -225,14 +225,14 @@ package exposes `DistImgui_IMCONFIG` for diagnostics.
 |---|---|---|---|---|
 | `DISTIMGUI_IMCONFIG_DRAW_IDX_32` | `ON` | `#define ImDrawIdx unsigned int` (off: upstream 16-bit `unsigned short`) | **Yes — layout** | `ImDrawIdx` is embedded in `ImDrawList`/`ImDrawData` and vertex/index buffers. Every plugin mode includes the Dear ImGui headers, so the host and all plugins must agree; all bundled renderer backends support 32-bit indices. |
 | `DISTIMGUI_IMCONFIG_WCHAR32` | `OFF` | `#define IMGUI_USE_WCHAR32` | **Yes — layout/API** | Changes `ImWchar` from `unsigned short` to `unsigned int` (Unicode planes 1-16) and every font/glyph-range API or struct using it; plugins handling `ImWchar`/`ImWchar32` must be compiled with the same setting. |
-| `DISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS` | `OFF` | `#define IMGUI_DISABLE_DEBUG_TOOLS` | No (API surface only) | Strips metrics/debugger/debug-log tools and hides `DebugLog`/`DebugLogV` declarations. `gen_tunnel.py` parses imgui.h with the generated config and additionally skips `DebugTextEncoding`/`DebugFlashStyleColor` (declared unconditionally but only implemented with debug tools on), so the widget tunnel table still links. Widget plugin APIs are unchanged. |
+| `DISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS` | `OFF` | `#define IMGUI_DISABLE_DEBUG_TOOLS` | No (API surface only) | Strips metrics/debugger/debug-log tools and hides `DebugLog`/`DebugLogV` declarations. The committed pre-generated `debug-off` tunnel/trusted table variant omits `DebugTextEncoding`/`DebugFlashStyleColor` (declared unconditionally but only implemented with debug tools on), so the widget tunnel table still links. Widget plugin APIs are unchanged. |
 | `DISTIMGUI_IMCONFIG_USE_LEGACY_CRC32_ADLER` | `OFF` | `#define IMGUI_USE_LEGACY_CRC32_ADLER` | No | Only the `.ini` settings checksum algorithm changes; no data layout or plugin API impact. |
 | `DISTIMGUI_IMCONFIG_DISABLE_SSE` | `OFF` | `#define IMGUI_DISABLE_SSE` | No | Selects the portable math path in Dear ImGui internals; no data layout or plugin API impact. |
 
 Example:
 
 ```bash
-python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DDISTIMGUI_IMCONFIG_WCHAR32=ON -DDISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS=ON
 ```
 
@@ -315,6 +315,6 @@ only by editing a custom Dear ImGui copy and are not part of the tested distimgu
   `DistImgui::imgui_fonts_freetype`) or use `SINGLE_SHARED` without `FONT_PLUGIN`.
 - **No usable backend**: install GLFW/OpenGL (or Vulkan/Win32 SDK on Windows) or pass a backend that
   exists for the platform.
-- **Linux `gen_tunnel.py` fails `No module named 'clang'`**: install `python3-clang` (and
-  `libclang-dev`), set `DISTIMGUI_LIBCLANG` to the directory containing `libclang.so`.
+- **Pre-generated tunnel/trusted sources mismatch**: after updating Dear ImGui or the tunnel
+  generator, regenerate `generated/` and `src/generated/tunnel/` with the offline scripts.
 - **Linux widget plugin link error `XOpenDisplay`**: install `libx11-dev`.

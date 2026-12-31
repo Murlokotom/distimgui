@@ -52,4 +52,4 @@ Source version must be 1.93.1 or newer (`IMGUI_VERSION_NUM >= 19310`). Pinned ve
 - The broker is Windows only (named shared memory/events); on Linux it is omitted and broker tests
   are skipped.
 - Required packages: `build-essential cmake ninja-build libglfw3-dev libgl1-mesa-dev
-  libfreetype-dev libclang-dev python3-clang libx11-dev python3` (plus `xvfb` for `example_smoke`).
+  libfreetype-dev libx11-dev python3` (plus `xvfb` for `example_smoke`).

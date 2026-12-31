@@ -1,0 +1,139 @@
+tunnelled: 284
+skipped: 137
+skip AcceptDragDropPayload: return type const ImGuiPayload *
+skip BeginMultiSelect: return type ImGuiMultiSelectIO *
+skip BulletText: variadic
+skip BulletTextV: char pointer that is neither a string nor a buffer
+skip CalcItemWidth: return type float
+skip CalcTextSize: return type ImVec2
+skip ColorConvertU32ToFloat4: return type ImVec4
+skip ColorPicker4: const pointer to a scalar without a length
+skip Combo: function pointer or pointer to pointer
+skip Combo: type const char *const[]
+skip CreateContext: return type ImGuiContext *
+skip DebugLog: variadic
+skip DebugLogV: char pointer that is neither a string nor a buffer
+skip DestroyContext: pointer to record ImGuiContext
+skip DockSpace: pointer to record ImGuiWindowClass
+skip DockSpaceOverViewport: pointer to record ImGuiViewport
+skip DragInt2: array of a non-float type
+skip DragInt3: array of a non-float type
+skip DragInt4: array of a non-float type
+skip EndMultiSelect: return type ImGuiMultiSelectIO *
+skip FindViewportByID: return type ImGuiViewport *
+skip FindViewportByPlatformHandle: return type ImGuiViewport *
+skip GetAllocatorFunctions: function pointer or pointer to pointer
+skip GetBackgroundDrawList: return type ImDrawList *
+skip GetClipboardText: return type const char *
+skip GetColumnOffset: return type float
+skip GetColumnWidth: return type float
+skip GetContentRegionAvail: return type ImVec2
+skip GetContentRegionMax: return type ImVec2
+skip GetCurrentContext: return type ImGuiContext *
+skip GetCursorPos: return type ImVec2
+skip GetCursorPosX: return type float
+skip GetCursorPosY: return type float
+skip GetCursorScreenPos: return type ImVec2
+skip GetCursorStartPos: return type ImVec2
+skip GetDragDropPayload: return type const ImGuiPayload *
+skip GetDrawData: return type ImDrawData *
+skip GetDrawListSharedData: return type ImDrawListSharedData *
+skip GetFont: return type ImFont *
+skip GetFontBaked: return type ImFontBaked *
+skip GetFontSize: return type float
+skip GetFontTexUvWhitePixel: return type ImVec2
+skip GetForegroundDrawList: return type ImDrawList *
+skip GetFrameHeight: return type float
+skip GetFrameHeightWithSpacing: return type float
+skip GetIO: return type ImGuiIO &
+skip GetItemRectMax: return type ImVec2
+skip GetItemRectMin: return type ImVec2
+skip GetItemRectSize: return type ImVec2
+skip GetKeyName: return type const char *
+skip GetMainViewport: return type ImGuiViewport *
+skip GetMouseDragDelta: return type ImVec2
+skip GetMousePos: return type ImVec2
+skip GetMousePosOnOpeningCurrentPopup: return type ImVec2
+skip GetPlatformIO: return type ImGuiPlatformIO &
+skip GetScrollMaxX: return type float
+skip GetScrollMaxY: return type float
+skip GetScrollX: return type float
+skip GetScrollY: return type float
+skip GetStateStorage: return type ImGuiStorage *
+skip GetStyle: return type ImGuiStyle &
+skip GetStyleColorName: return type const char *
+skip GetStyleColorVec4: return type const ImVec4 &
+skip GetTextLineHeight: return type float
+skip GetTextLineHeightWithSpacing: return type float
+skip GetTime: return type double
+skip GetTreeNodeToLabelSpacing: return type float
+skip GetVersion: return type const char *
+skip GetWindowContentRegionMax: return type ImVec2
+skip GetWindowContentRegionMin: return type ImVec2
+skip GetWindowDpiScale: return type float
+skip GetWindowDrawList: return type ImDrawList *
+skip GetWindowHeight: return type float
+skip GetWindowPos: return type ImVec2
+skip GetWindowSize: return type ImVec2
+skip GetWindowViewport: return type ImGuiViewport *
+skip GetWindowWidth: return type float
+skip Image: record ImTextureRef
+skip Image: record ImTextureRef
+skip ImageButton: record ImTextureRef
+skip ImageWithBg: record ImTextureRef
+skip InputInt2: array of a non-float type
+skip InputInt3: array of a non-float type
+skip InputInt4: array of a non-float type
+skip InputText: function pointer or pointer to pointer
+skip InputTextMultiline: function pointer or pointer to pointer
+skip InputTextWithHint: function pointer or pointer to pointer
+skip LabelText: variadic
+skip LabelTextV: char pointer that is neither a string nor a buffer
+skip ListBox: function pointer or pointer to pointer
+skip ListBox: type const char *const[]
+skip LogText: variadic
+skip LogTextV: char pointer that is neither a string nor a buffer
+skip MemAlloc: return type void *
+skip PlotHistogram: function pointer or pointer to pointer
+skip PlotLines: function pointer or pointer to pointer
+skip PushFont: pointer to record ImFont
+skip PushFont: pointer to record ImFont
+skip SaveIniSettingsToMemory: return type const char *
+skip SetAllocatorFunctions: function pointer or pointer to pointer
+skip SetCurrentContext: pointer to record ImGuiContext
+skip SetItemTooltip: variadic
+skip SetItemTooltipV: char pointer that is neither a string nor a buffer
+skip SetNextWindowClass: pointer to record ImGuiWindowClass
+skip SetNextWindowSizeConstraints: function pointer or pointer to pointer
+skip SetStateStorage: pointer to record ImGuiStorage
+skip SetTooltip: variadic
+skip SetTooltipV: char pointer that is neither a string nor a buffer
+skip ShowAboutWindow: defined in imgui_demo, which the tunnel does not link
+skip ShowDemoWindow: defined in imgui_demo, which the tunnel does not link
+skip ShowStyleEditor: pointer to record ImGuiStyle
+skip ShowStyleSelector: defined in imgui_demo, which the tunnel does not link
+skip ShowUserGuide: defined in imgui_demo, which the tunnel does not link
+skip SliderInt2: array of a non-float type
+skip SliderInt3: array of a non-float type
+skip SliderInt4: array of a non-float type
+skip StyleColorsClassic: pointer to record ImGuiStyle
+skip StyleColorsDark: pointer to record ImGuiStyle
+skip StyleColorsLight: pointer to record ImGuiStyle
+skip TableGetColumnName: return type const char *
+skip TableGetSortSpecs: return type ImGuiTableSortSpecs *
+skip Text: variadic
+skip TextColored: variadic
+skip TextColoredV: char pointer that is neither a string nor a buffer
+skip TextDisabled: variadic
+skip TextDisabledV: char pointer that is neither a string nor a buffer
+skip TextV: char pointer that is neither a string nor a buffer
+skip TextWrapped: variadic
+skip TextWrappedV: char pointer that is neither a string nor a buffer
+skip TreeNode: variadic
+skip TreeNode: variadic
+skip TreeNodeEx: variadic
+skip TreeNodeEx: variadic
+skip TreeNodeExV: char pointer that is neither a string nor a buffer
+skip TreeNodeExV: char pointer that is neither a string nor a buffer
+skip TreeNodeV: char pointer that is neither a string nor a buffer
+skip TreeNodeV: char pointer that is neither a string nor a buffer

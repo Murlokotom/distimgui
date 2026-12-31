@@ -23,21 +23,32 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     endif()
     set(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT FALSE)
 
+    # Use an installed DistImgui package when present; otherwise fetch the pinned project from
+    # GitHub (or use the enclosing source tree when this example is built from a checkout).
     include(FetchContent)
-    set(DISTIMGUI_GIT_REPOSITORY "https://github.com/Murlokotom/distimgui.git" CACHE STRING "distimgui repository URL")
-    set(DISTIMGUI_GIT_TAG "main" CACHE STRING "distimgui git revision")
-    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_DISTIMGUI AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../include/dist/distimgui_module.h")
-        # Inside a distimgui checkout: use the enclosing source tree as the FetchContent source.
-        set(FETCHCONTENT_SOURCE_DIR_DISTIMGUI "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+    find_package(DistImgui CONFIG QUIET)
+    if(NOT TARGET DistImgui::runtime)
+        set(DISTIMGUI_GIT_REPOSITORY "https://github.com/Murlokotom/distimgui.git" CACHE STRING "distimgui repository URL")
+        set(DISTIMGUI_GIT_TAG "main" CACHE STRING "distimgui git revision")
+        if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_DISTIMGUI AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../include/dist/distimgui_module.h")
+            # Inside a distimgui checkout: use the enclosing source tree as the FetchContent source.
+            set(FETCHCONTENT_SOURCE_DIR_DISTIMGUI "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+        endif()
+        set(EXAMPLE OFF CACHE BOOL "" FORCE)
+        set(DISTIMGUI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(DistImgui
+            GIT_REPOSITORY "${DISTIMGUI_GIT_REPOSITORY}"
+            GIT_TAG "${DISTIMGUI_GIT_TAG}")
+        FetchContent_MakeAvailable(DistImgui)
     endif()
-    set(EXAMPLE OFF CACHE BOOL "" FORCE)
-    set(DISTIMGUI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(DistImgui
-        GIT_REPOSITORY "${DISTIMGUI_GIT_REPOSITORY}"
-        GIT_TAG "${DISTIMGUI_GIT_TAG}")
-    FetchContent_MakeAvailable(DistImgui)
-    set(_distimgui_root "${distimgui_SOURCE_DIR}")
-    include("${_distimgui_root}/cmake/DistImguiRuntimeDeps.cmake")
+    if(DEFINED distimgui_SOURCE_DIR)
+        set(_distimgui_root "${distimgui_SOURCE_DIR}")
+    else()
+        set(_distimgui_root "${DistImgui_PREFIX}")
+    endif()
+    if(EXISTS "${_distimgui_root}/cmake/DistImguiRuntimeDeps.cmake")
+        include("${_distimgui_root}/cmake/DistImguiRuntimeDeps.cmake")
+    endif()
     set(_distimgui_standalone TRUE)
 else()
     set(_distimgui_standalone FALSE)
@@ -60,6 +71,15 @@ foreach(_dep IN ITEMS
 endforeach()
 if(DEFINED DISTIMGUI_BACKEND_TARGETS AND DISTIMGUI_BACKEND_TARGETS)
     target_link_libraries(distimgui_demo PRIVATE ${DISTIMGUI_BACKEND_TARGETS})
+elseif(DEFINED DistImgui_BACKENDS)
+    foreach(_backend IN LISTS DistImgui_BACKENDS)
+        string(TOLOWER "${_backend}" _lower)
+        if(TARGET DistImgui::backend_${_lower})
+            target_link_libraries(distimgui_demo PRIVATE DistImgui::backend_${_lower})
+        elseif(TARGET DistImgui::imgui_display_${_lower})
+            target_link_libraries(distimgui_demo PRIVATE DistImgui::imgui_display_${_lower})
+        endif()
+    endforeach()
 endif()
 if(TARGET DistImgui::implot)
     target_link_libraries(distimgui_demo PRIVATE DistImgui::implot)
@@ -71,13 +91,20 @@ if(TARGET DistImgui::implot3d)
 endif()
 
 function(_distimgui_simple_copy_dlls target)
-    foreach(_dep IN ITEMS
-            DistImgui::runtime
-            DistImgui::imgui_fonts_stb
-            DistImgui::imgui_fonts_freetype
-            DistImgui::implot
-            DistImgui::implot3d
-            ${DISTIMGUI_BACKEND_TARGETS})
+    set(_deps
+        DistImgui::runtime
+        DistImgui::imgui_fonts_stb
+        DistImgui::imgui_fonts_freetype
+        DistImgui::implot
+        DistImgui::implot3d
+        ${DISTIMGUI_BACKEND_TARGETS})
+    if(DEFINED DistImgui_BACKENDS)
+        foreach(_backend IN LISTS DistImgui_BACKENDS)
+            string(TOLOWER "${_backend}" _lower)
+            list(APPEND _deps DistImgui::backend_${_lower} DistImgui::imgui_display_${_lower})
+        endforeach()
+    endif()
+    foreach(_dep IN LISTS _deps)
         if(TARGET ${_dep})
             get_target_property(_dep_type ${_dep} TYPE)
             if(_dep_type STREQUAL "SHARED_LIBRARY")
@@ -98,7 +125,9 @@ if(_distimgui_standalone)
     enable_testing()
     add_test(NAME example_smoke COMMAND distimgui_demo)
     set_tests_properties(example_smoke PROPERTIES ENVIRONMENT "DISTIMGUI_DEMO_SMOKE=1")
-    distimgui_install_runtime_dependencies(bin)
+    if(COMMAND distimgui_install_runtime_dependencies)
+        distimgui_install_runtime_dependencies(bin)
+    endif()
 elseif(DISTIMGUI_BUILD_TESTS)
     add_test(NAME example_smoke COMMAND distimgui_demo)
     set_tests_properties(example_smoke PROPERTIES ENVIRONMENT "DISTIMGUI_DEMO_SMOKE=1")

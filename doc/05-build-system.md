@@ -21,7 +21,6 @@
 | `DISTIMGUI_CXX_STANDARD` | `20` | C++ standard for the build; shared packing requires 17 or newer |
 | `DISTIMGUI_BUILD_TESTS` | `ON` | Build golden hosts and plugin/tunnel/registry tests |
 | `DISTIMGUI_ENABLE_INSTALL` | `ON` | Generate install rules and the CMake package |
-| `DISTIMGUI_LIBCLANG` | `C:/msys64/ucrt64/bin` | Directory containing libclang for `gen_tunnel.py` (Linux: e.g. `/usr/lib/llvm-21/lib`) |
 | `DISTIMGUI_IMCONFIG_DRAW_IDX_32` | `ON` | Generated helper imconfig defines `ImDrawIdx` as `unsigned int` (32-bit); `OFF` keeps Dear ImGui's 16-bit `unsigned short`. Affects plugin ABI |
 | `DISTIMGUI_IMCONFIG_WCHAR32` | `OFF` | Define `IMGUI_USE_WCHAR32` (32-bit `ImWchar`, Unicode planes 1-16). Affects plugin ABI |
 | `DISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS` | `OFF` | Define `IMGUI_DISABLE_DEBUG_TOOLS` (host debug tools/metrics windows stripped). Does not change plugin ABI |
@@ -155,9 +154,11 @@ With `FONT_PLUGIN=OFF`: fonts are built into the single runtime, or are ordinary
 
 ## 6. Isolated plugin support
 
-`IPLUGIN_SUPPORT=ON` builds `tools/gen_tunnel.py` output (`imgui_widgets_tunnel`), loader, host
-services v7, UI tunnel v6 and widget tunnel. It also runs `tools/gen_trusted_imgui.py` at configure
-time to generate the trusted Dear ImGui function table/ABI probe (`generated/host/`); the loader
+`IPLUGIN_SUPPORT=ON` builds the pre-generated widget tunnel table (`imgui_widgets_tunnel`), loader,
+host services v7, UI tunnel v6 and widget tunnel. The trusted Dear ImGui function table/ABI probe
+and the widget tunnel sources are committed to the repository (`generated/debug-on/`,
+`generated/debug-off/`, `src/generated/tunnel/`); `tools/gen_trusted_imgui.py` and
+`tools/gen_tunnel.py` are offline maintainer tools and CMake never invokes Python. The loader
 compiles the probe and host services compile the table. The generated trusted headers and plugin
 sources are installed under `include/host/` and `share/distimgui/trusted/`. On Windows it also
 builds the broker client and `distimgui_broker.exe` (named shared memory and events; on Linux/other

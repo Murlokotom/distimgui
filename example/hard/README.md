@@ -16,9 +16,8 @@ All external projects are included through `FetchContent`:
 - `DistImGuiColorTextEdit`, `DistVisualNodeSystem`, `DistImGuiRichMd` — `IPLUGIN=ON` only.
 
 Repositories are fetched from GitHub by default (`*_GIT_REPOSITORY`, `*_GIT_TAG` cache variables).
-When the project is configured inside a `distributed_imgui` checkout, `distimgui` itself is taken
-from the enclosing tree automatically; sibling plugin checkouts (`../../../DistImGuiLua`, etc.)
-are picked up when present. Local paths can be selected explicitly with the standard
+Installed `DistImgui` and plugin packages are used when found; otherwise the dependencies are
+fetched from GitHub. Local checkout paths can be selected explicitly with the standard
 `FetchContent` override variables:
 
 ```powershell

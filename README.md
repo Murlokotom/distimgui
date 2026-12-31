@@ -46,17 +46,6 @@ display helpers and screenshots.
 
 ## Quick start
 
-Use the configure wrapper to get a configuration-addressed build directory `Build<16 hex>`; the same
-configuration reuses the same directory, different configurations never collide:
-
-```bash
-python tools/configure.py -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build Build<16 hex>
-ctest --test-dir Build<16 hex> --output-on-failure
-```
-
-Or call CMake directly with `-B`:
-
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
@@ -69,14 +58,14 @@ downloads the pinned archives into `CACHE_DIR` and verifies their sha256.
 ## Installing
 
 ```bash
-cmake --install Build<16 hex>
+cmake --install build
 ```
 
 The default install prefix is `exec/<Debug|Release>` inside the repository; on Windows the install
 step also copies the missing MinGW/GLFW/FreeType DLLs into `bin/`. A custom prefix still works:
 
 ```bash
-cmake --install Build<16 hex> --prefix /opt/distimgui
+cmake --install build --prefix /opt/distimgui
 ```
 
 ```cmake

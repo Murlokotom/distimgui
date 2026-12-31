@@ -3,8 +3,8 @@
 ## 1. Install
 
 ```bash
-cmake --install Build<16 hex>
-cmake --install Build<16 hex> --prefix /path/prefix
+cmake --install build
+cmake --install build --prefix /path/prefix
 ```
 
 Without `--prefix` the installation goes to `<repo>/exec/<Debug|Release>` (the build type defaults

@@ -34,7 +34,6 @@ set(CACHE_DIR "${CMAKE_BINARY_DIR}/_vendor" CACHE PATH "Download cache for third
 set(DISTIMGUI_CXX_STANDARD 20 CACHE STRING "C++ standard used to build the modules (11, 14, 17, 20)")
 option(DISTIMGUI_BUILD_TESTS "Build tests" ON)
 option(DISTIMGUI_ENABLE_INSTALL "Install headers, libraries and the CMake package" ON)
-set(DISTIMGUI_LIBCLANG "C:/msys64/ucrt64/bin" CACHE PATH "Directory containing libclang (widget tunnel generator)")
 
 # Dear ImGui compile-time variants, emitted into the generated helper imconfig
 # (doc/10-build-variants-guide.md, doc/02-abi-contract.md). Layout-affecting options must match
@@ -197,6 +196,28 @@ endif()
 
 set(DISTIMGUI_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${DISTIMGUI_GENERATED_DIR}/dist")
+
+# Pre-generated sources committed to the repository (tools/gen_trusted_imgui.py and
+# tools/gen_tunnel.py are offline maintainer tools; CMake never invokes Python). Two variants are
+# kept because IMGUI_DISABLE_DEBUG_TOOLS changes which functions exist in the host.
+if(DISTIMGUI_IMCONFIG_DISABLE_DEBUG_TOOLS)
+    set(DISTIMGUI_GENERATED_VARIANT "debug-off")
+else()
+    set(DISTIMGUI_GENERATED_VARIANT "debug-on")
+endif()
+set(DISTIMGUI_GENERATED_SOURCE_DIR "${PROJECT_SOURCE_DIR}/generated/${DISTIMGUI_GENERATED_VARIANT}")
+set(DISTIMGUI_TRUSTED_GEN_DIR "${DISTIMGUI_GENERATED_SOURCE_DIR}/host")
+set(DISTIMGUI_TUNNEL_GENERATED_SOURCE "${PROJECT_SOURCE_DIR}/src/generated/tunnel/${DISTIMGUI_GENERATED_VARIANT}/distimgui_tunnel_imgui.cpp")
+if(NOT EXISTS "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_abi.h" OR NOT EXISTS "${DISTIMGUI_TUNNEL_GENERATED_SOURCE}")
+    message(FATAL_ERROR "distimgui: pre-generated tunnel/trusted ImGui sources are missing for variant '${DISTIMGUI_GENERATED_VARIANT}'")
+endif()
+file(STRINGS "${DISTIMGUI_TRUSTED_GEN_DIR}/distimgui_imgui_abi.h" _generated_version_line REGEX "^#define DISTIMGUI_GENERATED_IMGUI_VERSION ")
+string(REGEX MATCH "[0-9]+" _generated_imgui_version "${_generated_version_line}")
+if(NOT _generated_imgui_version STREQUAL "${DISTIMGUI_IMGUI_VERSION}")
+    message(FATAL_ERROR
+        "distimgui: pre-generated sources target Dear ImGui ${_generated_imgui_version}, but the build uses ${DISTIMGUI_IMGUI_VERSION}; "
+        "regenerate generated/ and src/generated/tunnel/ with tools/gen_trusted_imgui.py and tools/gen_tunnel.py")
+endif()
 
 # Boolean helpers for the generated Dear ImGui helper imconfig. The upstream imconfig.h stays
 # untouched; imgui.h includes this file first through IMGUI_USER_CONFIG="distimgui_imconfig.h".
@@ -440,32 +461,6 @@ foreach(_selected_backend IN LISTS DISTIMGUI_BACKENDS)
     endif()
 endforeach()
 
-if(IPLUGIN_SUPPORT OR DISTIMGUI_BUILD_TESTS)
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
-endif()
-
-# Trusted Dear ImGui plugin table and ABI probe (ADR 0023). Generated at configure time because
-# the host services and loader compile the generated headers and sources directly.
-if(IPLUGIN_SUPPORT OR DISTIMGUI_BUILD_TESTS)
-    set(DISTIMGUI_TRUSTED_GEN_DIR "${DISTIMGUI_GENERATED_DIR}/host")
-    file(MAKE_DIRECTORY "${DISTIMGUI_TRUSTED_GEN_DIR}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-        "${PROJECT_SOURCE_DIR}/tools/gen_trusted_imgui.py")
-    execute_process(
-        COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/gen_trusted_imgui.py"
-                --clang-lib "${DISTIMGUI_LIBCLANG}"
-                --out "${DISTIMGUI_TRUSTED_GEN_DIR}"
-                --vendor "${DISTIMGUI_IMGUI_DIR}"
-                --imconfig-dir "${DISTIMGUI_GENERATED_DIR}"
-        RESULT_VARIABLE _trusted_gen_result
-        OUTPUT_VARIABLE _trusted_gen_output
-        ERROR_VARIABLE _trusted_gen_error)
-    if(NOT _trusted_gen_result EQUAL 0)
-        message(FATAL_ERROR "distimgui: trusted ImGui generator failed: ${_trusted_gen_output}${_trusted_gen_error}")
-    endif()
-    message(STATUS "distimgui: ${_trusted_gen_output}")
-endif()
-
 # Config header values (written after options are validated)
 set(IPLUGIN_SUPPORT_VALUE 0)
 if(IPLUGIN_SUPPORT)
@@ -532,6 +527,7 @@ function(distimgui_apply_common_props target)
     target_include_directories(${target} PUBLIC
         "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
         "$<BUILD_INTERFACE:${DISTIMGUI_GENERATED_DIR}>"
+        "$<BUILD_INTERFACE:${DISTIMGUI_GENERATED_SOURCE_DIR}>"
         "$<BUILD_INTERFACE:${DISTIMGUI_IMGUI_DIR}>"
         "$<INSTALL_INTERFACE:include>"
         "$<INSTALL_INTERFACE:include/third_party/imgui>")
@@ -1063,24 +1059,10 @@ if(IPLUGIN_SUPPORT)
         target_link_libraries(distimgui_broker PRIVATE kernel32)
     endif()
 
-    # Generated widget tunnel table (optional, used by tunnel tests).
-    set(DISTIMGUI_TUNNEL_DIR "${CMAKE_BINARY_DIR}/tunnel")
-    set(_tunnel_source "${DISTIMGUI_TUNNEL_DIR}/distimgui_tunnel_imgui.cpp")
-    set(DISTIMGUI_TUNNEL_COVERAGE "${DISTIMGUI_TUNNEL_DIR}/tunnel_coverage.txt")
-    add_custom_command(
-        OUTPUT "${_tunnel_source}" "${DISTIMGUI_TUNNEL_COVERAGE}"
-        COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/gen_tunnel.py"
-                --clang-lib "${DISTIMGUI_LIBCLANG}"
-                --out "${DISTIMGUI_TUNNEL_DIR}"
-                --vendor "${DISTIMGUI_IMGUI_DIR}"
-                --imconfig-dir "${DISTIMGUI_GENERATED_DIR}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/tools/gen_tunnel.py" "${DISTIMGUI_IMGUI_DIR}/imgui.h" "${_imconfig_header}"
-        COMMENT "distimgui: generating the widget tunnel table"
-        VERBATIM)
-    add_custom_target(distimgui_tunnel_table DEPENDS "${_tunnel_source}")
+    # Widget tunnel table (pre-generated; see tools/gen_tunnel.py).
+    set(_tunnel_source "${DISTIMGUI_TUNNEL_GENERATED_SOURCE}")
     add_library(imgui_widgets_tunnel STATIC "${_tunnel_source}")
     distimgui_apply_common_props(imgui_widgets_tunnel)
-    add_dependencies(imgui_widgets_tunnel distimgui_tunnel_table)
     target_link_libraries(imgui_widgets_tunnel PUBLIC imgui_widgets dist_imgui_widget_tunnel)
 else()
     # ABI is still needed when plugin support is off; expose it through the runtime in single modes.

@@ -23,3 +23,13 @@ DISTIMGUI_DEMO_SMOKE=1 exec/Debug/bin/distimgui_demo.exe
 `distimgui_demo` accepts `DISTIMGUI_DEMO_SMOKE=1` for a hidden 8-frame smoke run. It lists every
 registered backend in its window; any implemented backend can be used by configuring distimgui with
 `-DBACKEND=<RENDERER>_<PLATFORM>` (and `-DBACKEND_PLUGIN=ON` for runtime switching).
+
+## Acknowledgements
+
+- [distimgui](https://github.com/Murlokotom/distimgui) — the runtime, examples and plugin
+  infrastructure this demo is part of.
+- [Dear ImGui](https://github.com/ocornut/imgui) — the UI library and demo windows.
+- [ImPlot](https://github.com/epezent/implot) and [ImPlot3D](https://github.com/brenocq/implot3d) —
+  the optional plotting libraries shown in the demo.
+- [GLFW](https://github.com/glfw/glfw), [FreeType](https://github.com/freetype/freetype) and
+  [stb](https://github.com/nothings/stb) — platform, font and image support.

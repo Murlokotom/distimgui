@@ -75,3 +75,15 @@ target_link_libraries(app PRIVATE DistImgui::runtime)
 
 See [doc/15-installation.md](doc/15-installation.md) for the exported targets, plugin packages and
 installation layout.
+
+## Acknowledgements
+
+distimgui is built on these open-source projects:
+
+- [Dear ImGui](https://github.com/ocornut/imgui) — the immediate-mode GUI library and demo, with
+  its [documentation](https://github.com/ocornut/imgui/tree/master/docs);
+- [ImPlot](https://github.com/epezent/implot) — plotting library (optional);
+- [ImPlot3D](https://github.com/brenocq/implot3d) — 3D plotting library (optional);
+- [GLFW](https://github.com/glfw/glfw) — window/input platform backend;
+- [FreeType](https://github.com/freetype/freetype) — font rasterization;
+- [stb](https://github.com/nothings/stb) — single-header image/font helpers.

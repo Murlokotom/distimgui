@@ -6,7 +6,7 @@ project(distimgui_template LANGUAGES C CXX)
 # The same small widget is compiled in three modes:
 #   TEMPLATE_STATIC - static archive linked into the application, direct Dear ImGui calls;
 #   TEMPLATE_SHARED - DLL + import library linked to the shared runtime, direct Dear ImGui calls;
-#   TEMPLATE_IPLUGIN - isolated DLL over the C ABI, host services v6 and UI tunnel v5.
+#   TEMPLATE_IPLUGIN - isolated DLL over the C ABI, host services 5..7 and UI tunnel v6.
 #
 # The application builds once per enabled mode (template_app_static/shared/iplugin). After
 # `cmake --install` every needed file (executables, plugin/runtime DLLs and the MinGW/GLFW/FreeType

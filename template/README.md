@@ -7,7 +7,7 @@ One small gadget widget is compiled in three independent modes, each with a matc
 |---|---|---|---|
 | `STATIC` | `TEMPLATE_STATIC=ON` | `distimgui_template_static` | static archive linked into the app; direct Dear ImGui calls |
 | `SHARED` | `TEMPLATE_SHARED=ON` | `distimgui_template_shared` | shared plugin DLL linked to the host runtime; direct Dear ImGui calls |
-| `IPLUGIN` | `TEMPLATE_IPLUGIN=ON` | `distimgui_template_iplugin` | isolated DLL over the C ABI, host services v6 and UI tunnel v5; the same normal `ImGui::` calls are routed through `imgui_tunnel_shim.cpp` |
+| `IPLUGIN` | `TEMPLATE_IPLUGIN=ON` | `distimgui_template_iplugin` | isolated DLL over the C ABI, host services 5..7 and UI tunnel v6; the same normal `ImGui::` calls are routed through `imgui_tunnel_shim.cpp` |
 
 ```
 include/distimgui_template/gadget.hpp   public API for all modes
@@ -62,10 +62,16 @@ Rules demonstrated by the template:
    ImGui headers. `STATIC` and `SHARED` resolve those calls to the host runtime.
 2. In `IPLUGIN`, the plugin links no host library and compiles no Dear ImGui sources. Its own
    `src/imgui_tunnel_shim.cpp` defines the subset of `ImGui::` functions the widget calls and
-   forwards each one to the host's UI tunnel (v5); `imgui_tunnel_shim.h` gives the shim the active
+   forwards each one to the host's UI tunnel (current version 6); `imgui_tunnel_shim.h` gives the shim the active
    host services pointer. Adding a new `ImGui::` call to `gadget.cpp` means adding its one-line
    forwarding function to the shim (and to the UI tunnel if not already covered).
 3. The `IPLUGIN` target links `DistImgui::imgui_config`, so the generated Dear ImGui compile-time
    configuration (including 32-bit `ImDrawIdx` by default) matches the host. `IPLUGIN` links its own
    CRT statically and can use another compiler; `STATIC`/`SHARED` must match the host compiler/CRT.
 4. External projects are fetched with `FetchContent`; nothing reaches into a `distimgui` build tree.
+
+## Acknowledgements
+
+- [distimgui](https://github.com/Murlokotom/distimgui) — the host runtime, plugin modes and
+  helper library this template targets.
+- [Dear ImGui](https://github.com/ocornut/imgui) — the UI library used by the template widget.

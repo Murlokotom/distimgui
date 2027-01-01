@@ -52,3 +52,10 @@ CMakeLists.txt   in-tree/standalone build of the trusted plugin and host
 main.cpp         host: Runner, plugin loading, status window and backend selector
 demo_plugin.cpp  trusted Dear ImGui demo plugin (DISTIMGUI_PLUGIN_ISOLATION_TRUSTED_IMGUI)
 ```
+
+## Acknowledgements
+
+- [distimgui](https://github.com/Murlokotom/distimgui) — the host runtime, plugin loader and
+  generated trusted-plugin support this example is built for.
+- [Dear ImGui](https://github.com/ocornut/imgui) — the UI library and standard demo window drawn by
+  the trusted plugin.

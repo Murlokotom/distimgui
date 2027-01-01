@@ -319,7 +319,7 @@ Widget plugin projects build the same upstream code in three independent modes:
 flowchart TB
     subgraph Header[One public header per plugin]
         M{Mode macro}
-        M -->|DISTIMGUI_NAME_STATIC| S[static C++ API -> distimgui_*_invoke in archive]
+        M -->|DISTIMGUI_NAME_STATIC| S[static C++ API -> linked plugin/upstream archive]
         M -->|DISTIMGUI_NAME_SHARED| H[direct C++ API -> plugin DLL import lib]
         M -->|DISTIMGUI_NAME_IPLUGIN or none| I[tunnel client -> distimgui::client::Call]
     end
@@ -335,14 +335,16 @@ macro may be defined; if none is defined the header defaults to `IPLUGIN`:
 
 - `DISTIMGUI<NAME>_STATIC` / `_SHARED` / `_IPLUGIN` (one set per plugin).
 
-`STATIC`/`SHARED` headers call the linked library directly (`distimgui_*_invoke`), so the library is
-mandatory: missing library is a link error, not a no-op. `IPLUGIN` headers call the widget tunnel;
-calls return defaults/no-ops when the plugin is not loaded.
+`STATIC`/`SHARED` headers call the linked plugin library and its upstream library directly, so the
+library is mandatory: a missing library is a link error, not a no-op. In `STATIC`/`SHARED` the
+original upstream headers and classes are also installed and usable directly. `IPLUGIN` headers
+call the widget tunnel; calls return defaults/no-ops when the plugin is not loaded.
 
 All modes provide:
 
 - `Available()` — true in STATIC/SHARED; in IPLUGIN checks whether the module is registered;
-- `Initialize()` — returns true in STATIC/SHARED; in IPLUGIN returns `Available()`;
+- `Initialize()` — in STATIC/SHARED registers the plugin's tunnel table idempotently for
+  Lua/IPLUGIN-style dispatch and returns true; in IPLUGIN returns `Available()`;
 - `Shutdown()` — no-op in all modes (the library stays loaded).
 
 Frame and current-window semantics are identical in all modes: plugin draw calls render in the

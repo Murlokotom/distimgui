@@ -84,3 +84,18 @@ The initial backend can also be selected: `--backend DX11_WIN32` or `--backend O
   - `VisualNodeSystem plugin (Lua)` — graph of two nodes with a connection, Zoom +/-
     CenterViewOnAllElements, UnselectAll, Clear/Rebuild, node styles, JSON serialization and a
     context menu that adds a node.
+
+## Acknowledgements
+
+- [distimgui](https://github.com/Murlokotom/distimgui) — the host runtime, plugin loader and helper
+  library this example is built for.
+- [DistImGuiLua](https://github.com/Murlokotom/DistImGuiLua) — the Lua plugin used to drive the
+  script.
+- [DistImGuiColorTextEdit](https://github.com/Murlokotom/DistImGuiColorTextEdit) — the script
+  editor widget plugin.
+- [DistVisualNodeSystem](https://github.com/Murlokotom/DistVisualNodeSystem) — the node editor
+  widget plugin.
+- [DistImGuiRichMd](https://github.com/Murlokotom/DistImGuiRichMd) — the rich Markdown widget
+  plugin.
+- [LuaJIT](https://github.com/LuaJIT/LuaJIT) — the Lua runtime embedded by DistImGuiLua.
+- [Dear ImGui](https://github.com/ocornut/imgui) — the UI library used by the host and plugins.
